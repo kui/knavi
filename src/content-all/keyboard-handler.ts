@@ -1,11 +1,12 @@
-import { KeyHoldMatcher } from "key-input-elements/event-matchers/key-hold";
+import { KeyHoldTracker } from "key-input-elements/key-hold-tracker";
+import { KeyInput } from "key-input-elements/key-input";
 import Hinter from "../lib/hinter-client";
 import Blurer from "./blurer-client";
 import { isEditable } from "../dom/elements";
 import { isSingleLetter } from "../lib/strings";
 import { printError } from "../lib/errors";
 
-type MatcherKey =
+type KeySettingName =
   | "magicKey"
   | "blurKey"
   | "stickyKey"
@@ -13,7 +14,7 @@ type MatcherKey =
   | "cancelKey"
   | "cycleKey";
 type SessionMode = "hold" | "sticky";
-type KeySettings = Pick<Settings, MatcherKey | "hints">;
+type KeySettings = Pick<Settings, KeySettingName | "hints">;
 
 const NO_MODIFIERS: ActionOptions = {
   shiftKey: false,
@@ -23,13 +24,15 @@ const NO_MODIFIERS: ActionOptions = {
 };
 
 export class KeyboardHandlerContentAll {
-  private settings: KeySettings | null = null;
-  private hitMatcher: KeyHoldMatcher | null = null;
-  private blurMatcher: KeyHoldMatcher | null = null;
-  private stickyMatcher: KeyHoldMatcher | null = null;
-  private actionMatcher: KeyHoldMatcher | null = null;
-  private cancelMatcher: KeyHoldMatcher | null = null;
-  private cycleMatcher: KeyHoldMatcher | null = null;
+  private readonly tracker = new KeyHoldTracker();
+  private patterns: Record<KeySettingName, KeyInput | null> = {
+    magicKey: null,
+    blurKey: null,
+    stickyKey: null,
+    actionKey: null,
+    cancelKey: null,
+    cycleKey: null,
+  };
   private hintLetters = "";
   private matchedBlacklist: string[] = [];
   private latestBlacklistTicket = 0;
@@ -55,23 +58,15 @@ export class KeyboardHandlerContentAll {
   }
 
   setup(settings: KeySettings, matchedBlacklist: string[], ticket: number) {
-    const prev = this.settings;
-    this.settings = settings;
-    /* WHY: a matcher holds the keys currently pressed. Rebuilding it while the
-       magic key is held (e.g. the default back-fill right after install fires
-       a reload mid-session) would make the next keyup end the session as if
-       the magic key were released, so keep it when its pattern is unchanged. */
-    const matcher = (key: MatcherKey, current: KeyHoldMatcher | null) => {
-      if (prev?.[key] === settings[key]) return current;
-      return settings[key] === "" ? null : KeyHoldMatcher.parse(settings[key]);
-    };
     this.hintLetters = settings.hints;
-    this.hitMatcher = matcher("magicKey", this.hitMatcher);
-    this.blurMatcher = matcher("blurKey", this.blurMatcher);
-    this.stickyMatcher = matcher("stickyKey", this.stickyMatcher);
-    this.actionMatcher = matcher("actionKey", this.actionMatcher);
-    this.cancelMatcher = matcher("cancelKey", this.cancelMatcher);
-    this.cycleMatcher = matcher("cycleKey", this.cycleMatcher);
+    this.patterns = {
+      magicKey: KeyInput.parse(settings.magicKey),
+      blurKey: KeyInput.parse(settings.blurKey),
+      stickyKey: KeyInput.parse(settings.stickyKey),
+      actionKey: KeyInput.parse(settings.actionKey),
+      cancelKey: KeyInput.parse(settings.cancelKey),
+      cycleKey: KeyInput.parse(settings.cycleKey),
+    };
     this.updateBlacklist(matchedBlacklist, ticket);
   }
 
@@ -89,28 +84,15 @@ export class KeyboardHandlerContentAll {
     }
   }
 
-  private resetMatchers() {
-    this.hitMatcher?.reset();
-    this.blurMatcher?.reset();
-    this.stickyMatcher?.reset();
-    this.actionMatcher?.reset();
-    this.cancelMatcher?.reset();
-    this.cycleMatcher?.reset();
-  }
-
   /** Returns true if the event is handled. */
   handleKeydown(event: KeyboardEvent): boolean {
-    const hitMatcher = this.hitMatcher?.keydown(event);
-    const blurMatcher = this.blurMatcher?.keydown(event);
-    const stickyMatcher = this.stickyMatcher?.keydown(event);
-    const actionMatcher = this.actionMatcher?.keydown(event);
-    const cancelMatcher = this.cancelMatcher?.keydown(event);
-    const cycleMatcher = this.cycleMatcher?.keydown(event);
+    const stroke = this.tracker.keydown(event);
+    const holds = (name: KeySettingName) => stroke.holds(this.patterns[name]);
 
     /* WHY: a session another frame owns stays visible while this frame
        matches the blacklist. A blacklisted page handles only the key needed
        to end that session and passes every other key to the page. */
-    if (this.hinter.isHinting && cancelMatcher?.match()) {
+    if (this.hinter.isHinting && holds("cancelKey")) {
       this.endSession(modifiers(event), false);
       return true;
     }
@@ -120,11 +102,11 @@ export class KeyboardHandlerContentAll {
     }
 
     if (this.hinter.isHinting) {
-      if (actionMatcher?.match()) {
+      if (holds("actionKey")) {
         this.endSession(modifiers(event), true);
         return true;
       }
-      if (cycleMatcher?.match()) {
+      if (holds("cycleKey")) {
         this.hinter.cycleHint().catch(printError);
         return true;
       }
@@ -132,21 +114,21 @@ export class KeyboardHandlerContentAll {
         this.hinter.hitHint(event.key).catch(printError);
         return true;
       }
-      if (hitMatcher?.match()) {
+      if (holds("magicKey")) {
         return true;
       }
     } else {
-      if (!isEditing() && hitMatcher?.match()) {
+      if (!isEditing() && holds("magicKey")) {
         this.hinter.attachHints().catch(printError);
         this.mode = "hold";
         return true;
       }
-      if (!isEditing() && stickyMatcher?.match()) {
+      if (!isEditing() && holds("stickyKey")) {
         this.hinter.attachHints().catch(printError);
         this.mode = "sticky";
         return true;
       }
-      if (blurMatcher?.match()) {
+      if (holds("blurKey")) {
         return this.blurer.blur();
       }
     }
@@ -155,12 +137,7 @@ export class KeyboardHandlerContentAll {
 
   /** Returns true if the event is handled. */
   handleKeyup(event: KeyboardEvent): boolean {
-    const hitMatcher = this.hitMatcher?.keyup(event);
-    this.blurMatcher?.keyup(event);
-    this.stickyMatcher?.keyup(event);
-    this.actionMatcher?.keyup(event);
-    this.cancelMatcher?.keyup(event);
-    this.cycleMatcher?.keyup(event);
+    const stroke = this.tracker.keyup(event);
 
     if (this.isBlacklisted()) {
       return false;
@@ -169,7 +146,7 @@ export class KeyboardHandlerContentAll {
     if (
       this.hinter.ownsSession &&
       this.mode === "hold" &&
-      !hitMatcher?.match()
+      !stroke.holds(this.patterns.magicKey)
     ) {
       this.endSession(modifiers(event), true);
       return true;
@@ -178,7 +155,7 @@ export class KeyboardHandlerContentAll {
   }
 
   /**
-   * Resetting the matchers clears any key left "held" in their history
+   * Resetting the tracker clears any key left "held" in it
    * because its keyup was lost, e.g. an Action Key that fired a
    * target=_blank action and opened a new tab, stealing focus before keyup
    * arrived. Without this, the stuck key would spuriously match on the next
@@ -186,16 +163,16 @@ export class KeyboardHandlerContentAll {
    */
   private endSession(options: ActionOptions, execute: boolean) {
     this.hinter.removeHints(options, execute).catch(printError);
-    this.resetMatchers();
+    this.tracker.reset();
   }
 
   /**
    * WHY: a keydown that moves focus out of this frame (e.g. Tab) loses its
-   * keyup here, sticking the key in matcher history; a stuck cycle key then
+   * keyup here, sticking the key in the tracker; a stuck cycle key then
    * swallows every hint letter as a cycle match.
    */
   handleBlur() {
-    this.resetMatchers();
+    this.tracker.reset();
   }
 
   /**
