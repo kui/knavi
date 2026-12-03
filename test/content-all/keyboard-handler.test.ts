@@ -136,6 +136,86 @@ void describe("KeyboardHandlerContentAll", () => {
     assert.deepEqual(hinter.calls, ["attachHints", "hitHint:a"]);
   });
 
+  void test("action key ends the session and runs the action", () => {
+    handler.setup(
+      { ...SETTINGS, actionKey: "Enter" },
+      [],
+      handler.newBlacklistTicket(),
+    );
+    startHinting();
+    assert.equal(
+      handler.handleKeydown(keyEvent("keydown", "Enter", "Enter")),
+      true,
+    );
+    assert.deepEqual(hinter.calls, ["attachHints", "removeHints(execute)"]);
+  });
+
+  void test("a repeated magic key is swallowed while hinting", () => {
+    startHinting();
+    assert.equal(
+      handler.handleKeydown(keyEvent("keydown", " ", "Space")),
+      true,
+    );
+    assert.deepEqual(hinter.calls, ["attachHints"]);
+  });
+
+  void test("ending a session forgets a key whose keyup is lost", () => {
+    handler.setup(
+      { ...SETTINGS, cancelKey: "Escape" },
+      [],
+      handler.newBlacklistTicket(),
+    );
+    startHinting();
+    handler.handleKeydown(keyEvent("keydown", "Escape", "Escape"));
+
+    startHinting();
+    handler.handleKeydown(keyEvent("keydown", "a", "KeyA"));
+    assert.deepEqual(hinter.calls, [
+      "attachHints",
+      "removeHints(cancel)",
+      "attachHints",
+      "hitHint:a",
+    ]);
+  });
+
+  void test("blur key blurs while not hinting", () => {
+    const blurred: string[] = [];
+    handler = new KeyboardHandlerContentAll(
+      {
+        blur: () => {
+          blurred.push("blur");
+          return true;
+        },
+      } as never,
+      hinter as never,
+    );
+    handler.setup(
+      { ...SETTINGS, blurKey: "Escape" },
+      [],
+      handler.newBlacklistTicket(),
+    );
+    assert.equal(
+      handler.handleKeydown(keyEvent("keydown", "Escape", "Escape")),
+      true,
+    );
+    assert.deepEqual(blurred, ["blur"]);
+  });
+
+  void test("a key bound to nothing reaches the page in sticky mode", () => {
+    handler.setup(
+      { ...SETTINGS, stickyKey: "F2" },
+      [],
+      handler.newBlacklistTicket(),
+    );
+    handler.handleKeydown(keyEvent("keydown", "F2", "F2"));
+    handler.handleKeyup(keyEvent("keyup", "F2", "F2"));
+    assert.equal(
+      handler.handleKeydown(keyEvent("keydown", "z", "KeyZ")),
+      false,
+    );
+    assert.deepEqual(hinter.calls, ["attachHints"]);
+  });
+
   void test("a pattern changed on reload matches the keys held before it", () => {
     startHinting();
     handler.setup(

@@ -130,4 +130,55 @@ void describe("computeKeyConflicts", () => {
     });
     assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
   });
+
+  void test("reports each pair of keys that fire in the same phase", () => {
+    const pairs = [
+      ["magicKey", "stickyKey"],
+      ["magicKey", "blurKey"],
+      ["magicKey", "actionKey"],
+      ["magicKey", "cancelKey"],
+      ["magicKey", "cycleKey"],
+      ["stickyKey", "blurKey"],
+      ["actionKey", "cancelKey"],
+      ["actionKey", "cycleKey"],
+      ["cancelKey", "cycleKey"],
+    ];
+    for (const [a, b] of pairs) {
+      const r = computeKeyConflicts({
+        hints: "asdf",
+        [a]: "KeyQ",
+        [b]: "KeyQ",
+      });
+      assert.deepEqual([...r.invalid].sort(), [a, b].sort(), `${a} ${b}`);
+    }
+  });
+
+  void test("names the value once when both are written the same", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      magicKey: "KeyQ",
+      stickyKey: "KeyQ",
+    });
+    assert.deepEqual(r.messages, [
+      'Peek Key and Sticky Key are both bound to "KeyQ".',
+    ]);
+  });
+
+  void test("reports a hinting key that is part of another hinting key", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      actionKey: "Enter",
+      cancelKey: "KeyQ + Enter",
+    });
+    assert.deepEqual([...r.invalid].sort(), ["actionKey", "cancelKey"]);
+  });
+
+  void test("reports a hinting key that adds a Hint Letter among other keys", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      magicKey: "Space",
+      actionKey: "Space + KeyA + Enter",
+    });
+    assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
+  });
 });
