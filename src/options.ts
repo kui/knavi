@@ -52,7 +52,8 @@ function initKeyConflictValidation(body: HTMLElement) {
     if (messages.length === 0) return;
 
     const title = document.createElement("strong");
-    title.textContent = "Key configuration conflicts:";
+    title.textContent =
+      "Key configuration conflicts (not saved until resolved):";
     const ul = document.createElement("ul");
     for (const msg of messages) {
       const li = document.createElement("li");

@@ -136,6 +136,18 @@ void describe("KeyboardHandlerContentAll", () => {
     assert.deepEqual(hinter.calls, ["attachHints", "hitHint:a"]);
   });
 
+  void test("a pattern changed on reload matches the keys held before it", () => {
+    startHinting();
+    handler.setup(
+      { ...SETTINGS, cancelKey: "Space + KeyC" },
+      [],
+      handler.newBlacklistTicket(),
+    );
+
+    handler.handleKeydown(keyEvent("keydown", "c", "KeyC"));
+    assert.deepEqual(hinter.calls, ["attachHints", "removeHints(cancel)"]);
+  });
+
   void test("a changed magic key takes effect on reload", () => {
     handler.setup(
       { ...SETTINGS, magicKey: "Shift+Space" },

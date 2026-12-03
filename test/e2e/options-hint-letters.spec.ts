@@ -4,6 +4,8 @@ import { test, expect, getSettings } from "./fixtures";
 
 async function openOptions(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/options.html`);
+  // WHY: an edit made before storage-form is registered is never stored.
+  await page.waitForFunction(() => customElements.get("storage-form"));
   await page.evaluate(() => {
     const writes: StorageFormWriteEventDetail[] = [];
     Object.assign(window, { writes });

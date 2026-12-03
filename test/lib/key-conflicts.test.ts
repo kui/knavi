@@ -70,4 +70,46 @@ void describe("computeKeyConflicts", () => {
     });
     assert.deepEqual(r.messages, []);
   });
+
+  void test("names the keys of the same binding once, normalized", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      actionKey: "ShiftLeft + Enter",
+      cancelKey: "Shift + Enter",
+    });
+    assert.deepEqual(r.messages, [
+      'Action Key and Cancel Key are both bound to "Shift + Enter".',
+    ]);
+  });
+
+  void test("allows a hinting key that adds keys to the Peek Key", () => {
+    for (const name of ["actionKey", "cancelKey", "cycleKey"]) {
+      const r = computeKeyConflicts({
+        hints: "asdf",
+        magicKey: "Space",
+        [name]: "Space + Enter",
+      });
+      assert.deepEqual(r.messages, [], name);
+    }
+  });
+
+  void test("reports a hinting key that is part of the Peek Key", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      magicKey: "Space + KeyQ",
+      actionKey: "Space",
+    });
+    assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
+  });
+
+  void test("reports the Cycle Key against the other hinting keys", () => {
+    for (const name of ["magicKey", "actionKey", "cancelKey"]) {
+      const r = computeKeyConflicts({
+        hints: "asdf",
+        [name]: "Tab",
+        cycleKey: "Tab",
+      });
+      assert.deepEqual([...r.invalid].sort(), [name, "cycleKey"].sort(), name);
+    }
+  });
 });
