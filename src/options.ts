@@ -44,7 +44,6 @@ function initKeyConflictValidation(body: HTMLElement) {
     }
 
     if (summary) renderSummary(summary, messages);
-    return hintsError;
   };
 
   const renderSummary = (summary: HTMLElement, messages: string[]) => {
@@ -53,7 +52,8 @@ function initKeyConflictValidation(body: HTMLElement) {
     if (messages.length === 0) return;
 
     const title = document.createElement("strong");
-    title.textContent = "Key configuration conflicts:";
+    title.textContent =
+      "Key configuration conflicts (the conflicting settings are not saved until resolved):";
     const ul = document.createElement("ul");
     for (const msg of messages) {
       const li = document.createElement("li");
@@ -63,16 +63,11 @@ function initKeyConflictValidation(body: HTMLElement) {
     summary.append(title, ul);
   };
 
-  /* WHY: storage-form saves every control on each input/change event without
-     looking at validity, and it saves all controls whose value differs from
-     the stored one. A capturing listener runs before storage-form's, so
-     stopping the event while Hint Letters is invalid keeps the last valid
-     value in storage; no edit is saved until Hint Letters is fixed. */
-  const onEdit = (event: Event) => {
-    if (validate()) event.stopPropagation();
-  };
-  body.addEventListener("input", onEdit, true);
-  body.addEventListener("change", onEdit, true);
+  /* WHY: storage-form decides whether to store an edit after the event
+     propagates, so setting the validity on bubbling keeps invalid values out
+     of storage. */
+  body.addEventListener("input", validate);
+  body.addEventListener("change", validate);
   validate();
 }
 
