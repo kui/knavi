@@ -1,9 +1,9 @@
-- Read `dev-docs/development.md` before changing code. It has the build and test commands and the code conventions (event-hook wiring, source comments) that apply to every change.
+- Read `dev-docs/development.md` before changing code. It has the setup, build and test commands and the code conventions (event-hook wiring, source comments, scripts) that apply to every change.
 - Do not implement handling for DOM changes after hinting starts (hints misplaced, missing, or on empty space because elements or iframes were added, removed, or moved). It is intended behavior; see "DOM changes after hinting starts" in `dev-docs/development.md`. Mark review findings of this kind as Dismissed.
 - For a bug fix, add a test that fails without the fix: revert the fix, run the test, confirm it fails for that reason, and say so in the PR. See "Regression tests for fixes" in `dev-docs/testing.md`.
-- Run `npm run lint && npm run test` **once** after all code changes are complete and before delivering the final response. Do not run it repeatedly during iterative work or before asking the user a question unless new changes were made since the last run.
-- Write all PR, code, and commit comments in English.
-- Use mise to manage tool versions. Ensure `mise install` is run before building.
+- Before opening or updating a PR, run `npm run check` (lint and unit tests, as CI runs them). If the change affects what the E2E tests cover, also run `npm run build && npm run test:e2e`.
+- Write issues and issue comments, PRs, commit messages, code comments, and docs in English.
+- `docs/` is the GitHub Pages source and holds the E2E test pages (`docs/tests/`). Put developer documentation in `dev-docs/`, not in `docs/`.
 - After `gh pr create` or any `git push` to a PR branch, check CI with `gh pr checks <number>` and fix + re-push until all jobs pass.
 - For a user-visible change, add a changelog fragment as described in `changelog/unreleased/README.md`. Do not edit `changelog/<version>.md` or its digest line outside a release PR.
-- Before proposing a browser or extension API (`chrome.*`, DOM, Web APIs), confirm it exists in Chrome at `minimum_chrome_version`, and cite the source in the proposal: a line in `node_modules/@types/chrome`, or a page on developer.chrome.com. MDN's WebExtensions reference also lists Firefox-only APIs (e.g. `runtime.getFrameId`), so an MDN page alone is not evidence.
+- Before proposing a browser or extension API (`chrome.*`, DOM, Web APIs), confirm it exists in Chrome at `minimum_chrome_version` (set in `src/manifest.ts`), and cite the source in the proposal: a line in `node_modules/@types/chrome`, or a page on developer.chrome.com. MDN's WebExtensions reference also lists Firefox-only APIs (e.g. `runtime.getFrameId`), so an MDN page alone is not evidence.

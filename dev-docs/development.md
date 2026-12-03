@@ -50,6 +50,11 @@ a test belongs in, what may be faked, and how to wait in E2E tests.
   (e.g. what `match_origin_as_fallback` covers): that belongs to its
   documentation. Comment only on project-specific reasons the code and the
   docs cannot convey; otherwise write no comment.
+- Build and release scripts are TypeScript files in `scripts/`, run with
+  `tsx` from `package.json`, so they also work on Windows, where npm runs
+  scripts through `cmd`; do not add shell scripts. A script that exports
+  functions for other scripts or tests runs its own work only under
+  `if (import.meta.main)`.
 
 ## DOM changes after hinting starts
 
