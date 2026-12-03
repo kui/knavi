@@ -39,25 +39,48 @@ const KEY_PAIR_CONFLICTS: [string, string][] = [
   ["cancelKey", "cycleKey"],
 ];
 
-/* WHY: the Peek Key is held throughout a hold session, and the handler checks
-   the keys of the hinting phase before it, so they may add keys to it, such as
-   "Space + Enter" for the Action Key with the default Peek Key. */
 const HINTING_KEYS = new Set(["actionKey", "cancelKey", "cycleKey"]);
+const MODIFIER_CODE = /^(?:Shift|Control|Alt|Meta)(?:Left|Right)$/;
 
-type Named = [name: string, pattern: KeyInput];
-
-function pairConflict(a: Named, b: Named): string | null {
-  if (a[1].equals(b[1])) {
-    return `${KEY_LABELS[a[0]]} and ${KEY_LABELS[b[0]]} are both bound to "${a[1].toString()}".`;
-  }
-  if (a[1].isSubsetOf(b[1])) return subsetConflict(a, b);
-  if (b[1].isSubsetOf(a[1])) return subsetConflict(b, a);
-  return null;
+interface Binding {
+  name: string;
+  pattern: KeyInput;
+  /** The setting value as the user wrote it, normalized. */
+  text: string;
 }
 
-function subsetConflict([sub, ksub]: Named, [sup, ksup]: Named) {
-  if (sub === "magicKey" && HINTING_KEYS.has(sup)) return null;
-  return `Pressing ${KEY_LABELS[sup]} ("${ksup.toString()}") also triggers ${KEY_LABELS[sub]} ("${ksub.toString()}").`;
+function pairConflict(a: Binding, b: Binding, hints: string): string | null {
+  if (a.pattern.equals(b.pattern)) {
+    const keys =
+      a.text === b.text ? `"${a.text}"` : `"${a.text}" and "${b.text}"`;
+    return `${KEY_LABELS[a.name]} and ${KEY_LABELS[b.name]} are both bound to ${keys}.`;
+  }
+  const [sub, sup] = a.pattern.isSubsetOf(b.pattern)
+    ? [a, b]
+    : b.pattern.isSubsetOf(a.pattern)
+      ? [b, a]
+      : [];
+  if (!sub || !sup || addsKeysToHeldPeekKey(sub, sup, hints)) return null;
+  return `Pressing ${KEY_LABELS[sup.name]} ("${sup.text}") also triggers ${KEY_LABELS[sub.name]} ("${sub.text}").`;
+}
+
+/* WHY: the Peek Key is held throughout a hold session, and the handler checks
+   the keys of the hinting phase before it, so they may add keys to it, such as
+   "Space + Enter" for the Action Key with the default Peek Key. The added keys
+   must include one besides modifiers, which a held Peek Key would repeat, and
+   must not type a Hint Letter, which the hinting key would take over. */
+function addsKeysToHeldPeekKey(sub: Binding, sup: Binding, hints: string) {
+  if (sub.name !== "magicKey" || !HINTING_KEYS.has(sup.name)) return false;
+  const held = new Set(sub.pattern.history.codes("olderToNewer"));
+  const added = sup.pattern.history
+    .codes("olderToNewer")
+    .filter((c) => !held.has(c) && !MODIFIER_CODE.test(c));
+  return (
+    added.length > 0 &&
+    !added.some((c) =>
+      keyCodeToChars(c).some((ch) => hints.includes(ch.toLowerCase())),
+    )
+  );
 }
 
 /* WHY: Key patterns that must not coincide with a hint letter: only keys that fire
@@ -93,15 +116,18 @@ export function computeKeyConflicts(values: Record<string, string>): {
   const messages: string[] = [];
   const invalid = new Set<string>();
 
-  const patterns = new Map<string, KeyInput>();
+  const hints = (values.hints ?? "").toLowerCase();
+  const bindings = new Map<string, Binding>();
   for (const name of new Set(KEY_PAIR_CONFLICTS.flat())) {
-    const pattern = KeyInput.parse(values[name] ?? "");
-    if (pattern) patterns.set(name, pattern);
+    const value = values[name] ?? "";
+    const pattern = KeyInput.parse(value);
+    if (pattern)
+      bindings.set(name, { name, pattern, text: normalizeKeyPattern(value) });
   }
   for (const [a, b] of KEY_PAIR_CONFLICTS) {
-    const ka = patterns.get(a);
-    const kb = patterns.get(b);
-    const message = ka && kb && pairConflict([a, ka], [b, kb]);
+    const ba = bindings.get(a);
+    const bb = bindings.get(b);
+    const message = ba && bb && pairConflict(ba, bb, hints);
     if (!message) continue;
     messages.push(message);
     invalid.add(a);
@@ -114,7 +140,6 @@ export function computeKeyConflicts(values: Record<string, string>): {
     invalid.add("hints");
   }
 
-  const hints = (values.hints ?? "").toLowerCase();
   for (const name of HINTS_VS_KEYS) {
     const ch = conflictingHintChar(values[name] ?? "", hints);
     if (ch) {

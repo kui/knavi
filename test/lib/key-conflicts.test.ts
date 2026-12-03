@@ -71,14 +71,14 @@ void describe("computeKeyConflicts", () => {
     assert.deepEqual(r.messages, []);
   });
 
-  void test("names the keys of the same binding once, normalized", () => {
+  void test("names both values of the same binding as written", () => {
     const r = computeKeyConflicts({
       hints: "asdf",
       actionKey: "ShiftLeft + Enter",
-      cancelKey: "Shift + Enter",
+      cancelKey: "Shift  +  Enter",
     });
     assert.deepEqual(r.messages, [
-      'Action Key and Cancel Key are both bound to "Shift + Enter".',
+      'Action Key and Cancel Key are both bound to "ShiftLeft + Enter" and "Shift + Enter".',
     ]);
   });
 
@@ -111,5 +111,23 @@ void describe("computeKeyConflicts", () => {
       });
       assert.deepEqual([...r.invalid].sort(), [name, "cycleKey"].sort(), name);
     }
+  });
+
+  void test("reports a hinting key that adds only modifiers to the Peek Key", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      magicKey: "Space",
+      actionKey: "Shift + Space",
+    });
+    assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
+  });
+
+  void test("reports a hinting key that adds a Hint Letter to the Peek Key", () => {
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      magicKey: "Space",
+      actionKey: "Space + KeyA",
+    });
+    assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
   });
 });
