@@ -1,3 +1,4 @@
+import { KeyInput } from "key-input-elements/key-input";
 import { keyCodeToChars } from "./key-chars";
 import { validateHintLetters } from "./hint-letters";
 
@@ -57,6 +58,31 @@ function conflictingHintChar(value: string, hints: string): string | null {
   return keyCodeToChars(n).find((c) => hints.includes(c.toLowerCase())) ?? null;
 }
 
+/* WHY: the keyboard handler fires a setting while the held keys are a
+   superset of its pattern, so a pattern that is a subset of another fires
+   whenever the other one does. */
+function pairConflict(
+  a: string,
+  b: string,
+  values: Record<string, string>,
+): string | null {
+  const ka = KeyInput.parse(values[a] ?? "");
+  const kb = KeyInput.parse(values[b] ?? "");
+  if (!ka || !kb) return null;
+  const va = normalizeKeyPattern(values[a] ?? "");
+  const vb = normalizeKeyPattern(values[b] ?? "");
+  if (ka.equals(kb)) {
+    return `${KEY_LABELS[a]} and ${KEY_LABELS[b]} are both bound to "${va}".`;
+  }
+  const [sub, sup, vsub, vsup] = ka.isSubsetOf(kb)
+    ? [a, b, va, vb]
+    : kb.isSubsetOf(ka)
+      ? [b, a, vb, va]
+      : [];
+  if (!sub || !sup) return null;
+  return `Pressing ${KEY_LABELS[sup]} ("${vsup}") also triggers ${KEY_LABELS[sub]} ("${vsub}").`;
+}
+
 export function computeKeyConflicts(values: Record<string, string>): {
   messages: string[];
   invalid: Set<string>;
@@ -66,12 +92,9 @@ export function computeKeyConflicts(values: Record<string, string>): {
   const invalid = new Set<string>();
 
   for (const [a, b] of KEY_PAIR_CONFLICTS) {
-    const va = normalizeKeyPattern(values[a] ?? "");
-    const vb = normalizeKeyPattern(values[b] ?? "");
-    if (va !== "" && va === vb) {
-      messages.push(
-        `${KEY_LABELS[a]} and ${KEY_LABELS[b]} are both bound to "${va}".`,
-      );
+    const message = pairConflict(a, b, values);
+    if (message) {
+      messages.push(message);
       invalid.add(a);
       invalid.add(b);
     }
