@@ -5,7 +5,6 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
-import { deepActiveElement } from "../dom/shadow-roots";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
 
 /** Type guard that narrows `o` to having a callable method `name`. */
@@ -96,10 +95,9 @@ HANDLERS.push({
   },
   isSupported(target) {
     if (target === document.body) return false;
+    // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
     const root = target.getRootNode() as Partial<DocumentOrShadowRoot>;
-    // WHY: this runs for every hint target, and deepActiveElement() may open closed shadow roots, which is slow; the root's own activeElement rules out all but the elements on the focus path.
-    if (root.activeElement !== target) return false;
-    return target === deepActiveElement();
+    return root.activeElement === target;
   },
   handle(target) {
     if (hasMethod(target, "blur")) {

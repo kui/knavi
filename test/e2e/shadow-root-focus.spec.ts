@@ -11,6 +11,10 @@ declare global {
   interface Window {
     closedInput: HTMLInputElement;
     shadowButtons: Record<"open" | "closed", HTMLButtonElement>;
+    shadowHosts: Record<
+      "open" | "closed",
+      { host: HTMLElement; button: HTMLButtonElement }
+    >;
   }
 }
 
@@ -60,6 +64,39 @@ test.describe("focus inside shadow roots", () => {
       expect(
         await page.evaluate((m) => window.shadowButtons[m].textContent, mode),
       ).toBe(mode);
+    });
+  }
+
+  for (const mode of ["open", "closed"] as const) {
+    test(`hitting the hint of a shadow host whose ${mode} shadow root holds the focus blurs it`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "shadow-host-with-focused-button.html");
+      const box = await page.evaluate((m) => {
+        const { host, button } = window.shadowHosts[m];
+        button.focus();
+        const { x, y } = host.getBoundingClientRect();
+        return { x, y };
+      }, mode);
+      const isFocused = () =>
+        page.evaluate(
+          (m) => window.shadowHosts[m].button.matches(":focus"),
+          mode,
+        );
+      expect(await isFocused()).toBe(true);
+
+      await attachHints(page);
+      const hint = await findHintNear(page, box);
+      for (const ch of hint) await page.keyboard.press(ch);
+      await page.keyboard.up("Space");
+
+      await expect.poll(isFocused).toBe(false);
+      expect(
+        await page.evaluate(
+          (m) => window.shadowHosts[m].host.dataset.clicked,
+          mode,
+        ),
+      ).toBeUndefined();
     });
   }
 });
