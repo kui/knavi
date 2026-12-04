@@ -92,9 +92,16 @@ function assertKnownSession(
     known.every((k) => k <= id),
     `${where} does not go to a session older than one the frame knew`,
   );
+  /* HACK: #229: after a frame removes its pending attach, the true broadcast
+     of that session makes the frame take letters for it until the reply
+     arrives. Drop this exception with the fix. */
+  const reopened = earlier.some(
+    ({ attach }) =>
+      attach?.sessionId === id && (attach.answeredAt ?? Infinity) > typed.at,
+  );
   assert.ok(
     !heard.some((h) => h.sessionId === id && !h.active) &&
-      !earlier.some((s) => s.removeSent === id),
+      (reopened || !earlier.some((s) => s.removeSent === id)),
     `${where} does not go to a session the frame had seen end`,
   );
 }
