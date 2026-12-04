@@ -153,7 +153,8 @@ export class RectDetector {
   private clipsOverflow(element: Element): boolean {
     const style = this.styleFetcher.get(element);
     if (style.get("overflow")!.toString() === "visible") return false;
-    // WHY: these boxes do not clip their content even with a non-visible overflow, and their client sizes are 0, which would clip everything.
+    if (!(element instanceof HTMLElement)) return true;
+    // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
     const display = style.get("display")!.toString();
     return display !== "inline" && display !== "contents";
   }
@@ -188,12 +189,12 @@ export class RectDetector {
     const rects = this.clientRectsFetcher.get(element);
     if (rects.length === 0) return null;
     const border = Rect.boundRects(...rects);
-    // WHY: client* of <body> may report the viewport in quirks mode.
+    // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
     if (!(element instanceof HTMLElement) || element === document.body)
       return new Rect({ ...border, type: "element-padding" });
     const { offsetWidth, offsetHeight } = element;
     if (offsetWidth === 0 || offsetHeight === 0) return null;
-    // WHY: client*/offset* ignore transforms while the client rects include them.
+    // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
     const sx = border.width / offsetWidth;
     const sy = border.height / offsetHeight;
     const padding = getPaddingRectFromBorderArea(element);

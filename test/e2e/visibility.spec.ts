@@ -232,6 +232,17 @@ test.describe("visibility", () => {
     });
   });
 
+  test("clip-by-inline-svg: a link sticking out of an inline <svg> gets a hint at the svg's top", async ({
+    page,
+  }) => {
+    await gotoTest(page, "clip-by-inline-svg.html");
+    await attachHints(page);
+    const link = await boxOf(page, "#svg-link");
+    const svg = await boxOf(page, "#svg");
+    expect(link.y).toBeLessThan(svg.y - 10);
+    await expectHintAt(page, { x: link.x, y: svg.y });
+  });
+
   test.describe("fixed-in-overflow-hidden", () => {
     test("a fixed element outside its overflow: hidden parent gets a hint", async ({
       page,
