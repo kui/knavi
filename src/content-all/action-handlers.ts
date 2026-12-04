@@ -95,7 +95,11 @@ HANDLERS.push({
     };
   },
   isSupported(target) {
-    return target !== document.body && target === deepActiveElement();
+    if (target === document.body) return false;
+    const root = target.getRootNode() as Partial<DocumentOrShadowRoot>;
+    // WHY: this runs for every hint target, and deepActiveElement() may open closed shadow roots, which is slow; the root's own activeElement rules out all but the elements on the focus path.
+    if (root.activeElement !== target) return false;
+    return target === deepActiveElement();
   },
   handle(target) {
     if (hasMethod(target, "blur")) {

@@ -119,12 +119,12 @@ export class KeyboardHandlerContentAll {
         return true;
       }
     } else {
-      if (!isEditing() && holds("magicKey")) {
+      if (holds("magicKey") && !isEditing()) {
         this.hinter.attachHints().catch(printError);
         this.mode = "hold";
         return true;
       }
-      if (!isEditing() && holds("stickyKey")) {
+      if (holds("stickyKey") && !isEditing()) {
         this.hinter.attachHints().catch(printError);
         this.mode = "sticky";
         return true;
