@@ -56,6 +56,19 @@ a message (for example, broadcasting `SyncHintingState(false)` after
 `RemoveHintsInTab` settles instead of before); cover those with an example
 test.
 
+### Property tests
+
+For logic with an invariant that holds for any input, add a
+[fast-check](https://fast-check.dev/) property in a `*.property.test.ts` file,
+such as `test/lib/glob-trie.property.test.ts`. Compare with a simpler
+reference (an equivalent `RegExp`, the shortest possible hint lengths) rather
+than repeating the implementation, and keep the generated alphabet small so
+that collisions and matches actually happen.
+
+Before trusting a new property, break the code it covers and confirm that it
+fails. A failure prints the shrunk counterexample, and the seed and path to
+replay it with `fc.assert`'s `seed` and `path` options.
+
 ### E2E fixture pages
 
 Each page in `docs/tests/` guards one behavior. When a fix needs a new case,
@@ -110,3 +123,39 @@ yet, open an issue and mark the test with `test.fixme` linking it.
 including files no test imports (shown as 0%). Use it to find logic without
 unit tests, not as a target: there is no threshold, and modules that only an
 E2E test can meaningfully cover are expected to stay low.
+
+## Mutation testing
+
+[Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) changes
+the code in `src/lib/` and `src/background/` one mutant at a time and runs
+`npm run test` against each; a mutant that no test fails on has survived. Use
+it to check now and then whether the assertions would catch a wrong result. It
+is not part of CI and has no score threshold.
+
+```sh
+npm run test:mutation
+```
+
+A full run repeats the unit tests for every mutant and takes about an hour on a
+16-thread machine. To check one module, narrow what is mutated:
+
+```sh
+npx stryker run --mutate src/lib/glob-trie.ts
+```
+
+The summary is printed at the end, and the full report is written to
+`reports/mutation/mutation.html`. For each surviving mutant, add or tighten a
+test, or open an issue. Some cannot be killed: they do not change behavior, or
+only change a log message.
+
+The settings are in [stryker.config.mjs](../stryker.config.mjs):
+
+- The command test runner only sees the exit code of `npm run test`, so it
+  cannot run just the tests that cover a mutant, and `--incremental` would not
+  notice a changed test. Leave incremental mode off.
+- `KNAVI_PROTOCOL_RUNS` defaults to 300 here to shorten each run. A mutant in
+  the hint session protocol can survive only because of that; set the
+  environment variable to 3000 to check one.
+- A mutant that times out counts as detected. If many time out, the machine
+  was too busy: stop other work or pass a lower `--concurrency`.
+- Delete `.stryker-tmp/` if an interrupted run leaves it behind.
