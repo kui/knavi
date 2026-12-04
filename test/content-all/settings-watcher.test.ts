@@ -61,19 +61,21 @@ class ManualWait {
   }
 }
 
+type KeySettings = Omit<Settings, "css" | "additionalSelectors" | "blackList">;
+
 let hinting: boolean;
 let calls: string[];
-let matchBlacklist: () => Promise<string[]>;
-let readSettings: () => Promise<void>;
-let loaded: unknown[];
+let readBlacklist: () => Promise<void>;
+let readAll: () => Promise<Partial<Settings>>;
+let loaded: [KeySettings, string[]][];
 let timers: ManualWait;
 let watcher: SettingsWatcher;
 
 beforeEach(() => {
   hinting = false;
   calls = [];
-  matchBlacklist = () => Promise.resolve([]);
-  readSettings = () => Promise.resolve();
+  readBlacklist = () => Promise.resolve();
+  readAll = () => Promise.resolve({});
   loaded = [];
   timers = new ManualWait();
   watcher = new SettingsWatcher({
@@ -84,28 +86,26 @@ beforeEach(() => {
     },
     keyboardHandler: {
       newBlacklistTicket: () => 1,
-      setup: (settings) => {
+      setup: (settings, matched) => {
         calls.push("setup");
-        loaded.push(settings);
+        loaded.push([settings, matched]);
       },
       updateBlacklist: () => calls.push("updateBlacklist"),
     },
-    settingsClient: {
-      getWithBlacklistMatch: async <K extends keyof typeof SETTINGS>(
-        names: K[],
-      ) => {
-        calls.push("getWithBlacklistMatch");
-        await readSettings();
-        const picked = Object.fromEntries(names.map((n) => [n, SETTINGS[n]]));
-        return [picked as Pick<Settings, K>, []] as [
-          Pick<Settings, K>,
-          string[],
-        ];
-      },
-      matchBlacklist: () => {
-        calls.push("matchBlacklist");
-        return matchBlacklist();
-      },
+    readSettings: async <K extends keyof Settings>(names: K[]) => {
+      let values: Partial<Settings> = {};
+      if (names.length === 1 && names[0] === "blackList") {
+        calls.push("readBlacklist");
+        await readBlacklist();
+      } else {
+        calls.push("readSettings");
+        values = await readAll();
+      }
+      const all = { ...SETTINGS, ...values };
+      return Object.fromEntries(names.map((n) => [n, all[n]])) as Pick<
+        Settings,
+        K
+      >;
     },
     url: () => "https://example.com/",
     onLoaded: () => calls.push("onLoaded"),
@@ -118,25 +118,53 @@ void describe("SettingsWatcher.load", () => {
   void test("loads only the key settings", async () => {
     await watcher.load();
     assert.deepEqual(loaded, [
-      {
-        magicKey: "Space",
-        blurKey: "",
-        hints: "asdfghjkl",
-        stickyKey: "",
-        actionKey: "",
-        cancelKey: "",
-        cycleKey: "Tab",
-      },
+      [
+        {
+          magicKey: "Space",
+          blurKey: "",
+          hints: "asdfghjkl",
+          stickyKey: "",
+          actionKey: "",
+          cancelKey: "",
+          cycleKey: "Tab",
+        },
+        [],
+      ],
     ]);
+  });
+
+  void test("matches the blacklist against the page URL", async () => {
+    readAll = () => Promise.resolve({ blackList: "https://example.com/*" });
+    await watcher.load();
+    assert.deepEqual(
+      loaded.map(([, matched]) => matched),
+      [["https://example.com/*"]],
+    );
+  });
+
+  void test("does not let an older load overwrite a newer one", async () => {
+    const older = deferred<Partial<Settings>>();
+    readAll = () => older.promise;
+    const first = watcher.load();
+    readAll = () => Promise.resolve({ magicKey: "KeyN" });
+    const reload = watcher.handleStorageChange({ magicKey: {} }, "sync");
+    await timers.fire();
+    await reload;
+    older.resolve({ magicKey: "KeyO" });
+    await first;
+    assert.deepEqual(
+      loaded.map(([s]) => s.magicKey),
+      ["KeyN"],
+    );
   });
 });
 
 void describe("SettingsWatcher.handleStorageChange", () => {
-  void test("reloads the settings without a separate blacklist refresh when no session runs", async () => {
+  void test("reloads the settings when no session runs", async () => {
     const done = watcher.handleStorageChange({ blackList: {} }, "sync");
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["getWithBlacklistMatch", "setup", "onLoaded"]);
+    assert.deepEqual(calls, ["readSettings", "setup", "onLoaded"]);
   });
 
   void test("ignores a change in the inactive area", async () => {
@@ -149,7 +177,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     const done = watcher.handleStorageChange({ _area: {} }, "local");
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["getWithBlacklistMatch", "setup", "onLoaded"]);
+    assert.deepEqual(calls, ["readSettings", "setup", "onLoaded"]);
   });
 
   void test("reloads only once for changes within the debounce", async () => {
@@ -158,50 +186,50 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     const second = watcher.handleStorageChange({ magicKey: {} }, "sync");
     await timers.fire();
     await Promise.all([first, second]);
-    assert.deepEqual(calls, ["getWithBlacklistMatch", "setup", "onLoaded"]);
+    assert.deepEqual(calls, ["readSettings", "setup", "onLoaded"]);
   });
 
-  void test("refreshes the blacklist now and waits for the session to end before reloading the other settings", async () => {
+  void test("applies the blacklist now and waits for the session to end before applying the other settings", async () => {
     hinting = true;
     const done = watcher.handleStorageChange({ hints: {} }, "sync");
     await timers.fire();
-    assert.deepEqual(calls, ["matchBlacklist", "updateBlacklist"]);
+    assert.deepEqual(calls, ["readSettings", "updateBlacklist"]);
 
     await timers.fire();
-    assert.deepEqual(calls, ["matchBlacklist", "updateBlacklist"]);
+    assert.deepEqual(calls, ["readSettings", "updateBlacklist"]);
 
     hinting = false;
     await timers.fire();
     await done;
     assert.deepEqual(calls, [
-      "matchBlacklist",
+      "readSettings",
       "updateBlacklist",
-      "getWithBlacklistMatch",
       "setup",
       "onLoaded",
     ]);
   });
 
-  void test("reaches the settings reload when the blacklist refresh fails", async (t) => {
-    const error = t.mock.method(console, "error", () => undefined);
-    hinting = true;
-    const failure = new Error("storage read failed");
-    matchBlacklist = () => Promise.reject(failure);
-    const done = watcher.handleStorageChange({ blackList: {} }, "sync");
+  void test("waits for a session that starts while the settings are being read", async () => {
+    const read = deferred<Partial<Settings>>();
+    readAll = () => read.promise;
+    const done = watcher.handleStorageChange({ magicKey: {} }, "sync");
     await timers.fire();
+    assert.deepEqual(calls, ["readSettings"]);
+
+    hinting = true;
+    read.resolve({});
+    await flush();
+    assert.deepEqual(calls, ["readSettings", "updateBlacklist"]);
+
     hinting = false;
     await timers.fire();
     await done;
     assert.deepEqual(calls, [
-      "matchBlacklist",
-      "getWithBlacklistMatch",
+      "readSettings",
+      "updateBlacklist",
       "setup",
       "onLoaded",
     ]);
-    assert.deepEqual(
-      error.mock.calls.map((c): unknown => c.arguments[0]),
-      [failure],
-    );
   });
 
   void test("prints a failed settings reload", async (t) => {
@@ -212,7 +240,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
       "storage read failed",
       "InvalidStateError",
     );
-    readSettings = () => Promise.reject(failure);
+    readAll = () => Promise.reject(failure);
     const done = watcher.handleStorageChange({ hints: {} }, "sync");
     await timers.fire();
     await done;
@@ -232,28 +260,23 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     assert.equal(error.mock.callCount(), 0);
   });
 
-  void test("stops when a newer change arrives during the blacklist refresh", async () => {
+  void test("drops a reload that waits for the session when a newer change arrives", async () => {
     hinting = true;
-    const refresh = deferred<string[]>();
-    matchBlacklist = () => refresh.promise;
     const first = watcher.handleStorageChange({ blackList: {} }, "sync");
     await timers.fire();
-    assert.deepEqual(calls, ["matchBlacklist"]);
+    assert.deepEqual(calls, ["readSettings", "updateBlacklist"]);
 
     const second = watcher.handleStorageChange({ hints: {} }, "sync");
-    await flush();
-    hinting = false;
-    refresh.resolve([]);
     await first;
-    assert.deepEqual(calls, ["matchBlacklist", "updateBlacklist"]);
     assert.equal(timers.waiting, 1, "only the newer change keeps waiting");
 
+    hinting = false;
     await timers.fire();
     await second;
     assert.deepEqual(calls, [
-      "matchBlacklist",
+      "readSettings",
       "updateBlacklist",
-      "getWithBlacklistMatch",
+      "readSettings",
       "setup",
       "onLoaded",
     ]);
@@ -263,15 +286,15 @@ void describe("SettingsWatcher.handleStorageChange", () => {
 void describe("SettingsWatcher.handleNavigateSuccess", () => {
   void test("refreshes the blacklist", async () => {
     await watcher.handleNavigateSuccess();
-    assert.deepEqual(calls, ["matchBlacklist", "updateBlacklist"]);
+    assert.deepEqual(calls, ["readBlacklist", "updateBlacklist"]);
   });
 
   void test("prints a failed refresh instead of rejecting", async (t) => {
     const error = t.mock.method(console, "error", () => undefined);
     const failure = new Error("storage read failed");
-    matchBlacklist = () => Promise.reject(failure);
+    readBlacklist = () => Promise.reject(failure);
     await watcher.handleNavigateSuccess();
-    assert.deepEqual(calls, ["matchBlacklist"]);
+    assert.deepEqual(calls, ["readBlacklist"]);
     assert.equal(error.mock.calls[0]?.arguments[0], failure);
   });
 });

@@ -1,7 +1,6 @@
 import { RectAggregatorContentAll as RectAggregator } from "./content-all/rect-aggregator";
 import { KeyboardHandlerContentAll as KeyboardHandler } from "./content-all/keyboard-handler";
 import { BlurerContentAll as Blurer } from "./content-all/blurer";
-import settingsClient from "./lib/settings-client";
 import { printError } from "./lib/errors";
 import BlurerClient from "./content-all/blurer-client";
 import HinterClient from "./lib/hinter-client";
@@ -10,6 +9,7 @@ import { Coordinates, Rect } from "./dom/rects";
 import { FramePath } from "./content-all/frame-path";
 import { SettingsWatcher } from "./content-all/settings-watcher";
 import { readActiveArea } from "./lib/settings-change";
+import { readSettings } from "./lib/settings-reader";
 
 globalThis.KNAVI_FILE = "content-all";
 
@@ -28,7 +28,7 @@ const blurer = new Blurer(framePath);
 const settingsWatcher = new SettingsWatcher({
   hinterClient,
   keyboardHandler,
-  settingsClient,
+  readSettings,
   url: () => location.href,
   activeArea: readActiveArea,
   onLoaded: () => {

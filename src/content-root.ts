@@ -3,7 +3,7 @@ import { HinterContentRoot, buildHinterRouter } from "./content-root/hinter";
 import { BlurerContentRoot } from "./content-root/blurer";
 import { Router as ChromeMessageRouter } from "./lib/chrome-messages";
 import { RectAggregatorClient } from "./content-root/rect-aggregator-client";
-import { SettingsLoader, ROOT_KEYS } from "./content-root/settings-loader";
+import { SettingsLoader } from "./lib/settings-loader";
 import { isRelevantChange, readActiveArea } from "./lib/settings-change";
 import { HintView } from "./content-root/hinter-view";
 import BlurView from "./content-root/blurer-view";
@@ -18,8 +18,16 @@ const hinter = new HinterContentRoot(rectAggregator, hinterView);
 const blurerView = new BlurView();
 const blurer = new BlurerContentRoot(blurerView);
 
+const ROOT_KEYS = ["css", "hints", "cycleKey"] as const;
+
 const settingsLoader = new SettingsLoader(
-  () => settingsClient.get([...ROOT_KEYS]),
+  async () => {
+    const [{ hints, cycleKey }, css] = await Promise.all([
+      settingsClient.get(["hints", "cycleKey"]),
+      settingsClient.getCss(),
+    ]);
+    return { css, hints, cycleKey };
+  },
   ({ css, hints, cycleKey }) => {
     hinterView.setCss(css);
     hinterView.setCycleKey(cycleKey);

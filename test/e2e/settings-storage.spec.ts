@@ -38,6 +38,34 @@ async function expectHintLetters(page: Page, letters: string): Promise<void> {
 }
 
 /**
+ * Retry until the hints use only `letters` and the overlay has the
+ * `overlayColor` background. Releasing Space without hitting a hint ends the
+ * session without an action.
+ */
+async function expectHintsStyled(
+  page: Page,
+  letters: string,
+  overlayColor: string,
+): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.down("Space");
+    try {
+      const first = page.locator(".hint").first();
+      await expect(first).toBeVisible({ timeout: 500 });
+      const label = (await first.getAttribute("data-hint")) ?? "";
+      expect([...label].every((c) => letters.includes(c))).toBe(true);
+      await expect(page.locator("#overlay").first()).toHaveCSS(
+        "background-color",
+        overlayColor,
+        { timeout: 500 },
+      );
+    } finally {
+      await page.keyboard.up("Space");
+    }
+  }).toPass({ timeout: 10_000 });
+}
+
+/**
  * Press and release Space, and report whether the page's own keydown listener
  * saw it. Once settings are loaded, content-all swallows the magic key
  * unless the page is blacklisted or an editable element has focus, so after
@@ -272,6 +300,27 @@ test.describe("settings read directly from storage", () => {
 
     await setSettings(context, { _area: "chrome-sync" }, "local");
     await expectHintLetters(page, syncLetters);
+  });
+
+  test("switching to an empty storage area applies the defaults in both content scripts", async ({
+    context,
+    page,
+  }) => {
+    const defaults = await getSettings(context);
+    await setSettings(context, {
+      hints: "qwertyuiop",
+      css: defaults.css.replace("#999", "rgb(1, 2, 3)"),
+    });
+    await gotoTest(page, "input.html");
+    // WHY: positive control: the page uses the sync area's own settings first.
+    await expectHintsStyled(page, "qwertyuiop", "rgb(1, 2, 3)");
+
+    /* WHY: nothing is stored in local, so the switch makes the background
+       back-fill it while content-root reads `css` either from that back-fill
+       or, before it lands, through GetSettings. */
+    expect(await getSettings(context, "local")).toEqual({});
+    await setSettings(context, { _area: "chrome-local" }, "local");
+    await expectHintsStyled(page, defaults.hints, "rgb(153, 153, 153)");
   });
 });
 

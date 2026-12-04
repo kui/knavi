@@ -448,24 +448,23 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     const watcher = new SettingsWatcher({
       hinterClient: hinter,
       keyboardHandler: handler,
-      settingsClient: {
-        getWithBlacklistMatch: () =>
-          new Promise((resolve) => {
-            reads.push((hints) =>
-              resolve([{ ...settings, hints }, []] as never),
-            );
-          }),
-        matchBlacklist: () => Promise.resolve([]),
-      },
+      readSettings: () =>
+        new Promise((resolve) => {
+          reads.push((hints) =>
+            resolve({ ...settings, hints, blackList: "" } as never),
+          );
+        }),
       url: () => "https://example.com/",
       onLoaded: () => undefined,
-      wait: () => Promise.resolve(),
+      wait: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
       activeArea: () => Promise.resolve("sync"),
     });
     const first = watcher.load();
     reads[0]("asdf");
     await first;
     const reload = watcher.handleStorageChange({ hints: {} }, "sync");
+    // WHY: one turn for the change check, one for the debounce timer.
+    await flush();
     await flush();
     assert.equal(reads.length, 2, "the reload is reading storage");
 
@@ -473,13 +472,13 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     typeLetter(handler, "q");
     await flush();
     reads[1]("jkl;");
-    await reload;
+    await flush();
 
     assert.equal(typeLetter(handler, "a"), true);
     assert.equal(typeLetter(handler, "j"), false);
 
     handler.handleKeydown(keyEvent("keydown", "Escape", "Escape"));
-    await flush();
+    await reload;
     rootLetters = "jkl;";
     typeLetter(handler, "q");
     await flush();

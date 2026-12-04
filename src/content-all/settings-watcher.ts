@@ -1,5 +1,7 @@
-import type settingsClient from "../lib/settings-client";
 import type { KeyboardHandlerContentAll } from "./keyboard-handler";
+import { BlackList } from "../lib/blacklist";
+import type { ReadableSettingName } from "../lib/settings-reader";
+import { SettingsLoader } from "../lib/settings-loader";
 import { isRelevantChange, type SettingsArea } from "../lib/settings-change";
 import { printError } from "../lib/errors";
 import { wait } from "../lib/promises";
@@ -25,41 +27,68 @@ export interface SettingsWatcherDeps {
     KeyboardHandlerContentAll,
     "newBlacklistTicket" | "setup" | "updateBlacklist"
   >;
-  settingsClient: Pick<
-    typeof settingsClient,
-    "getWithBlacklistMatch" | "matchBlacklist"
-  >;
+  readSettings: <K extends ReadableSettingName>(
+    names: K[],
+  ) => Promise<Pick<Settings, K>>;
   url: () => string;
   onLoaded: () => void;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
   activeArea: () => Promise<SettingsArea>;
 }
 
+interface LoadedSettings {
+  keySettings: Pick<Settings, (typeof KEY_SETTINGS)[number]>;
+  matchedBlacklist: string[];
+  ticket: number;
+}
+
 export class SettingsWatcher {
   private readonly deps: SettingsWatcherDeps;
   private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
+  private readonly loader: SettingsLoader<LoadedSettings>;
   private debounceController: AbortController | null = null;
 
   constructor(deps: SettingsWatcherDeps) {
     this.deps = deps;
     this.wait = deps.wait ?? wait;
+    this.loader = new SettingsLoader(
+      () => this.read(),
+      ({ keySettings, matchedBlacklist, ticket }) => {
+        deps.keyboardHandler.setup(keySettings, matchedBlacklist, ticket);
+        console.debug("settings loaded");
+        deps.onLoaded();
+      },
+    );
   }
 
-  async load(): Promise<void> {
-    const { keyboardHandler, settingsClient, url, onLoaded } = this.deps;
+  load(): Promise<void> {
+    return this.loader.load();
+  }
+
+  private async read(): Promise<LoadedSettings> {
+    const { keyboardHandler, readSettings, url } = this.deps;
     const ticket = keyboardHandler.newBlacklistTicket();
-    const [setting, matchedBlacklist] =
-      await settingsClient.getWithBlacklistMatch([...KEY_SETTINGS], url());
-    keyboardHandler.setup(setting, matchedBlacklist, ticket);
-    console.debug("settings loaded");
-    onLoaded();
+    const pageUrl = url();
+    const { blackList, ...keySettings } = await readSettings([
+      ...KEY_SETTINGS,
+      "blackList",
+    ]);
+    return {
+      keySettings,
+      matchedBlacklist: new BlackList(blackList).match(pageUrl),
+      ticket,
+    };
   }
 
   private async refreshBlacklist(): Promise<void> {
-    const { keyboardHandler, settingsClient, url } = this.deps;
+    const { keyboardHandler, readSettings, url } = this.deps;
     const ticket = keyboardHandler.newBlacklistTicket();
-    const matched = await settingsClient.matchBlacklist(url());
-    keyboardHandler.updateBlacklist(matched, ticket);
+    const pageUrl = url();
+    const { blackList } = await readSettings(["blackList"]);
+    keyboardHandler.updateBlacklist(
+      new BlackList(blackList).match(pageUrl),
+      ticket,
+    );
   }
 
   /** Never rejects; errors are printed. */
@@ -91,23 +120,18 @@ export class SettingsWatcher {
     this.debounceController = new AbortController();
     const { signal } = this.debounceController;
     await this.wait(DEBOUNCE_MS, signal);
-    /* WHY: blacklisting the site, or switching to a storage area whose
-       blacklist matches (no `blackList` key changes then), must end a running
-       (sticky) session now, while the other key settings wait for it so they
-       do not change mid-session. Without a session, load() below matches the
-       blacklist itself. */
-    if (hinterClient.isHinting) {
-      try {
-        await this.refreshBlacklist();
-      } catch (e) {
-        // WHY: a failed refresh must not stop the handler from reaching the settings reload.
-        printError(e);
+    await this.loader.load(async ({ matchedBlacklist, ticket }) => {
+      /* WHY: a session may be running, or have started while storage was
+         being read (a check before the read is not enough). Blacklisting
+         the site, or switching to a storage area whose blacklist matches (no
+         `blackList` key changes then), must end it now, while the other key
+         settings wait for it to end so they do not change mid-session: a new
+         Magic Key matcher would not know the key is held. */
+      if (!hinterClient.isHinting) return;
+      this.deps.keyboardHandler.updateBlacklist(matchedBlacklist, ticket);
+      while (hinterClient.isHinting) {
+        await this.wait(DEBOUNCE_MS, signal);
       }
-      signal.throwIfAborted();
-    }
-    while (hinterClient.isHinting) {
-      await this.wait(DEBOUNCE_MS, signal);
-    }
-    await this.load();
+    });
   }
 }
