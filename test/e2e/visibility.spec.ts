@@ -209,6 +209,29 @@ test.describe("visibility", () => {
     });
   });
 
+  test.describe("clip-ancestor-not-pointable", () => {
+    test("a pointable link in a pointer-events: none scroll container gets a hint", async ({
+      page,
+    }) => {
+      await gotoTest(page, "clip-ancestor-not-pointable.html");
+      await attachHints(page);
+      await expectHintAtTopLeftOf(page, "#pointable-child");
+    });
+
+    test("a link partly under its clipping ancestor's border gets a hint at the padding edge", async ({
+      page,
+    }) => {
+      await gotoTest(page, "clip-ancestor-not-pointable.html");
+      await attachHints(page);
+      const link = await boxOf(page, "#under-border");
+      const paddingTop = await page
+        .locator("#bordered")
+        .evaluate((e) => e.getBoundingClientRect().y + e.clientTop);
+      expect(link.y).toBeLessThan(paddingTop - 10);
+      await expectHintAt(page, { x: link.x, y: paddingTop });
+    });
+  });
+
   test.describe("fixed-in-overflow-hidden", () => {
     test("a fixed element outside its overflow: hidden parent gets a hint", async ({
       page,
