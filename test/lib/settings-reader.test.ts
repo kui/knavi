@@ -78,18 +78,22 @@ void describe("readStoredCss", () => {
     assert.equal(await readStoredCss(), undefined);
   });
 
-  void it("keeps a stored empty css", async () => {
-    sync = { css: "" };
-    assert.equal(await readStoredCss(), "");
-  });
+  for (const css of [".hint { color: red }", ""]) {
+    void it(`returns the stored css ${JSON.stringify(css)}`, async () => {
+      sync = { css };
+      assert.equal(await readStoredCss(), css);
+    });
+  }
 });
 
 void describe("settingsClient.getCss", () => {
-  void it("returns the stored css without asking the background", async () => {
-    sync = { css: "" };
-    assert.equal(await settingsClient.getCss(), "");
-    assert.deepEqual(sent, []);
-  });
+  for (const css of [".hint { color: red }", ""]) {
+    void it(`returns the stored css ${JSON.stringify(css)} without asking the background`, async () => {
+      sync = { css };
+      assert.equal(await settingsClient.getCss(), css);
+      assert.deepEqual(sent, []);
+    });
+  }
 
   void it("asks the background when css is not stored", async () => {
     assert.equal(await settingsClient.getCss(), "from background");

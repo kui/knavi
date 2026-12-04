@@ -54,5 +54,5 @@ export async function readStoredCss(): Promise<string | undefined> {
   const { css } = await (
     await activeArea()
   ).get<Partial<Pick<Settings, "css">>>("css");
-  return css ?? undefined;
+  return css;
 }
