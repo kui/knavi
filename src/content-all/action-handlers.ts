@@ -5,6 +5,7 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import { deepActiveElement } from "../dom/shadow-roots";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
 
 /** Type guard that narrows `o` to having a callable method `name`. */
@@ -94,7 +95,7 @@ HANDLERS.push({
     };
   },
   isSupported(target) {
-    return target !== document.body && target === document.activeElement;
+    return target !== document.body && target === deepActiveElement();
   },
   handle(target) {
     if (hasMethod(target, "blur")) {

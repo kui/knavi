@@ -1,0 +1,24 @@
+<style>
+  div {
+    padding: 20px;
+  }
+</style>
+
+<div id="open-host"></div>
+<div id="closed-host"></div>
+
+<script>
+  function rootWithButton(host, mode) {
+    const root = host.attachShadow({ mode });
+    const button = document.createElement("button");
+    button.textContent = mode;
+    button.onclick = () => (button.textContent = "clicked");
+    root.appendChild(button);
+    return button;
+  }
+  // WHY: Playwright cannot select into closed shadow roots, so the test reaches the buttons through this.
+  window.shadowButtons = {
+    open: rootWithButton(document.getElementById("open-host"), "open"),
+    closed: rootWithButton(document.getElementById("closed-host"), "closed"),
+  };
+</script>

@@ -3,6 +3,7 @@ import { KeyInput } from "key-input-elements/key-input";
 import Hinter from "../lib/hinter-client";
 import Blurer from "./blurer-client";
 import { isEditable } from "../dom/elements";
+import { deepActiveElement } from "../dom/shadow-roots";
 import { isSingleLetter } from "../lib/strings";
 import { printError } from "../lib/errors";
 
@@ -205,16 +206,6 @@ function modifiers({
 }
 
 function isEditing() {
-  const e = activeElement();
+  const e = deepActiveElement();
   return e && isEditable(e);
-}
-
-function activeElement(): Element | undefined {
-  let e: Element | null = document.activeElement;
-  const stack: Element[] = [];
-  while (e && !stack.includes(e)) {
-    stack.unshift(e);
-    e = e.shadowRoot?.activeElement ?? null;
-  }
-  return stack[0];
 }
