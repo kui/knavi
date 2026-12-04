@@ -1,17 +1,7 @@
-import {
-  readSettings,
-  readStoredCss,
-  type ReadableSettingName,
-} from "./settings-reader";
+import { readStoredCss } from "./settings-reader";
 import { sendToRuntime } from "./chrome-messages";
 
-/* WHY: Reads go straight to chrome.storage, so loading a page or iframe sends
-   no message to the background for settings or the blacklist. */
-
 export default {
-  get<K extends ReadableSettingName>(names: K[]): Promise<Pick<Settings, K>> {
-    return readSettings(names);
-  },
   async getCss(): Promise<string> {
     /* WHY: the default css comes from a file in the extension, which a content
        script cannot fetch. Until a back-fill has stored it (on install, or on

@@ -36,8 +36,10 @@ export interface SettingsWatcherDeps {
   activeArea: () => Promise<SettingsArea>;
 }
 
-interface LoadedSettings {
-  keySettings: Pick<Settings, (typeof KEY_SETTINGS)[number]>;
+type KeySettingName = (typeof KEY_SETTINGS)[number];
+
+interface LoadedSettings<K extends KeySettingName> {
+  settings: Pick<Settings, K>;
   matchedBlacklist: string[];
   ticket: number;
 }
@@ -45,16 +47,16 @@ interface LoadedSettings {
 export class SettingsWatcher {
   private readonly deps: SettingsWatcherDeps;
   private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
-  private readonly loader: SettingsLoader<LoadedSettings>;
+  private readonly loader: SettingsLoader<LoadedSettings<KeySettingName>>;
   private debounceController: AbortController | null = null;
 
   constructor(deps: SettingsWatcherDeps) {
     this.deps = deps;
     this.wait = deps.wait ?? wait;
     this.loader = new SettingsLoader(
-      () => this.read(),
-      ({ keySettings, matchedBlacklist, ticket }) => {
-        deps.keyboardHandler.setup(keySettings, matchedBlacklist, ticket);
+      () => this.read([...KEY_SETTINGS]),
+      ({ settings, matchedBlacklist, ticket }) => {
+        deps.keyboardHandler.setup(settings, matchedBlacklist, ticket);
         console.debug("settings loaded");
         deps.onLoaded();
       },
@@ -65,30 +67,27 @@ export class SettingsWatcher {
     return this.loader.load();
   }
 
-  private async read(): Promise<LoadedSettings> {
+  /** Reads `names` with the blacklist and matches it against the page URL. */
+  private async read<K extends KeySettingName>(
+    names: K[],
+  ): Promise<LoadedSettings<K>> {
     const { keyboardHandler, readSettings, url } = this.deps;
     const ticket = keyboardHandler.newBlacklistTicket();
     const pageUrl = url();
-    const { blackList, ...keySettings } = await readSettings([
-      ...KEY_SETTINGS,
+    const { blackList, ...settings } = await readSettings([
+      ...names,
       "blackList",
     ]);
     return {
-      keySettings,
+      settings,
       matchedBlacklist: new BlackList(blackList).match(pageUrl),
       ticket,
     };
   }
 
   private async refreshBlacklist(): Promise<void> {
-    const { keyboardHandler, readSettings, url } = this.deps;
-    const ticket = keyboardHandler.newBlacklistTicket();
-    const pageUrl = url();
-    const { blackList } = await readSettings(["blackList"]);
-    keyboardHandler.updateBlacklist(
-      new BlackList(blackList).match(pageUrl),
-      ticket,
-    );
+    const { matchedBlacklist, ticket } = await this.read([]);
+    this.deps.keyboardHandler.updateBlacklist(matchedBlacklist, ticket);
   }
 
   /** Never rejects; errors are printed. */
@@ -121,6 +120,7 @@ export class SettingsWatcher {
     const { signal } = this.debounceController;
     await this.wait(DEBOUNCE_MS, signal);
     await this.loader.load(async ({ matchedBlacklist, ticket }) => {
+      signal.throwIfAborted();
       /* WHY: a session may be running, or have started while storage was
          being read (a check before the read is not enough). Blacklisting
          the site, or switching to a storage area whose blacklist matches (no

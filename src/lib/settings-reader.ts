@@ -1,6 +1,8 @@
 import { readActiveArea } from "./settings-change";
 
-/* WHY: content scripts import this module, so it holds only what they read.
+/* WHY: content scripts read straight from chrome.storage, so loading a page
+   or iframe sends no message to the background for settings or the
+   blacklist. They import this module, so it holds only what they read.
    `css` (its default is a file that only the background can fetch) and
    `additionalSelectors` (matched in the background) stay in settings.ts. */
 export type ReadableSettingName = Exclude<

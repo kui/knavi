@@ -4,6 +4,7 @@ import { BlurerContentRoot } from "./content-root/blurer";
 import { Router as ChromeMessageRouter } from "./lib/chrome-messages";
 import { RectAggregatorClient } from "./content-root/rect-aggregator-client";
 import { SettingsLoader } from "./lib/settings-loader";
+import { readSettings } from "./lib/settings-reader";
 import { isRelevantChange, readActiveArea } from "./lib/settings-change";
 import { HintView } from "./content-root/hinter-view";
 import BlurView from "./content-root/blurer-view";
@@ -23,7 +24,7 @@ const ROOT_KEYS = ["css", "hints", "cycleKey"] as const;
 const settingsLoader = new SettingsLoader(
   async () => {
     const [{ hints, cycleKey }, css] = await Promise.all([
-      settingsClient.get(["hints", "cycleKey"]),
+      readSettings(["hints", "cycleKey"]),
       settingsClient.getCss(),
     ]);
     return { css, hints, cycleKey };
