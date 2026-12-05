@@ -1,0 +1,44 @@
+<style>
+  nav {
+    position: relative;
+    margin-top: 120px;
+    margin-left: 80px;
+    width: 300px;
+    height: 40px;
+    overflow-x: clip;
+    background-color: lightgray;
+  }
+  nav ul {
+    position: absolute;
+    top: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background-color: lightyellow;
+  }
+  nav li a {
+    display: block;
+    width: 120px;
+    height: 30px;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  A nav with <code>overflow-x: clip</code> clips its content only horizontally.
+  The links in its menus below and above it get hints; the one sticking out to
+  the left gets its hint at the nav's left edge.
+</p>
+
+<nav>
+  <ul id="menu" style="left: 20px">
+    <li><a id="item1" href="#">item 1</a></li>
+    <li><a id="item2" href="#">item 2</a></li>
+  </ul>
+  <ul style="left: 160px; top: auto; bottom: 100%">
+    <li><a id="above" href="#">opens upward</a></li>
+  </ul>
+  <ul style="left: -40px; top: 200%">
+    <li><a id="left-out" href="#">sticks out left</a></li>
+  </ul>
+</nav>

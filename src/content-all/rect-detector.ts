@@ -22,6 +22,20 @@ interface ElementRect {
 
 const MIN_RECT_SIZE_PX = 4;
 
+const NON_CLIPPING_TABLE_DISPLAYS = new Set([
+  "table-row",
+  "table-row-group",
+  "table-header-group",
+  "table-footer-group",
+  "table-column",
+  "table-column-group",
+]);
+
+interface ClipAxes {
+  x: boolean;
+  y: boolean;
+}
+
 export class RectDetector {
   private readonly cache = new Cache<
     Element,
@@ -140,9 +154,10 @@ export class RectDetector {
       if (["static", "relative"].includes(bodyPosition)) return rect;
     }
 
-    if (!this.clipsOverflow(parent)) return this.cropByParent(parent, rect);
+    const clipAxes = this.clipAxesOf(parent);
+    if (!clipAxes) return this.cropByParent(parent, rect);
 
-    const clipRect = this.clipRectOf(parent);
+    const clipRect = this.clipRectOf(parent, clipAxes);
     if (!clipRect) return null;
 
     const cropped = Rect.intersection("element-border", rect, clipRect);
@@ -150,31 +165,36 @@ export class RectDetector {
     return cropped;
   }
 
-  private clipsOverflow(element: Element): boolean {
+  private clipAxesOf(element: Element): ClipAxes | null {
     const style = this.styleFetcher.get(element);
-    if (style.get("overflow")!.toString() === "visible") return false;
-    if (!(element instanceof HTMLElement)) return true;
-    // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
+    const x = style.get("overflow-x")!.toString() !== "visible";
+    const y = style.get("overflow-y")!.toString() !== "visible";
+    if (!x && !y) return null;
+    if (!(element instanceof HTMLElement)) return { x, y };
     const display = style.get("display")!.toString();
-    return display !== "inline" && display !== "contents";
+    // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
+    if (display === "inline" || display === "contents") return null;
+    if (NON_CLIPPING_TABLE_DISPLAYS.has(display)) return null;
+    return { x, y };
   }
 
   /**
    * The area of the viewport where an overflow-clipping element shows its
-   * content: its padding box cropped by the viewport and by its own clipping
-   * ancestors. Unlike detect(), this does not hit-test the element, so an
-   * element that cannot be pointed at (e.g. `pointer-events: none`) still
-   * lets its children be hinted.
+   * content: its padding box, unbounded on an axis it does not clip, cropped
+   * by the viewport and by its own clipping ancestors. Unlike detect(), this
+   * does not hit-test the element, so an element that cannot be pointed at
+   * (e.g. `pointer-events: none`) still lets its children be hinted.
    */
   private clipRectOf(
     element: Element,
+    clipAxes: ClipAxes,
   ): Rect<"element-padding", "layout-viewport"> | null {
     return this.clipRectCache.getOr(element, (element) => {
       const paddingBox = this.paddingBoxOf(element);
       if (!paddingBox) return null;
       const inViewport = Rect.intersection(
         "element-border",
-        paddingBox,
+        extendToViewport(paddingBox, this.viewport, clipAxes),
         this.viewport,
       );
       if (!inViewport) return null;
@@ -222,6 +242,21 @@ export class RectDetector {
     this.timers.print();
     this.pointerCrawler.printMetrics();
   }
+}
+
+function extendToViewport(
+  rect: Rect<"element-padding", "layout-viewport">,
+  viewport: Rect<"actual-viewport", "layout-viewport">,
+  { x, y }: ClipAxes,
+): Rect<"element-padding", "layout-viewport"> {
+  return new Rect({
+    type: rect.type,
+    origin: rect.origin,
+    x: x ? rect.x : viewport.x,
+    y: y ? rect.y : viewport.y,
+    width: x ? rect.width : viewport.width,
+    height: y ? rect.height : viewport.height,
+  });
 }
 
 function isSmallRect({ width, height }: Sizes) {
