@@ -1,0 +1,10 @@
+<div id="host"></div>
+
+<script>
+  const root = document.getElementById("host").attachShadow({ mode: "closed" });
+  const input = document.createElement("input");
+  input.type = "text";
+  root.appendChild(input);
+  // WHY: Playwright cannot select into closed shadow roots, so the test reaches the input through this.
+  window.closedInput = input;
+</script>

@@ -3,6 +3,7 @@ import { KeyInput } from "key-input-elements/key-input";
 import Hinter from "../lib/hinter-client";
 import Blurer from "./blurer-client";
 import { isEditable } from "../dom/elements";
+import { deepActiveElement } from "../dom/shadow-roots";
 import { isSingleLetter } from "../lib/strings";
 import { printError } from "../lib/errors";
 
@@ -118,12 +119,12 @@ export class KeyboardHandlerContentAll {
         return true;
       }
     } else {
-      if (!isEditing() && holds("magicKey")) {
+      if (holds("magicKey") && !isEditing()) {
         this.hinter.attachHints().catch(printError);
         this.mode = "hold";
         return true;
       }
-      if (!isEditing() && holds("stickyKey")) {
+      if (holds("stickyKey") && !isEditing()) {
         this.hinter.attachHints().catch(printError);
         this.mode = "sticky";
         return true;
@@ -205,16 +206,6 @@ function modifiers({
 }
 
 function isEditing() {
-  const e = activeElement();
+  const e = deepActiveElement();
   return e && isEditable(e);
-}
-
-function activeElement(): Element | undefined {
-  let e: Element | null = document.activeElement;
-  const stack: Element[] = [];
-  while (e && !stack.includes(e)) {
-    stack.unshift(e);
-    e = e.shadowRoot?.activeElement ?? null;
-  }
-  return stack[0];
 }

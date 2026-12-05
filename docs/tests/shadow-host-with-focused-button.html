@@ -1,0 +1,33 @@
+<style>
+  /* WHY: gotoTest() clicks the body near its top-left corner, which must not land on a host. */
+  body {
+    padding: 20px;
+  }
+  .host {
+    display: block;
+    width: 300px;
+    padding: 30px 20px 20px;
+    margin-bottom: 20px;
+    background: #f4f4f4;
+    cursor: pointer;
+  }
+</style>
+
+<div id="open-host" class="host"></div>
+<div id="closed-host" class="host"></div>
+
+<script>
+  function hostWithButton(host, mode) {
+    const root = host.attachShadow({ mode });
+    const button = document.createElement("button");
+    button.textContent = mode;
+    root.appendChild(button);
+    host.onclick = () => (host.dataset.clicked = "1");
+    return { host, button };
+  }
+  // WHY: Playwright cannot select into closed shadow roots, so the test reaches the buttons through this.
+  window.shadowHosts = {
+    open: hostWithButton(document.getElementById("open-host"), "open"),
+    closed: hostWithButton(document.getElementById("closed-host"), "closed"),
+  };
+</script>

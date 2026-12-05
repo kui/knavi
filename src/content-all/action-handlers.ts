@@ -94,7 +94,10 @@ HANDLERS.push({
     };
   },
   isSupported(target) {
-    return target !== document.body && target === document.activeElement;
+    if (target === document.body) return false;
+    // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
+    const root = target.getRootNode() as Partial<DocumentOrShadowRoot>;
+    return root.activeElement === target;
   },
   handle(target) {
     if (hasMethod(target, "blur")) {

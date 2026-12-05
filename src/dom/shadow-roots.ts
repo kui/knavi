@@ -13,6 +13,16 @@ export function shadowRootOf(element: Element): ShadowRoot | null {
   return chrome.dom.openOrClosedShadowRoot(element);
 }
 
+/** The focused element, following focus into open and closed shadow roots. */
+export function deepActiveElement(): Element | null {
+  let e = document.activeElement;
+  for (;;) {
+    const next = e && shadowRootOf(e)?.activeElement;
+    if (!next) return e;
+    e = next;
+  }
+}
+
 /** The elements `attachShadow()` accepts, besides custom elements. */
 const SHADOW_HOST_NAMES = new Set([
   "article",
