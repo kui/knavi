@@ -32,17 +32,28 @@ E2E.
 ### Message ordering across frames
 
 Hint session messages between frames, the background and content-root
-arrive in no fixed order. `test/protocol/hint-session.test.ts` wires several
+arrive in no fixed order. `test/protocol/fake-bus.ts` wires several
 `HinterClient` and `KeyboardHandlerContentAll` instances, the background hint
 router and `HinterContentRoot` through a fake `chrome.runtime` /
-`chrome.tabs`, and lets a fast-check scheduler pick the order of every
-delivery, reply and key event. After each run it checks that the frames agree
-with content-root and that the session can still be ended and restarted.
+`chrome.tabs`, and a bus decides when each message is delivered. Two tests use
+it:
+
+- `test/protocol/hint-session.test.ts` lets a fast-check scheduler
+  (`schedulerBus`) pick the order of every delivery, reply and key event.
+  After each run it checks that the frames agree with content-root, that every
+  hint letter typed reaches the session the frame's input went to
+  (`test/protocol/letter-invariant.ts`), and that the session can still be
+  ended and restarted.
+- `test/protocol/hint-session-regressions.test.ts` delivers by hand
+  (`ManualBus`): each test is one named delivery order that broke, or could
+  break, a session.
 
 When a change touches that protocol (session ids, `SyncHintingState`,
-`HinterClient`'s queue), extend this test with the invariant the change
-relies on rather than writing a test that fixes one order by hand. To search
-harder, raise the run count with `KNAVI_PROTOCOL_RUNS`:
+`HinterClient`'s queue), extend the scheduler test with the invariant the
+change relies on. When a bug comes from one known order, also add that order
+to the regression file: random runs find a rare order only some of the time,
+while a named case checks it on every run. To search harder, raise the run
+count with `KNAVI_PROTOCOL_RUNS`:
 
 ```sh
 KNAVI_PROTOCOL_RUNS=50000 npx tsx --test test/protocol/hint-session.test.ts
@@ -53,8 +64,8 @@ path to replay it with `fc.assert`'s `seed` and `path` options.
 
 The fake delivers in any order, so it cannot catch a change that only delays
 a message (for example, broadcasting `SyncHintingState(false)` after
-`RemoveHintsInTab` settles instead of before); cover those with an example
-test.
+`RemoveHintsInTab` settles instead of before); cover those in the
+regression file.
 
 ### Property tests
 
