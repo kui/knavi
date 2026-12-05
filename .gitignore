@@ -10,7 +10,7 @@ playwright-report/
 .playwright-mcp/
 test-results/
 .stryker-tmp/
-reports/
+/reports/
 
 .lock-wscript
 .wafpickle-N

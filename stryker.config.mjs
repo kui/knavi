@@ -27,7 +27,4 @@ export default {
     "*.zip",
   ],
   reporters: ["clear-text", "progress", "html", "json"],
-  /* WHY: eslint does not skip the sandbox, so one left behind by a failed run
-     would break `npm run lint`. */
-  cleanTempDir: "always",
 };

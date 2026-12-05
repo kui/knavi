@@ -158,4 +158,5 @@ The settings are in [stryker.config.mjs](../stryker.config.mjs):
   environment variable to 3000 to check one.
 - A mutant that times out counts as detected. If many time out, the machine
   was too busy: stop other work or pass a lower `--concurrency`.
-- Delete `.stryker-tmp/` if an interrupted run leaves it behind.
+- A failed or interrupted run leaves its sandbox in `.stryker-tmp/`; delete it
+  when you no longer need it.
