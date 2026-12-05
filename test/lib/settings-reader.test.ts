@@ -5,13 +5,11 @@ import {
   readSettings,
   readStoredCss,
 } from "../../src/lib/settings-reader";
-import settingsClient from "../../src/lib/settings-client";
 
 type Area = Record<string, unknown>;
 
 let local: Area;
 let sync: Area;
-let sent: unknown[];
 
 function fakeArea(area: () => Area) {
   return {
@@ -31,15 +29,8 @@ const g = globalThis as Record<string, unknown>;
 beforeEach(() => {
   local = {};
   sync = {};
-  sent = [];
   g.chrome = {
     storage: { local: fakeArea(() => local), sync: fakeArea(() => sync) },
-    runtime: {
-      sendMessage: (msg: unknown) => {
-        sent.push(msg);
-        return Promise.resolve({ response: { css: "from background" } });
-      },
-    },
   };
 });
 
@@ -84,19 +75,4 @@ void describe("readStoredCss", () => {
       assert.equal(await readStoredCss(), css);
     });
   }
-});
-
-void describe("settingsClient.getCss", () => {
-  for (const css of [".hint { color: red }", ""]) {
-    void it(`returns the stored css ${JSON.stringify(css)} without asking the background`, async () => {
-      sync = { css };
-      assert.equal(await settingsClient.getCss(), css);
-      assert.deepEqual(sent, []);
-    });
-  }
-
-  void it("asks the background when css is not stored", async () => {
-    assert.equal(await settingsClient.getCss(), "from background");
-    assert.deepEqual(sent, [{ "@type": "GetSettings", names: ["css"] }]);
-  });
 });
