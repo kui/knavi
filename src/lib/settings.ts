@@ -110,18 +110,23 @@ class Storage {
 const sync = new Storage(chrome.storage.sync);
 const local = new Storage(chrome.storage.local);
 
-let storage: Storage | null = null;
+let storage: Promise<Storage> | null = null;
 
 export default {
   /**
    * Resolves the active storage area (sync vs local) and memoizes it. Pass
    * `force` to re-resolve after the area may have changed.
    */
-  async getStorage(force = false): Promise<Storage> {
-    if (force) storage = null;
-    if (storage) return storage;
-    storage = await this.resolveStorage();
-    return storage;
+  getStorage(force = false): Promise<Storage> {
+    if (storage && !force) return storage;
+    /* WHY: memoizes the promise, not the area, so a resolution started before a
+       switch and finishing after a forced one cannot put the old area back. */
+    const resolving = this.resolveStorage();
+    storage = resolving;
+    resolving.catch(() => {
+      if (storage === resolving) storage = null;
+    });
+    return resolving;
   },
   /** Resolves the active storage area without reading or updating the memo. */
   async resolveStorage(): Promise<Storage> {
