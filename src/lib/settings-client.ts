@@ -1,5 +1,6 @@
 import { readStoredCss } from "./settings-reader";
 import { sendToRuntime } from "./chrome-messages";
+import type { PopupPattern } from "./blacklist";
 
 export default {
   async getCss(): Promise<string> {
@@ -18,7 +19,10 @@ export default {
     return sendToRuntime("MatchAdditionalSelectors", { url });
   },
   /* WHY: writes stay in the background to share its serialization queue. */
-  toggleBlacklist(pattern: string): Promise<{ added: boolean }> {
-    return sendToRuntime("ToggleBlacklist", { pattern });
+  toggleBlacklist(p: PopupPattern): Promise<{ added: boolean }> {
+    return sendToRuntime("ToggleBlacklist", {
+      pattern: p.pattern,
+      lines: p.lines,
+    });
   },
 };

@@ -101,7 +101,7 @@ void describe("the memoized area", () => {
   for (const [type, payload] of [
     ["GetSettings", { names: ["hints"] }],
     ["MatchAdditionalSelectors", { url: "https://example.com/" }],
-    ["ToggleBlacklist", { pattern: "a/*" }],
+    ["ToggleBlacklist", { pattern: "a/*", lines: ["a/*"] }],
   ] as const) {
     void it(`is left alone by ${type} after a switch`, async () => {
       const before = await settings.getStorage();
@@ -144,13 +144,16 @@ void describe("MatchAdditionalSelectors", () => {
 });
 
 void describe("ToggleBlacklist", () => {
+  const toggle = (pattern: string) =>
+    call("ToggleBlacklist", { pattern, lines: [pattern] });
+
   void it("adds a pattern and removes it on the next toggle", async () => {
     stores.sync.blackList = "";
-    assert.deepEqual(await call("ToggleBlacklist", { pattern: "a/*" }), {
+    assert.deepEqual(await toggle("a/*"), {
       added: true,
     });
     assert.equal(stores.sync.blackList, "a/*\n");
-    assert.deepEqual(await call("ToggleBlacklist", { pattern: "a/*" }), {
+    assert.deepEqual(await toggle("a/*"), {
       added: false,
     });
     assert.equal(stores.sync.blackList, "");
@@ -158,30 +161,65 @@ void describe("ToggleBlacklist", () => {
 
   void it("keeps every pattern when toggles overlap", async () => {
     stores.sync.blackList = "";
-    await Promise.all([
-      call("ToggleBlacklist", { pattern: "a/*" }),
-      call("ToggleBlacklist", { pattern: "b/*" }),
-      call("ToggleBlacklist", { pattern: "c/*" }),
-    ]);
+    await Promise.all([toggle("a/*"), toggle("b/*"), toggle("c/*")]);
     assert.equal(stores.sync.blackList, "a/*\nb/*\nc/*\n");
   });
 
   void it("runs the next toggle after one fails", async () => {
     stores.sync.blackList = "";
     failNextWrite = true;
-    const failed = call("ToggleBlacklist", { pattern: "a/*" });
-    const next = call("ToggleBlacklist", { pattern: "b/*" });
+    const failed = toggle("a/*");
+    const next = toggle("b/*");
     await assert.rejects(failed, /write failed/);
     assert.deepEqual(await next, { added: true });
     assert.equal(stores.sync.blackList, "b/*\n");
   });
 
+  void it("removes every form of a popup pattern in one write", async () => {
+    stores.sync.blackList = "x/*\nescaped/*\nlegacy/*\n";
+    writes = [];
+    assert.deepEqual(
+      await call("ToggleBlacklist", {
+        pattern: "escaped/*",
+        lines: ["escaped/*", "legacy/*"],
+      }),
+      { added: false },
+    );
+    assert.equal(stores.sync.blackList, "x/*\n");
+    assert.equal(writes.length, 1);
+  });
+
+  void it("keeps every form of a popup pattern when the write fails", async () => {
+    stores.sync.blackList = "escaped/*\nlegacy/*\n";
+    failNextWrite = true;
+    await assert.rejects(
+      call("ToggleBlacklist", {
+        pattern: "escaped/*",
+        lines: ["escaped/*", "legacy/*"],
+      }),
+      /write failed/,
+    );
+    assert.equal(stores.sync.blackList, "escaped/*\nlegacy/*\n");
+  });
+
+  void it("adds only the pattern when no form of it is present", async () => {
+    stores.sync.blackList = "";
+    assert.deepEqual(
+      await call("ToggleBlacklist", {
+        pattern: "escaped/*",
+        lines: ["escaped/*", "legacy/*"],
+      }),
+      { added: true },
+    );
+    assert.equal(stores.sync.blackList, "escaped/*\n");
+  });
+
   void it("writes to the new area right after a switch", async () => {
     stores.sync.blackList = "";
     stores.local.blackList = "";
-    await call("ToggleBlacklist", { pattern: "a/*" });
+    await toggle("a/*");
     useArea("local");
-    await call("ToggleBlacklist", { pattern: "b/*" });
+    await toggle("b/*");
     assert.equal(stores.sync.blackList, "a/*\n");
     assert.equal(stores.local.blackList, "b/*\n");
   });

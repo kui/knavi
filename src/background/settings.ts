@@ -1,5 +1,5 @@
 import settings from "../lib/settings";
-import { togglePattern } from "../lib/blacklist";
+import { togglePopupPattern } from "../lib/blacklist";
 import { AdditionalSelectors } from "../lib/additional-selectors";
 import { Router } from "../lib/chrome-messages";
 import { printError } from "../lib/errors";
@@ -53,7 +53,7 @@ export const router = Router.newRuntimeInstance()
     const run = async () => {
       const storage = await settings.resolveStorage();
       const current = await storage.getSingle("blackList");
-      const { text, added } = togglePattern(current, message.pattern);
+      const { text, added } = togglePopupPattern(current, message);
       await storage.setSingle("blackList", text);
       return { added };
     };
