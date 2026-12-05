@@ -16,7 +16,7 @@ export class AdditionalSelectors {
 
 function parse(text: string): GlobTrie<string[]> {
   const obj = JSON5.parse<Record<string, string[] | string>>(text);
-  if (typeof obj !== "object" || obj === null) {
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
     console.error("Invalid additional selectors", obj);
     return new GlobTrie();
   }
@@ -55,7 +55,7 @@ export function ignoredParts(text: string): string[] {
       `The text is not valid JSON5 and is ignored: ${e instanceof Error ? e.message : String(e)}`,
     ];
   }
-  if (typeof obj !== "object" || obj === null)
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj))
     return ["The text is not a JSON5 object and is ignored."];
   const ret: string[] = [];
   for (const pattern of Object.keys(obj)) {

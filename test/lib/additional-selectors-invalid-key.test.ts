@@ -24,13 +24,11 @@ void describe("AdditionalSelectors with an invalid key", () => {
 });
 
 void describe("AdditionalSelectors with text that is not an object", () => {
-  for (const text of ["null", "1", '"a"']) {
+  for (const text of ["null", "1", '"a"', '["x"]']) {
     void test(`matches nothing for ${text} without throwing`, (t) => {
       t.mock.method(console, "error", () => undefined);
-      assert.deepStrictEqual(
-        new AdditionalSelectors(text).match("https://b.com/"),
-        [],
-      );
+      // WHY: an array keys its entries by index, so "0" is what one would match.
+      assert.deepStrictEqual(new AdditionalSelectors(text).match("0"), []);
     });
   }
 });
@@ -54,7 +52,7 @@ void describe("ignoredParts", () => {
     );
   });
 
-  for (const text of ["null", "1", '"a"']) {
+  for (const text of ["null", "1", '"a"', '["x"]']) {
     void test(`reports text that is not an object: ${text}`, () => {
       assert.deepStrictEqual(ignoredParts(text), [
         "The text is not a JSON5 object and is ignored.",
