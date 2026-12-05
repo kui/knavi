@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const port = Number(process.env.KNAVI_E2E_PORT ?? 8787);
 
 export default defineConfig({
   testDir: path.join(__dirname, "test/e2e"),
@@ -12,7 +13,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   failOnFlakyTests: !!process.env.CI,
   use: {
-    baseURL: "http://127.0.0.1:8787/tests/",
+    baseURL: `http://127.0.0.1:${port}/tests/`,
     // WHY: extension tests require a persistent context, set up per fixture.
   },
   projects: [
@@ -24,9 +25,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npx http-server docs -p 8787 -c-1 -d=false",
-    url: "http://127.0.0.1:8787/",
-    reuseExistingServer: !process.env.CI,
+    command: `npx http-server docs -p ${port} -c-1 -d=false`,
+    url: `http://127.0.0.1:${port}/`,
+    // WHY: a server already on the port is usually another worktree's E2E run, which serves that worktree's docs/ and stops mid-run.
+    reuseExistingServer: false,
   },
   reporter: [["list"], ["html", { open: "never" }]],
 });

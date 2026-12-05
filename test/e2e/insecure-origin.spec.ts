@@ -18,6 +18,7 @@ test.describe("non-secure origin", () => {
      see that. */
   test("hints work on a plain-http page that is not loopback", async ({
     page,
+    baseURL,
   }, testInfo) => {
     const address = nonLoopbackAddress();
     if (!address && process.env.CI) {
@@ -25,7 +26,9 @@ test.describe("non-secure origin", () => {
     }
     testInfo.skip(!address, "no non-loopback IPv4 address on this machine");
 
-    await gotoTest(page, `http://${address}:8787/tests/input.html`);
+    const url = new URL("input.html", baseURL);
+    url.hostname = address!;
+    await gotoTest(page, url.href);
     expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
 
     await attachHints(page);
