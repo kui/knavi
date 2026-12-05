@@ -26,13 +26,20 @@ export function onStorageChanged(
     .catch(printError);
 }
 
+/* WHY: content scripts get the same onChanged event as onStorageChanged and
+   may message the background before it runs, so a handler must not trust the
+   memoized area (#233). */
+function activeStorage() {
+  return settings.getStorage(true);
+}
+
 export const router = Router.newRuntimeInstance()
   .add("GetSettings", async (message) => {
-    const storage = await settings.getStorage();
+    const storage = await activeStorage();
     return storage.get(message.names);
   })
   .add("MatchAdditionalSelectors", async (message) => {
-    const storage = await settings.getStorage();
+    const storage = await activeStorage();
     let additionalSelectors;
     try {
       additionalSelectors = new AdditionalSelectors(
@@ -46,7 +53,7 @@ export const router = Router.newRuntimeInstance()
   })
   .add("ToggleBlacklist", (message) => {
     const run = async () => {
-      const storage = await settings.getStorage();
+      const storage = await activeStorage();
       const current = await storage.getSingle("blackList");
       const { text, added } = togglePattern(current, message.pattern);
       await storage.setSingle("blackList", text);
