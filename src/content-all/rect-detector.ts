@@ -30,10 +30,7 @@ const NON_CLIPPING_DISPLAYS = new Set([
   "table-column",
   "table-column-group",
   "ruby",
-  "ruby-base",
   "ruby-text",
-  "ruby-base-container",
-  "ruby-text-container",
 ]);
 
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
