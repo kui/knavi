@@ -3,7 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const port = Number(process.env.KNAVI_E2E_PORT ?? 8787);
+const port = Number(process.env.KNAVI_E2E_PORT || 8787);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error(
+    `KNAVI_E2E_PORT is not a port number: ${process.env.KNAVI_E2E_PORT}`,
+  );
+}
 
 export default defineConfig({
   testDir: path.join(__dirname, "test/e2e"),
