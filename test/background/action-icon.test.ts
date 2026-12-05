@@ -306,4 +306,32 @@ void describe("action icon per tab", () => {
     await settled();
     assert.deepEqual(icons.map(disabled), [true]);
   });
+
+  void it("onStorageChanged reloads the blacklist and updates the active tabs", async () => {
+    installTabs({
+      tabs: [{ id: 3, url: "https://sync.example/" }] as chrome.tabs.Tab[],
+    });
+    stores.sync.blackList = "";
+    actionIcon.onStorageChanged({ blackList: { newValue: "" } }, "sync");
+    await settled();
+    assert.deepEqual(
+      icons.map((d) => [d.tabId, disabled(d)]),
+      [[3, false]],
+    );
+  });
+
+  void it("handleStorageChange prints a failed reload instead of rejecting", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    installTabs({});
+    storageFails = true;
+    try {
+      await actionIcon.handleStorageChange(
+        { blackList: { newValue: "" } },
+        "sync",
+      );
+    } finally {
+      storageFails = false;
+    }
+    assert.match(String(errors.mock.calls[0]?.arguments[0]), /storage down/);
+  });
 });
