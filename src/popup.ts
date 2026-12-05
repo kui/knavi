@@ -1,5 +1,6 @@
 import settingsClient from "./lib/settings-client";
 import { readSettings } from "./lib/settings-reader";
+import { isRelevantChange, readActiveArea } from "./lib/settings-change";
 import {
   BlackList,
   type PopupPattern,
@@ -86,30 +87,35 @@ async function init() {
     return;
   }
 
-  /* WHY: The popup always uses these canonical pattern forms. A user may have
-     blacklisted the same page in a different shape via the options page, in
-     which case the toggle here adds a separate line rather than reusing it. */
   const sitePattern = sitePatternFor(url);
   const urlPattern = urlPatternFor(url);
 
   ui.siteLabel.textContent = sitePattern.pattern;
   ui.urlLabel.textContent = urlPattern.pattern;
 
-  let blackListRaw = (await readSettings(["blackList"])).blackList ?? "";
-  refreshStatus(ui, blackListRaw, url, sitePattern, urlPattern);
-
+  /* WHY: reads can finish out of order; only the latest one is shown. */
+  let reads = 0;
+  const refresh = async () => {
+    const read = ++reads;
+    const { blackList } = await readSettings(["blackList"]);
+    if (read === reads)
+      refreshStatus(ui, blackList, url, sitePattern, urlPattern);
+  };
+  /* WHY: registered before the first read, so that a change made while it
+     runs is not missed. */
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "sync" && area !== "local") return;
-    if (!("blackList" in changes)) return;
-    blackListRaw = (changes.blackList.newValue as string) ?? "";
-    refreshStatus(ui, blackListRaw, url, sitePattern, urlPattern);
+    void (async () => {
+      if (await isRelevantChange(changes, area, ["blackList"], readActiveArea))
+        await refresh();
+    })().catch(printError);
   });
+  await refresh();
 
   ui.siteButton.addEventListener("click", () => {
-    void togglePattern(popupToggleLines(blackListRaw, sitePattern), ui, tab.id);
+    void togglePattern(sitePattern, ui, tab.id);
   });
   ui.urlButton.addEventListener("click", () => {
-    void togglePattern(popupToggleLines(blackListRaw, urlPattern), ui, tab.id);
+    void togglePattern(urlPattern, ui, tab.id);
   });
   ui.reloadButton.addEventListener("click", () => {
     if (tab.id != null) {
@@ -150,15 +156,19 @@ function showInvalidPage(ui: PopupUI) {
 }
 
 async function togglePattern(
-  patterns: string[],
+  pattern: PopupPattern,
   ui: PopupUI,
   tabId: number | undefined,
 ) {
   ui.siteButton.disabled = true;
   ui.urlButton.disabled = true;
   try {
-    for (const pattern of patterns)
-      await settingsClient.toggleBlacklist(pattern);
+    /* WHY: read again rather than taken from the last refresh, which can
+       predate the previous click's write; toggling from it could add back a
+       line that click removed. */
+    const { blackList } = await readSettings(["blackList"]);
+    for (const line of popupToggleLines(blackList, pattern))
+      await settingsClient.toggleBlacklist(line);
     if (tabId != null) ui.reloadButton.hidden = false;
   } catch (e) {
     printError(e);
