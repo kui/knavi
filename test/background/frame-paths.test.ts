@@ -87,6 +87,8 @@ void describe("frame path session end", () => {
   void test("of a tab that never had a session does nothing", async () => {
     framePaths.forgetTab(TAB);
     assert.doesNotThrow(() => framePaths.end(TAB, 1));
-    assert.equal(await framePaths.lookup(TAB, 1, [], 10), 0);
+    // WHY: a report is taken only by a live session, so this shows end() started none.
+    framePaths.report(TAB, ["3"], 7);
+    assert.equal(await framePaths.lookup(TAB, 1, ["3"], 10), undefined);
   });
 });

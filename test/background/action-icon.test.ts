@@ -133,12 +133,15 @@ function installTabs(opts: {
 const disabled = (d: IconDetails) => d.path[16].includes("disabled");
 
 void describe("action icon per tab", () => {
+  afterEach(() => {
+    storageFails = false;
+  });
   beforeEach(async () => {
     stores.local._area = "chrome-sync";
     stores.sync.blackList = "https://sync.example/*";
     installChrome();
     await settings.getStorage(true);
-    // WHY: drops the cached blacklist left by other tests.
+    // WHY: reloads the sync blacklist into the cache, replacing what other tests left.
     await actionIcon.handleStorageChange(
       { blackList: { newValue: "" } },
       "sync",
@@ -167,7 +170,7 @@ void describe("action icon per tab", () => {
     });
   }
 
-  void it("onUpdated ignores changes other than the URL or the loading status", async () => {
+  void it("onUpdated ignores changes other than the URL or the status", async () => {
     installTabs({});
     const tab = { id: 6, url: "https://sync.example/" } as chrome.tabs.Tab;
     actionIcon.onUpdated(6, { title: "t" }, tab);
@@ -176,11 +179,14 @@ void describe("action icon per tab", () => {
 
     actionIcon.onUpdated(6, { status: "loading" }, tab);
     await settled();
+    actionIcon.onUpdated(6, { status: "complete" }, tab);
+    await settled();
     actionIcon.onUpdated(6, { url: "https://sync.example/" }, tab);
     await settled();
     assert.deepEqual(
       icons.map((d) => [d.tabId, disabled(d)]),
       [
+        [6, true],
         [6, true],
         [6, true],
       ],
@@ -292,7 +298,7 @@ void describe("action icon per tab", () => {
         } as chrome.tabs.Tab),
     });
     storageFails = true;
-    // WHY: drops the blacklist cached by beforeEach; reading it again fails.
+    // WHY: replaces the blacklist cached by beforeEach; reading it again fails.
     await actionIcon.handleStorageChange(
       { blackList: { newValue: "" } },
       "sync",

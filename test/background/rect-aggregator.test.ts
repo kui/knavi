@@ -324,6 +324,9 @@ void describe("background BlurUp routing of a nested frame", () => {
       { path: ["2", "s1", "0"], rect },
       { tab: { id: TAB }, frameId: 12 },
     );
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].type, "BlurRelay");
+    assert.equal(sent[0].options?.frameId, undefined);
     assert.deepEqual(sent[0].payload, {
       targetPath: ["2", "s1"],
       childSegment: "0",

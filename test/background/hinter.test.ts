@@ -209,6 +209,9 @@ void describe("hint session and the frame path table", () => {
 void describe("hint input routes", () => {
   beforeEach(() => {
     sent.length = 0;
+    attachFails = false;
+    beginRemoveFails = false;
+    framePaths.forgetTab(TAB);
   });
 
   void test("CycleHint is sent to content-root with the session id", async () => {
@@ -234,8 +237,6 @@ void describe("hint input routes", () => {
   });
 
   void test("the session messages for content-root go to the top frame only", async () => {
-    attachFails = false;
-    beginRemoveFails = false;
     const { sessionId } = (await call("AttachHints")) as { sessionId: number };
     await call("RemoveHints", { sessionId, options: {}, execute: false });
     assert.deepEqual(
