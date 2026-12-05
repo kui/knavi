@@ -1,5 +1,6 @@
 import BlurView from "./blurer-view";
 import { Rect } from "../dom/rects";
+import { deepActiveElement } from "../dom/shadow-roots";
 
 if (parent !== window)
   throw Error("This script must be loaded in the root frame.");
@@ -8,7 +9,7 @@ export class BlurerContentRoot {
   constructor(private view: BlurView) {}
 
   handleBlurRoot(rect: RectJSON<"element-border", "layout-viewport"> | null) {
-    const activeElement = document.activeElement;
+    const activeElement = deepActiveElement();
     if (!activeElement || !("blur" in activeElement)) return;
     (activeElement.blur as () => void)();
 

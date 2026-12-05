@@ -1,0 +1,33 @@
+<style>
+  /* WHY: gotoTest() clicks the body near its top-left corner, which must not land on a host. */
+  body {
+    padding: 20px;
+  }
+  /* WHY: the host is much larger than the input, so a blur effect drawn over the host is told apart from one drawn over the input. */
+  .host {
+    display: block;
+    width: 400px;
+    height: 200px;
+    padding: 60px 40px;
+    margin-bottom: 20px;
+    background: #f4f4f4;
+  }
+</style>
+
+<div id="open-host" class="host"></div>
+<div id="closed-host" class="host"></div>
+
+<script>
+  function hostWithInput(host, mode) {
+    const root = host.attachShadow({ mode });
+    const input = document.createElement("input");
+    input.type = "text";
+    root.appendChild(input);
+    return input;
+  }
+  // WHY: Playwright cannot select into closed shadow roots, so the test reaches the inputs through this.
+  window.shadowInputs = {
+    open: hostWithInput(document.getElementById("open-host"), "open"),
+    closed: hostWithInput(document.getElementById("closed-host"), "closed"),
+  };
+</script>

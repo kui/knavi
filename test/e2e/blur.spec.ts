@@ -1,5 +1,12 @@
 import { test, expect, gotoTest, setSettings } from "./fixtures";
 
+declare global {
+  interface Window {
+    shadowInputs: Record<"open" | "closed", HTMLInputElement>;
+    addedDivRects: { x: number; y: number; width: number; height: number }[];
+  }
+}
+
 test.describe("blur", () => {
   test.beforeEach(async ({ context }) => {
     await setSettings(context, { blurKey: "Escape" });
@@ -102,4 +109,49 @@ test.describe("blur", () => {
       )
       .toBe(true);
   });
+
+  for (const mode of ["open", "closed"] as const) {
+    test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "shadow-host-with-focused-input.html");
+      const inputRect = await page.evaluate((m) => {
+        const input = window.shadowInputs[m];
+        input.focus();
+        // WHY: the effect's overlay is removed when its animation ends, so record each div's rect as soon as it is added.
+        window.addedDivRects = [];
+        new MutationObserver((records) => {
+          for (const r of records) {
+            for (const n of r.addedNodes) {
+              if (!(n instanceof HTMLDivElement)) continue;
+              const { x, y, width, height } = n.getBoundingClientRect();
+              window.addedDivRects.push({ x, y, width, height });
+            }
+          }
+        }).observe(document.body, { childList: true });
+        const { x, y, width, height } = input.getBoundingClientRect();
+        return { x, y, width, height };
+      }, mode);
+      const isFocused = () =>
+        page.evaluate((m) => window.shadowInputs[m].matches(":focus"), mode);
+      expect(await isFocused()).toBe(true);
+
+      await page.keyboard.press("Escape");
+
+      await expect.poll(isFocused, { timeout: 3_000 }).toBe(false);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            window.addedDivRects.map(({ x, y, width, height }) =>
+              [x, y, width, height].map(Math.round),
+            ),
+          ),
+        )
+        .toContainEqual(
+          [inputRect.x, inputRect.y, inputRect.width, inputRect.height].map(
+            Math.round,
+          ),
+        );
+    });
+  }
 });
