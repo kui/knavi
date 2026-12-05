@@ -80,6 +80,20 @@ void describe("getStorage", () => {
   });
 });
 
+void describe("resolveStorage", () => {
+  void it("resolves the area the marker selects and leaves the memo alone", async () => {
+    stores.sync.hints = "sync";
+    stores.local.hints = "local";
+    const memo = await settings.getStorage();
+    useArea("local");
+    assert.equal(
+      await (await settings.resolveStorage()).getSingle("hints"),
+      "local",
+    );
+    assert.equal(await settings.getStorage(), memo);
+  });
+});
+
 void describe("Storage reads and writes", () => {
   void it("returns stored values, including empty strings", async () => {
     stores.sync.hints = "qwer";

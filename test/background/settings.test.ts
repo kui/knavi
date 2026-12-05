@@ -97,6 +97,21 @@ void describe("GetSettings", () => {
   });
 });
 
+void describe("the memoized area", () => {
+  for (const [type, payload] of [
+    ["GetSettings", { names: ["hints"] }],
+    ["MatchAdditionalSelectors", { url: "https://example.com/" }],
+    ["ToggleBlacklist", { pattern: "a/*" }],
+  ] as const) {
+    void it(`is left alone by ${type} after a switch`, async () => {
+      const before = await settings.getStorage();
+      useArea("local");
+      await call(type, payload);
+      assert.equal(await settings.getStorage(), before);
+    });
+  }
+});
+
 void describe("MatchAdditionalSelectors", () => {
   void it("matches the stored selectors against the url", async () => {
     stores.sync.additionalSelectors = `{ "https://example.com/*": ["a", "b"] }`;

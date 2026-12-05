@@ -120,8 +120,12 @@ export default {
   async getStorage(force = false): Promise<Storage> {
     if (force) storage = null;
     if (storage) return storage;
-    storage = (await isLocal()) ? local : sync;
+    storage = await this.resolveStorage();
     return storage;
+  },
+  /** Resolves the active storage area without reading or updating the memo. */
+  async resolveStorage(): Promise<Storage> {
+    return (await isLocal()) ? local : sync;
   },
   /**
    * WHY: run only from the onInstalled handler, never on ordinary startup —
