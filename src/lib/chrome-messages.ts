@@ -217,8 +217,7 @@ export class Router<
     type: T,
     handler: MHandler<M, T>,
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
-    if (this.handlers.has(type))
-      throw Error(`Already registered: type=${String(type)}`);
+    this.assertUnregistered(type);
     this.handlers.set(type, handler);
     return this;
   }
@@ -227,10 +226,19 @@ export class Router<
   merge<T extends Exclude<keyof M, RegisteredTypes>>(
     router: Router<M, T>,
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
+    // WHY: check every type first, so a rejected merge leaves this router unchanged.
+    for (const type of router.handlers.keys()) {
+      this.assertUnregistered(type);
+    }
     for (const [type, handler] of router.handlers) {
       this.handlers.set(type, handler);
     }
     return this;
+  }
+
+  private assertUnregistered(type: keyof M) {
+    if (this.handlers.has(type))
+      throw Error(`Already registered: type=${String(type)}`);
   }
 
   /**
@@ -251,11 +259,12 @@ export class Router<
     console.debug("Handle: ", handler);
 
     let response: MResponse<M, T> | Promise<MResponse<M, T>> | undefined;
-    let error;
+    // WHY: boxed, because a handler can throw a falsy value such as "" or undefined.
+    let thrown: { error: unknown } | undefined;
     try {
       response = handler(message, sender);
-    } catch (e) {
-      error = e;
+    } catch (error) {
+      thrown = { error };
     }
 
     if (response instanceof Promise) {
@@ -263,8 +272,8 @@ export class Router<
         .then((r) => sendResponse({ response: r }))
         .catch((e) => sendResponse(buildErrorArg(e)));
       return true;
-    } else if (error) {
-      sendResponse(buildErrorArg(error));
+    } else if (thrown) {
+      sendResponse(buildErrorArg(thrown.error));
     } else {
       sendResponse({ response: response! });
     }
