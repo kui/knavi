@@ -40,3 +40,30 @@ function parse(text: string): GlobTrie<string[]> {
     new GlobTrie(),
   );
 }
+
+/**
+ * Returns the keys of the Additional Selectors text that are not valid URL
+ * patterns, which `AdditionalSelectors` skips. Text that does not parse as a
+ * JSON5 object has no keys to report.
+ */
+export function invalidKeys(
+  text: string,
+): { pattern: string; reason: string }[] {
+  let obj: unknown;
+  try {
+    obj = JSON5.parse(text);
+  } catch {
+    return [];
+  }
+  if (typeof obj !== "object" || obj === null) return [];
+  const ret: { pattern: string; reason: string }[] = [];
+  for (const pattern of Object.keys(obj)) {
+    try {
+      new GlobTrie<null>().add(pattern, null);
+    } catch (e) {
+      if (!(e instanceof GlobSyntaxError)) throw e;
+      ret.push({ pattern, reason: e.message });
+    }
+  }
+  return ret;
+}

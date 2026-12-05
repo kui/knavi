@@ -10,7 +10,8 @@ h1 > img {
   text-align: right;
 }
 #key-conflicts,
-#blacklist-errors {
+#blacklist-errors,
+#additional-selectors-errors {
   background-color: #fcc;
   color: #900;
   border: solid #c00 1px;
@@ -18,7 +19,8 @@ h1 > img {
   margin: 8px 0;
 }
 #key-conflicts ul,
-#blacklist-errors ul {
+#blacklist-errors ul,
+#additional-selectors-errors ul {
   margin: 4px 0 0;
 }
 .config-table input:invalid {

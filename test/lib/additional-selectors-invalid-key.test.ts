@@ -1,6 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { AdditionalSelectors } from "../../src/lib/additional-selectors";
+import {
+  AdditionalSelectors,
+  invalidKeys,
+} from "../../src/lib/additional-selectors";
 
 void describe("AdditionalSelectors with an invalid key", () => {
   for (const key of [
@@ -18,4 +21,24 @@ void describe("AdditionalSelectors with an invalid key", () => {
       assert.deepStrictEqual(as.match("https://a.com/foo"), []);
     });
   }
+});
+
+void describe("invalidKeys", () => {
+  void test("returns the invalid keys with a reason", () => {
+    const keys = invalidKeys(
+      `{ "https://a.com/foo]": ".x", "https://b.com/*": ".y", "c[]": [".z"] }`,
+    );
+    assert.deepStrictEqual(
+      keys.map((k) => k.pattern),
+      ["https://a.com/foo]", "c[]"],
+    );
+    for (const { reason } of keys) assert.ok(reason);
+  });
+
+  void test("returns nothing for valid keys or text that is not an object", () => {
+    assert.deepStrictEqual(invalidKeys(`{ "https://b.com/*": ".y" }`), []);
+    assert.deepStrictEqual(invalidKeys("{"), []);
+    assert.deepStrictEqual(invalidKeys("null"), []);
+    assert.deepStrictEqual(invalidKeys("1"), []);
+  });
 });

@@ -67,3 +67,25 @@ test("options page keeps the invalid line list when an edit does not change it",
     .toBe("https://example.org/*\nfoo]");
   expect(await before!.evaluate((li) => li.isConnected)).toBe(true);
 });
+
+test("options page lists invalid Additional Selectors keys", async ({
+  context,
+  page,
+}) => {
+  await setSettings(context, {
+    additionalSelectors: JSON.stringify({
+      "https://a.com/foo[bar": ".x",
+      "https://b.com/*": ".y",
+    }),
+  });
+  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+
+  const errors = page.locator("#additional-selectors-errors li");
+  await expect(errors).toHaveText([/^https:\/\/a\.com\/foo\[bar \(Unclosed/]);
+
+  await page
+    .locator('textarea[name="additionalSelectors"]')
+    .fill(JSON.stringify({ "https://b.com/*": ".y" }));
+  await expect(page.locator("#additional-selectors-errors")).toBeHidden();
+});
