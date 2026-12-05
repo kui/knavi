@@ -231,16 +231,23 @@ void describe("computeKeyConflicts", () => {
       const message = `Action Key ("${actionKey}") is not a valid key.`;
       assert.deepEqual(r.messages, [message], actionKey);
       assert.deepEqual([...r.invalid], ["actionKey"], actionKey);
-      assert.deepEqual([...r.patternErrors], [["actionKey", message]]);
+      assert.deepEqual(
+        [...r.patternErrors],
+        [["actionKey", message]],
+        actionKey,
+      );
     }
   });
 
   void test("reports a modifier name used as a key", () => {
     for (const cancelKey of ["Ctrl", "KeyQ + Shift"]) {
       const r = computeKeyConflicts({ hints: "asdf", cancelKey });
+      const message = `Cancel Key ("${cancelKey}") is not a valid key.`;
+      assert.deepEqual(r.messages, [message], cancelKey);
+      assert.deepEqual([...r.invalid], ["cancelKey"], cancelKey);
       assert.deepEqual(
-        r.messages,
-        [`Cancel Key ("${cancelKey}") is not a valid key.`],
+        [...r.patternErrors],
+        [["cancelKey", message]],
         cancelKey,
       );
     }
