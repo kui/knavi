@@ -25,7 +25,9 @@ Load `build/` with "Load unpacked" on `chrome://extensions` (Developer mode).
 - `npm run test:e2e`: Playwright tests in `test/e2e/` against the extension in
   `build/`, so run `npm run build` first. The first run needs
   `npx playwright install chromium`. The test pages are in `docs/tests/`,
-  served at `http://127.0.0.1:8787/tests/` during the run.
+  served at `http://127.0.0.1:8787/tests/` during the run. The run fails if
+  the port is already in use, for example by an E2E run in another worktree;
+  set `KNAVI_E2E_PORT` to run on another port.
 - `npm run test:coverage`: unit tests with a coverage report over all of
   `src/`.
 
