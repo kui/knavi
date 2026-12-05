@@ -22,14 +22,22 @@ interface ElementRect {
 
 const MIN_RECT_SIZE_PX = 4;
 
-const NON_CLIPPING_TABLE_DISPLAYS = new Set([
+const NON_CLIPPING_DISPLAYS = new Set([
   "table-row",
   "table-row-group",
   "table-header-group",
   "table-footer-group",
   "table-column",
   "table-column-group",
+  "ruby",
+  "ruby-base",
+  "ruby-text",
+  "ruby-base-container",
+  "ruby-text-container",
 ]);
+
+const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
+type VisualBox = (typeof VISUAL_BOXES)[number];
 
 interface ClipAxes {
   x: boolean;
@@ -174,13 +182,14 @@ export class RectDetector {
     const display = style.get("display")!.toString();
     // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
     if (display === "inline" || display === "contents") return null;
-    if (NON_CLIPPING_TABLE_DISPLAYS.has(display)) return null;
+    if (NON_CLIPPING_DISPLAYS.has(display)) return null;
     return { x, y };
   }
 
   /**
    * The area of the viewport where an overflow-clipping element shows its
-   * content: its padding box, unbounded on an axis it does not clip, cropped
+   * content: its overflow clip edge (the padding box, or the box grown by
+   * `overflow-clip-margin`), unbounded on an axis it does not clip, cropped
    * by the viewport and by its own clipping ancestors. Unlike detect(), this
    * does not hit-test the element, so an element that cannot be pointed at
    * (e.g. `pointer-events: none`) still lets its children be hinted.
@@ -190,11 +199,11 @@ export class RectDetector {
     clipAxes: ClipAxes,
   ): Rect<"element-padding", "layout-viewport"> | null {
     return this.clipRectCache.getOr(element, (element) => {
-      const paddingBox = this.paddingBoxOf(element);
-      if (!paddingBox) return null;
+      const clipEdge = this.clipEdgeOf(element);
+      if (!clipEdge) return null;
       const inViewport = Rect.intersection(
         "element-border",
-        extendToViewport(paddingBox, this.viewport, clipAxes),
+        extendToViewport(clipEdge, this.viewport, clipAxes),
         this.viewport,
       );
       if (!inViewport) return null;
@@ -203,7 +212,7 @@ export class RectDetector {
     });
   }
 
-  private paddingBoxOf(
+  private clipEdgeOf(
     element: Element,
   ): Rect<"element-padding", "layout-viewport"> | null {
     const rects = this.clientRectsFetcher.get(element);
@@ -217,15 +226,62 @@ export class RectDetector {
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
     const sx = border.width / offsetWidth;
     const sy = border.height / offsetHeight;
-    const padding = getPaddingRectFromBorderArea(element);
+    const edge = this.localClipEdgeOf(element);
     return new Rect({
       type: "element-padding",
       origin: "layout-viewport",
-      x: border.x + padding.x * sx,
-      y: border.y + padding.y * sy,
-      width: padding.width * sx,
-      height: padding.height * sy,
+      x: border.x + edge.x * sx,
+      y: border.y + edge.y * sy,
+      width: edge.width * sx,
+      height: edge.height * sy,
     });
+  }
+
+  private localClipEdgeOf(
+    element: HTMLElement,
+  ): Rect<"element-padding", "element-border"> {
+    const padding = getPaddingRectFromBorderArea(element);
+    const style = this.styleFetcher.get(element);
+    // WHY: Chromium applies overflow-clip-margin only when both axes are clip (https://crbug.com/40235584).
+    if (
+      style.get("overflow-x")!.toString() !== "clip" ||
+      style.get("overflow-y")!.toString() !== "clip"
+    )
+      return padding;
+    const { box, length } = parseOverflowClipMargin(
+      style.get("overflow-clip-margin")!.toString(),
+    );
+    return this.visualBoxOf(element, box, padding).resize(length);
+  }
+
+  private visualBoxOf(
+    element: HTMLElement,
+    box: VisualBox,
+    padding: Rect<"element-padding", "element-border">,
+  ): Rect<"element-padding", "element-border"> {
+    switch (box) {
+      case "padding-box":
+        return padding;
+      case "border-box":
+        return new Rect({
+          type: "element-padding",
+          origin: "element-border",
+          x: 0,
+          y: 0,
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+        });
+      case "content-box": {
+        // WHY: computedStyleMap() keeps percentage paddings unresolved; getComputedStyle() resolves them to px.
+        const style = getComputedStyle(element);
+        return padding.resize({
+          top: -parseFloat(style.paddingTop),
+          right: -parseFloat(style.paddingRight),
+          bottom: -parseFloat(style.paddingBottom),
+          left: -parseFloat(style.paddingLeft),
+        });
+      }
+    }
   }
 
   private isPointable(
@@ -257,6 +313,26 @@ function extendToViewport(
     width: x ? rect.width : viewport.width,
     height: y ? rect.height : viewport.height,
   });
+}
+
+/**
+ * Parses the computed value of `overflow-clip-margin`: an optional
+ * `<visual-box>` and an optional `<length>` in px, in either order.
+ */
+export function parseOverflowClipMargin(value: string): {
+  box: VisualBox;
+  length: number;
+} {
+  let box: VisualBox = "padding-box";
+  let length = 0;
+  for (const token of value.trim().split(/\s+/)) {
+    if ((VISUAL_BOXES as readonly string[]).includes(token)) {
+      box = token as VisualBox;
+    } else if (token.endsWith("px")) {
+      length = parseFloat(token) || 0;
+    }
+  }
+  return { box, length };
 }
 
 function isSmallRect({ width, height }: Sizes) {

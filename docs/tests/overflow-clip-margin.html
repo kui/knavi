@@ -1,0 +1,70 @@
+<style>
+  .box {
+    position: relative;
+    margin: 40px 0 40px 120px;
+    width: 300px;
+    height: 40px;
+    background-color: lightgray;
+  }
+  .box a {
+    position: absolute;
+    top: 10px;
+    display: block;
+    height: 20px;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  An <code>overflow: clip</code> box paints its content up to its
+  <code>overflow-clip-margin</code> outside the box. Each link sticks out to the
+  left of its box, and its hint is at the left end of the painted part.
+</p>
+
+<div
+  id="length-box"
+  class="box"
+  style="overflow: clip; overflow-clip-margin: 20px"
+>
+  <a id="in-margin" href="#" style="left: -15px; width: 60px"></a>
+  <a id="thin" href="#" style="left: -14px; width: 8px; top: 25px"></a>
+  <a id="beyond-margin" href="#" style="left: -45px; width: 20px; top: 0"></a>
+</div>
+
+<div
+  id="content-box"
+  class="box"
+  style="
+    overflow: clip;
+    overflow-clip-margin: content-box 30px;
+    padding: 0 0 0 20px;
+    width: 280px;
+  "
+>
+  <a id="content-box-link" href="#" style="left: -25px; width: 60px"></a>
+</div>
+
+<div
+  id="border-box"
+  class="box"
+  style="
+    overflow: clip;
+    overflow-clip-margin: border-box;
+    border-left: 12px solid gray;
+  "
+>
+  <a id="border-box-link" href="#" style="left: -30px; width: 60px"></a>
+</div>
+
+<p>
+  <code>overflow-clip-margin</code> has no effect unless both axes are
+  <code>clip</code>, so this link's hint is at the box's left edge.
+</p>
+
+<div
+  id="one-axis-box"
+  class="box"
+  style="overflow-x: clip; overflow-clip-margin: 20px"
+>
+  <a id="one-axis-link" href="#" style="left: -15px; width: 60px"></a>
+</div>
