@@ -59,6 +59,7 @@ const lastIsDisabled = () => icons.at(-1)!.path[16].includes("disabled");
 
 void describe("action icon storage area", () => {
   beforeEach(async () => {
+    nextMarkerRead = undefined;
     icons = [];
     stores.local._area = "chrome-sync";
     installChrome();
@@ -86,7 +87,7 @@ void describe("action icon storage area", () => {
     assert.equal(lastIsDisabled(), true);
   });
 
-  void it("keeps the new area when a read started before the _area change finishes after it", async (t) => {
+  void it("uses the new area in the next update after a read started before the _area change finishes after it", async (t) => {
     t.mock.method(console, "error", () => undefined);
     // WHY: a failed read drops the cached blacklist.
     storageFails = true;
@@ -105,6 +106,7 @@ void describe("action icon storage area", () => {
     const marker = Promise.withResolvers<void>();
     nextMarkerRead = marker.promise;
     actionIcon.init();
+    assert.equal(nextMarkerRead, undefined, "init() did not read the marker");
     stores.local._area = "chrome-local";
     await actionIcon.handleStorageChange(
       { _area: { newValue: "chrome-local" } },
@@ -180,6 +182,7 @@ void describe("action icon per tab", () => {
     storageFails = false;
   });
   beforeEach(async () => {
+    nextMarkerRead = undefined;
     stores.local._area = "chrome-sync";
     stores.sync.blackList = "https://sync.example/*";
     installChrome();
