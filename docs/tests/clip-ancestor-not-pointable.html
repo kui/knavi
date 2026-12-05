@@ -1,0 +1,54 @@
+<style>
+  .clip {
+    position: absolute;
+    top: 80px;
+    overflow: auto;
+    background-color: lightgray;
+  }
+  .clip a {
+    position: absolute;
+    display: block;
+    background-color: salmon;
+  }
+  #no-pointer {
+    left: 40px;
+    width: 300px;
+    height: 200px;
+    pointer-events: none;
+  }
+  #pointable-child {
+    left: 30px;
+    top: 40px;
+    width: 60px;
+    height: 20px;
+    pointer-events: auto;
+  }
+  #bordered {
+    left: 400px;
+    width: 200px;
+    height: 100px;
+    border: 20px solid gray;
+    overflow: hidden;
+  }
+  #under-border {
+    left: 20px;
+    top: -15px;
+    width: 120px;
+    height: 50px;
+  }
+</style>
+
+<p>
+  Links inside an overflow-clipping ancestor get hints whether or not the
+  ancestor itself can be pointed at, and the part under the ancestor's border is
+  clipped.
+</p>
+
+<div id="no-pointer" class="clip">
+  <div style="height: 600px"></div>
+  <a id="pointable-child" href="#">link</a>
+</div>
+
+<div id="bordered" class="clip">
+  <a id="under-border" href="#">under the border</a>
+</div>

@@ -2,6 +2,7 @@ import { Cache, CachedFetcher } from "../lib/cache";
 import {
   containsComposed,
   getBoundingClientRect,
+  getPaddingRectFromBorderArea,
   traverseParent,
 } from "../dom/elements";
 import { filter, first, flatMap } from "../lib/iters";
@@ -25,6 +26,10 @@ export class RectDetector {
   private readonly cache = new Cache<
     Element,
     Rect<"element-border", "actual-viewport">[]
+  >();
+  private readonly clipRectCache = new Cache<
+    Element,
+    Rect<"element-padding", "layout-viewport"> | null
   >();
   private readonly pointerCrawler = new PointerCrawler();
 
@@ -135,22 +140,72 @@ export class RectDetector {
       if (["static", "relative"].includes(bodyPosition)) return rect;
     }
 
-    const parentOverflow = this.styleFetcher
-      .get(parent)
-      .get("overflow")!
-      .toString();
-    if (parentOverflow === "visible") return this.cropByParent(parent, rect);
+    if (!this.clipsOverflow(parent)) return this.cropByParent(parent, rect);
 
-    const [parentRect] = this.detect(parent);
-    if (!parentRect) return null;
+    const clipRect = this.clipRectOf(parent);
+    if (!clipRect) return null;
 
-    const cropped = Rect.intersectionWithSameType(
-      rect,
-      parentRect.offsets(this.viewport.reverse()),
-    );
+    const cropped = Rect.intersection("element-border", rect, clipRect);
     if (!cropped || isSmallRect(cropped)) return null;
+    return cropped;
+  }
 
-    return this.cropByParent(parent, cropped);
+  private clipsOverflow(element: Element): boolean {
+    const style = this.styleFetcher.get(element);
+    if (style.get("overflow")!.toString() === "visible") return false;
+    if (!(element instanceof HTMLElement)) return true;
+    // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
+    const display = style.get("display")!.toString();
+    return display !== "inline" && display !== "contents";
+  }
+
+  /**
+   * The area of the viewport where an overflow-clipping element shows its
+   * content: its padding box cropped by the viewport and by its own clipping
+   * ancestors. Unlike detect(), this does not hit-test the element, so an
+   * element that cannot be pointed at (e.g. `pointer-events: none`) still
+   * lets its children be hinted.
+   */
+  private clipRectOf(
+    element: Element,
+  ): Rect<"element-padding", "layout-viewport"> | null {
+    return this.clipRectCache.getOr(element, (element) => {
+      const paddingBox = this.paddingBoxOf(element);
+      if (!paddingBox) return null;
+      const inViewport = Rect.intersection(
+        "element-border",
+        paddingBox,
+        this.viewport,
+      );
+      if (!inViewport) return null;
+      const clipped = this.cropByParent(element, inViewport);
+      return clipped && new Rect({ ...clipped, type: "element-padding" });
+    });
+  }
+
+  private paddingBoxOf(
+    element: Element,
+  ): Rect<"element-padding", "layout-viewport"> | null {
+    const rects = this.clientRectsFetcher.get(element);
+    if (rects.length === 0) return null;
+    const border = Rect.boundRects(...rects);
+    // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
+    if (!(element instanceof HTMLElement) || element === document.body)
+      return new Rect({ ...border, type: "element-padding" });
+    const { offsetWidth, offsetHeight } = element;
+    if (offsetWidth === 0 || offsetHeight === 0) return null;
+    // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
+    const sx = border.width / offsetWidth;
+    const sy = border.height / offsetHeight;
+    const padding = getPaddingRectFromBorderArea(element);
+    return new Rect({
+      type: "element-padding",
+      origin: "layout-viewport",
+      x: border.x + padding.x * sx,
+      y: border.y + padding.y * sy,
+      width: padding.width * sx,
+      height: padding.height * sy,
+    });
   }
 
   private isPointable(
@@ -158,7 +213,6 @@ export class RectDetector {
     rect: Rect<"element-border", "layout-viewport">,
   ) {
     for (const e of this.pointerCrawler.crawl(rect)) {
-      // WHY: cropByParent() also asks this for overflow-clipping ancestors; a false negative here drops every hint inside them.
       if (containsComposed(element, e)) return true;
     }
     return false;
