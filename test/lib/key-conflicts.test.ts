@@ -225,15 +225,43 @@ void describe("computeKeyConflicts", () => {
     assert.deepEqual(r.messages, ['Action Key ("a") is also a Hint Letter.']);
   });
 
-  void test("ignores empty parts of a key when matching Hint Letters", () => {
-    for (const actionKey of ["KeyA +", "+ KeyA"]) {
+  void test("reports a key with an empty part, not its Hint Letter", () => {
+    for (const actionKey of ["KeyA +", "+ KeyA", "Ctrl +", "KeyQ + + KeyW"]) {
       const r = computeKeyConflicts({ hints: "asdf", actionKey });
+      const message = `Action Key ("${actionKey}") is not a valid key.`;
+      assert.deepEqual(r.messages, [message], actionKey);
+      assert.deepEqual([...r.invalid], ["actionKey"], actionKey);
+      assert.deepEqual([...r.patternErrors], [["actionKey", message]]);
+    }
+  });
+
+  void test("reports a modifier name used as a key", () => {
+    for (const cancelKey of ["Ctrl", "KeyQ + Shift"]) {
+      const r = computeKeyConflicts({ hints: "asdf", cancelKey });
       assert.deepEqual(
         r.messages,
-        ['Action Key ("a") is also a Hint Letter.'],
-        actionKey,
+        [`Cancel Key ("${cancelKey}") is not a valid key.`],
+        cancelKey,
       );
     }
+  });
+
+  void test("reports every key setting that is not a valid key", () => {
+    const names = [
+      "magicKey",
+      "stickyKey",
+      "blurKey",
+      "actionKey",
+      "cancelKey",
+      "cycleKey",
+    ];
+    const r = computeKeyConflicts({
+      hints: "asdf",
+      ...Object.fromEntries(names.map((name) => [name, "Ctrl +"])),
+    });
+    assert.deepEqual([...r.patternErrors.keys()], names);
+    assert.deepEqual([...r.invalid], names);
+    assert.equal(r.messages.length, names.length);
   });
 
   void test("allows a key with modifiers that contains a Hint Letter", () => {

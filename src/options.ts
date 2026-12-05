@@ -104,15 +104,14 @@ function initKeyConflictValidation(body: HTMLElement) {
   const validate = () => {
     const values: Record<string, string> = {};
     for (const [name, el] of inputs) values[name] = el.value;
-    const { messages, invalid, hintsError } = computeKeyConflicts(values);
+    const { messages, invalid, hintsError, patternErrors } =
+      computeKeyConflicts(values);
 
     for (const [name, el] of inputs) {
+      const ownError = name === "hints" ? hintsError : patternErrors.get(name);
       el.setCustomValidity(
-        name === "hints" && hintsError
-          ? hintsError
-          : invalid.has(name)
-            ? "This key conflicts with another setting."
-            : "",
+        ownError ??
+          (invalid.has(name) ? "This key conflicts with another setting." : ""),
       );
     }
 
@@ -126,7 +125,7 @@ function initKeyConflictValidation(body: HTMLElement) {
 
     const title = document.createElement("strong");
     title.textContent =
-      "Key configuration conflicts (the conflicting settings are not saved until resolved):";
+      "Key configuration problems (the settings concerned are not saved until resolved):";
     const ul = document.createElement("ul");
     for (const msg of messages) {
       const li = document.createElement("li");
