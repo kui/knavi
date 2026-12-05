@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BlackList,
+  invalidPatterns,
   parsePatterns,
   togglePattern,
 } from "../../src/lib/blacklist";
@@ -102,5 +103,43 @@ https://b.com/*
     const removed = togglePattern(added.text, "https://b.com/*");
     assert.equal(removed.added, false);
     assert.equal(removed.text, original);
+  });
+});
+
+void describe("BlackList with invalid lines", () => {
+  const text = [
+    "foo]",
+    "[z-a]",
+    "https://example.com/foo[bar",
+    "a\\",
+    "https://example.com/*",
+  ].join("\n");
+
+  void test("skips invalid lines and keeps matching the valid ones", () => {
+    const bl = new BlackList(text);
+    assert.deepStrictEqual(bl.match("https://example.com/foo"), [
+      "https://example.com/*",
+    ]);
+    assert.deepStrictEqual(bl.match("a"), []);
+    assert.deepStrictEqual(bl.match("z"), []);
+  });
+
+  void test("invalidPatterns reports each invalid line with its number", () => {
+    const text2 = `# comment\n  foo]  \n\n${text}`;
+    assert.deepStrictEqual(
+      invalidPatterns(text2).map(({ line, pattern }) => ({ line, pattern })),
+      [
+        { line: 2, pattern: "foo]" },
+        { line: 4, pattern: "foo]" },
+        { line: 5, pattern: "[z-a]" },
+        { line: 6, pattern: "https://example.com/foo[bar" },
+        { line: 7, pattern: "a\\" },
+      ],
+    );
+    for (const { reason } of invalidPatterns(text2)) assert.ok(reason);
+  });
+
+  void test("invalidPatterns returns nothing for valid text", () => {
+    assert.deepStrictEqual(invalidPatterns(patterns), []);
   });
 });

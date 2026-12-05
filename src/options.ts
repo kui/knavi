@@ -4,6 +4,7 @@ import settings from "./lib/settings";
 import { waitUntil } from "./dom/animations";
 import { printError } from "./lib/errors";
 import { KEY_LABELS, computeKeyConflicts } from "./lib/key-conflicts";
+import { invalidPatterns } from "./lib/blacklist";
 
 async function init() {
   await waitUntil(() => Boolean(document.body));
@@ -18,6 +19,37 @@ async function init() {
   initRestoreButton(body);
   initValuesetButton(body);
   initKeyConflictValidation(body);
+  initBlacklistValidation(body);
+}
+
+function initBlacklistValidation(body: HTMLElement) {
+  const textarea = body.querySelector<HTMLTextAreaElement>("#blackList");
+  const summary = body.querySelector<HTMLElement>("#blacklist-errors");
+  if (!textarea || !summary) return;
+
+  /* WHY: invalid lines are only reported, not kept out of storage: the
+     blacklist is saved as one text, so rejecting it would also drop the
+     user's edits to every valid line, and BlackList skips invalid lines. */
+  const validate = () => {
+    const invalid = invalidPatterns(textarea.value);
+    summary.replaceChildren();
+    summary.hidden = invalid.length === 0;
+    if (invalid.length === 0) return;
+
+    const title = document.createElement("strong");
+    title.textContent = "These lines are not valid patterns and are ignored:";
+    const ul = document.createElement("ul");
+    for (const { line, pattern, reason } of invalid) {
+      const li = document.createElement("li");
+      li.textContent = `Line ${line}: ${pattern} (${reason})`;
+      ul.appendChild(li);
+    }
+    summary.append(title, ul);
+  };
+
+  textarea.addEventListener("input", validate);
+  textarea.addEventListener("change", validate);
+  validate();
 }
 
 function initKeyConflictValidation(body: HTMLElement) {

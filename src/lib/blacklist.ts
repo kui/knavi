@@ -1,11 +1,18 @@
-import GlobTrie from "./glob-trie";
+import GlobTrie, { GlobSyntaxError } from "./glob-trie";
 
 export class BlackList {
   private patterns: GlobTrie<string>;
 
+  /** Lines that are not valid patterns are skipped; see `invalidPatterns`. */
   constructor(text: string) {
     const gt = new GlobTrie<string>();
-    for (const p of parsePatterns(text)) gt.add(p, p);
+    for (const p of parsePatterns(text)) {
+      try {
+        gt.add(p, p);
+      } catch (e) {
+        if (!(e instanceof GlobSyntaxError)) throw e;
+      }
+    }
     this.patterns = gt;
   }
 
@@ -20,6 +27,29 @@ export function parsePatterns(text: string): string[] {
     .split("\n")
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && !s.startsWith("#"));
+}
+
+export interface InvalidPattern {
+  /** 1-based line number in the text. */
+  line: number;
+  pattern: string;
+  reason: string;
+}
+
+/** Returns the pattern lines that `BlackList` skips because they are invalid. */
+export function invalidPatterns(text: string): InvalidPattern[] {
+  const ret: InvalidPattern[] = [];
+  text.split("\n").forEach((raw, i) => {
+    const [pattern] = parsePatterns(raw);
+    if (pattern === undefined) return;
+    try {
+      new GlobTrie<string>().add(pattern, pattern);
+    } catch (e) {
+      if (!(e instanceof GlobSyntaxError)) throw e;
+      ret.push({ line: i + 1, pattern, reason: e.message });
+    }
+  });
+  return ret;
 }
 
 /**

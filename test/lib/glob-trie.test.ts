@@ -2,7 +2,7 @@
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import GlobTrie from "../../src/lib/glob-trie";
+import GlobTrie, { GlobSyntaxError } from "../../src/lib/glob-trie";
 
 const sorted = (a: string[]) => [...a].sort();
 
@@ -24,7 +24,6 @@ void describe("GlobTrie", () => {
     urlTrie.add("http://*example.??*", "http://*example.??*");
     urlTrie.add("http://example.com/\\?q=*", "http://example.com/\\?q=*");
     urlTrie.add("http://example.com/\\q", "http://example.com/\\q");
-    urlTrie.add("http://example.com/\\", "http://example.com/\\");
 
     void test("http://", () => {
       assert.deepStrictEqual(
@@ -212,6 +211,22 @@ void describe("GlobTrie", () => {
         assert.deepStrictEqual(
           sorted(classTrie.collect(c)),
           sorted(["[\\[\\]\\?\\(\\)\\.\\*\\\\]", "[^0-9]"]),
+        );
+      });
+    }
+  });
+
+  void describe("invalid patterns", () => {
+    for (const [name, pattern] of [
+      ["a stray ]", "foo]"],
+      ["an invalid range", "[z-a]"],
+      ["an unclosed [", "https://example.com/foo[bar"],
+      ["a trailing backslash", "a\\"],
+    ]) {
+      void test(`rejects ${name}`, () => {
+        assert.throws(
+          () => new GlobTrie<string>().add(pattern, pattern),
+          GlobSyntaxError,
         );
       });
     }

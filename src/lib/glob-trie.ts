@@ -7,7 +7,7 @@
  *
  *   *      matches any character 0 to infinity times
  *   ?      matches any character exactly once
- *   \      escapes *, ?, [ and ]
+ *   \      escapes *, ?, [, ] and \
  *   [...]  matches a RegExp-compatible character class once
  *   anything else is matched at face value
  */
@@ -35,17 +35,19 @@ class Node<T> {
   charClassMatcher(): RegExp | null {
     if (this.matcher === undefined) {
       const m = this.sexpr?.match(/^:\[(.*?)\]$/);
-      if (m) {
-        // WHY: re-escape the guts so they are treated literally inside the class.
-        const guts = m[1].replace(/([[\]()*?.\\])/g, "\\$1");
-        this.matcher = new RegExp("^[" + guts + "]$");
-      } else {
-        this.matcher = null;
-      }
+      this.matcher = m ? charClassRegExp(m[1]) : null;
     }
     return this.matcher;
   }
 }
+
+function charClassRegExp(guts: string): RegExp {
+  // WHY: re-escape the guts so they are treated literally inside the class.
+  return new RegExp("^[" + guts.replace(/([[\]()*?.\\])/g, "\\$1") + "]$");
+}
+
+/** Thrown by `GlobTrie.add` for a pattern that is not valid syntax. */
+export class GlobSyntaxError extends Error {}
 
 function compile(expr: string): Sexpr[] {
   const out: Sexpr[] = [];
@@ -56,6 +58,8 @@ function compile(expr: string): Sexpr[] {
     const c = expr.charAt(i);
 
     if (c === "\\") {
+      if (i + 1 >= expr.length)
+        throw new GlobSyntaxError("Trailing backslash escapes nothing.");
       const nextc = expr.charAt(++i);
       if (inBracket) {
         buf += nextc;
@@ -64,6 +68,11 @@ function compile(expr: string): Sexpr[] {
       }
     } else if (inBracket) {
       if (c === "]") {
+        try {
+          charClassRegExp(buf);
+        } catch {
+          throw new GlobSyntaxError(`Invalid character class "[${buf}]".`);
+        }
         out.push(":[" + buf + "]");
         inBracket = false;
         buf = "";
@@ -77,8 +86,8 @@ function compile(expr: string): Sexpr[] {
           buf = "";
           break;
         case "]":
-          throw new Error(
-            "GlobTrie.compile error: stray right bracket encountered.",
+          throw new GlobSyntaxError(
+            'Unmatched "]"; write "\\]" to match it literally.',
           );
         case "*":
           out.push(STAR);
@@ -93,6 +102,10 @@ function compile(expr: string): Sexpr[] {
     }
   }
 
+  if (inBracket)
+    throw new GlobSyntaxError(
+      'Unclosed "["; write "\\[" to match it literally.',
+    );
   out.push(END);
   return out;
 }
