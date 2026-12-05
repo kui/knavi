@@ -15,7 +15,10 @@ async function state(p: Promise<void>) {
 
 void describe("wait", () => {
   beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
-  afterEach(() => mock.timers.reset());
+  afterEach(() => {
+    mock.timers.reset();
+    mock.restoreAll();
+  });
 
   void it("resolves after ms and not before", async () => {
     const p = wait(100);
