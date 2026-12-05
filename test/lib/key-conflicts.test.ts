@@ -271,6 +271,18 @@ void describe("computeKeyConflicts", () => {
     assert.equal(r.messages.length, names.length);
   });
 
+  void test("treats a blank key setting as unbound", () => {
+    const r = computeKeyConflicts({ hints: "asdf", actionKey: "  " });
+    assert.deepEqual(r.messages, []);
+    assert.deepEqual([...r.invalid], []);
+    assert.deepEqual([...r.patternErrors], []);
+  });
+
+  void test("trims a key setting that is not a valid key in its message", () => {
+    const r = computeKeyConflicts({ hints: "asdf", actionKey: " Ctrl + " });
+    assert.deepEqual(r.messages, ['Action Key ("Ctrl +") is not a valid key.']);
+  });
+
   void test("allows a key with modifiers that contains a Hint Letter", () => {
     const r = computeKeyConflicts({ hints: "asdf", actionKey: "Ctrl + KeyA" });
     assert.deepEqual(r.messages, []);
