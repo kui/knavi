@@ -59,11 +59,19 @@ void describe("settingsClient", () => {
   });
 
   void it("asks the background to toggle a blacklist pattern", async () => {
-    assert.deepEqual(await settingsClient.toggleBlacklist("https://a/*"), {
-      added: true,
-    });
+    assert.deepEqual(
+      await settingsClient.toggleBlacklist({
+        pattern: "https://a/x*",
+        lines: ["https://a/x*", "https://a/y*"],
+      }),
+      { added: true },
+    );
     assert.deepEqual(sent, [
-      { "@type": "ToggleBlacklist", pattern: "https://a/*" },
+      {
+        "@type": "ToggleBlacklist",
+        pattern: "https://a/x*",
+        lines: ["https://a/x*", "https://a/y*"],
+      },
     ]);
   });
 });

@@ -88,13 +88,19 @@ export function popupPatternLinesIn(text: string, p: PopupPattern): string[] {
 }
 
 /**
- * The patterns to send to ToggleBlacklist, one by one, when the popup's button
- * for `p` is clicked: every line of `p` present in `text`, or `p` itself to
- * add it.
+ * Toggles `p` in the blacklist text as the popup's button does: removes every
+ * line of `p` present in `text`, or adds `p.pattern` when none is.
  */
-export function popupToggleLines(text: string, p: PopupPattern): string[] {
+export function togglePopupPattern(
+  text: string,
+  p: PopupPattern,
+): { text: string; added: boolean } {
   const present = popupPatternLinesIn(text, p);
-  return present.length > 0 ? present : [p.pattern];
+  if (present.length === 0) return togglePattern(text, p.pattern);
+  return {
+    text: present.reduce((t, line) => togglePattern(t, line).text, text),
+    added: false,
+  };
 }
 
 /**

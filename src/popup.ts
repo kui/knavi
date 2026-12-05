@@ -5,7 +5,6 @@ import {
   BlackList,
   type PopupPattern,
   popupPatternLinesIn,
-  popupToggleLines,
   sitePatternFor,
   urlPatternFor,
 } from "./lib/blacklist";
@@ -163,12 +162,7 @@ async function togglePattern(
   ui.siteButton.disabled = true;
   ui.urlButton.disabled = true;
   try {
-    /* WHY: read again rather than taken from the last refresh, which can
-       predate the previous click's write; toggling from it could add back a
-       line that click removed. */
-    const { blackList } = await readSettings(["blackList"]);
-    for (const line of popupToggleLines(blackList, pattern))
-      await settingsClient.toggleBlacklist(line);
+    await settingsClient.toggleBlacklist(pattern);
     if (tabId != null) ui.reloadButton.hidden = false;
   } catch (e) {
     printError(e);

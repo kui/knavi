@@ -5,9 +5,9 @@ import {
   invalidPatterns,
   parsePatterns,
   popupPatternLinesIn,
-  popupToggleLines,
   sitePatternFor,
   togglePattern,
+  togglePopupPattern,
   urlPatternFor,
 } from "../../src/lib/blacklist";
 
@@ -175,15 +175,15 @@ void describe("sitePatternFor and urlPatternFor", () => {
   });
 });
 
-void describe("popupToggleLines", () => {
-  const toggleAll = (text: string, lines: string[]) =>
-    lines.reduce((t, line) => togglePattern(t, line).text, text);
-
+void describe("togglePopupPattern", () => {
   void test("adds the escaped pattern when no line of it is present", () => {
     const url = new URL("https://example.com/a*b/c");
     const p = urlPatternFor(url);
     assert.deepStrictEqual(popupPatternLinesIn("", p), []);
-    assert.deepStrictEqual(popupToggleLines("", p), [p.pattern]);
+    assert.deepStrictEqual(togglePopupPattern("", p), {
+      text: p.pattern + "\n",
+      added: true,
+    });
   });
 
   for (const { name, p, legacy } of [
@@ -201,17 +201,20 @@ void describe("popupToggleLines", () => {
     void test(`removes the unescaped line earlier versions added: ${name}`, () => {
       const text = `https://other.com/*\n${legacy}\n`;
       assert.deepStrictEqual(popupPatternLinesIn(text, p), [legacy]);
-      assert.deepStrictEqual(
-        toggleAll(text, popupToggleLines(text, p)),
-        "https://other.com/*\n",
-      );
+      assert.deepStrictEqual(togglePopupPattern(text, p), {
+        text: "https://other.com/*\n",
+        added: false,
+      });
     });
   }
 
   void test("removes both forms when both are present", () => {
     const p = sitePatternFor(new URL("http://[::1]:8787/"));
     const text = `http://[::1]:8787/*\n${p.pattern}\n`;
-    assert.deepStrictEqual(toggleAll(text, popupToggleLines(text, p)), "");
+    assert.deepStrictEqual(togglePopupPattern(text, p), {
+      text: "",
+      added: false,
+    });
   });
 
   void test("has one line when escaping changes nothing", () => {

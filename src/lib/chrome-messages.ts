@@ -28,7 +28,7 @@ export interface RuntimeMessages {
     response: string[];
   };
   ToggleBlacklist: {
-    payload: { pattern: string };
+    payload: { pattern: string; lines: string[] };
     response: { added: boolean };
   };
 
