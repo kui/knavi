@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import GlobTrie from "../../src/lib/glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 
 /* WHY: few distinct characters, so that generated patterns often share trie
    nodes and often match. The punctuation is what the pattern syntax or a
@@ -196,8 +196,38 @@ void describe("GlobTrie properties", () => {
     fc.assert(
       fc.property(tokens, tokens, (before, after) => {
         const pattern = `${sourceOf(before)}]${sourceOf(after)}`;
-        assert.throws(() => trieOf([pattern]), /stray right bracket/);
+        assert.throws(() => trieOf([pattern]), GlobSyntaxError);
       }),
+    );
+  });
+
+  void test("rejects a left bracket that is never closed", () => {
+    fc.assert(
+      fc.property(
+        tokens,
+        fc.array(member, { maxLength: 3 }),
+        (before, members) => {
+          const pattern = `${sourceOf(before)}[${members.map((m) => m.source).join("")}`;
+          assert.throws(() => trieOf([pattern]), GlobSyntaxError);
+        },
+      ),
+    );
+  });
+
+  void test("rejects a trailing backslash", () => {
+    fc.assert(
+      fc.property(tokens, (ts) => {
+        assert.throws(() => trieOf([`${sourceOf(ts)}\\`]), GlobSyntaxError);
+      }),
+    );
+  });
+
+  void test("an escaped string matches that string only", () => {
+    fc.assert(
+      fc.property(input, input, (s, t) => {
+        assert.equal(trieOf([escapeGlob(s)]).collect(t).length > 0, s === t);
+      }),
+      { numRuns: 1000 },
     );
   });
 });

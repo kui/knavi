@@ -2,7 +2,7 @@
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import GlobTrie from "../../src/lib/glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 
 const sorted = (a: string[]) => [...a].sort();
 
@@ -24,7 +24,6 @@ void describe("GlobTrie", () => {
     urlTrie.add("http://*example.??*", "http://*example.??*");
     urlTrie.add("http://example.com/\\?q=*", "http://example.com/\\?q=*");
     urlTrie.add("http://example.com/\\q", "http://example.com/\\q");
-    urlTrie.add("http://example.com/\\", "http://example.com/\\");
 
     void test("http://", () => {
       assert.deepStrictEqual(
@@ -215,6 +214,43 @@ void describe("GlobTrie", () => {
         );
       });
     }
+  });
+
+  void describe("invalid patterns", () => {
+    for (const [name, pattern] of [
+      ["a stray ]", "foo]"],
+      ["an invalid range", "[z-a]"],
+      ["an unclosed [", "https://example.com/foo[bar"],
+      ["a trailing backslash", "a\\"],
+      ["an empty character class", "https://example.com/[]*"],
+    ]) {
+      void test(`rejects ${name}`, () => {
+        assert.throws(
+          () => new GlobTrie<string>().add(pattern, pattern),
+          GlobSyntaxError,
+        );
+      });
+    }
+
+    void test("quotes an invalid character class as written", () => {
+      assert.throws(
+        () => new GlobTrie<string>().add("x[a-\\]]y", ""),
+        (e) =>
+          e instanceof GlobSyntaxError &&
+          e.message === 'Invalid character class "[a-\\]]".',
+      );
+    });
+  });
+
+  void describe("escapeGlob", () => {
+    void test("escapes the pattern syntax so it matches literally", () => {
+      const s = "http://[::1]:8787/a*b?c\\d";
+      assert.equal(escapeGlob(s), "http://\\[::1\\]:8787/a\\*b\\?c\\\\d");
+      const trie = new GlobTrie<string>();
+      trie.add(escapeGlob(s), s);
+      assert.deepStrictEqual(trie.collect(s), [s]);
+      assert.deepStrictEqual(trie.collect("http://[::1]:8787/axbxc\\d"), []);
+    });
   });
 
   void describe("regression", () => {

@@ -4,6 +4,8 @@ import settings from "./lib/settings";
 import { waitUntil } from "./dom/animations";
 import { printError } from "./lib/errors";
 import { KEY_LABELS, computeKeyConflicts } from "./lib/key-conflicts";
+import { invalidPatterns } from "./lib/blacklist";
+import { ignoredParts } from "./lib/additional-selectors";
 
 async function init() {
   await waitUntil(() => Boolean(document.body));
@@ -18,6 +20,77 @@ async function init() {
   initRestoreButton(body);
   initValuesetButton(body);
   initKeyConflictValidation(body);
+  initPatternValidation(body);
+}
+
+/* WHY: invalid patterns are only reported, not kept out of storage: each
+   setting is saved as one text, so rejecting it would also drop the user's
+   edits to every valid entry, and BlackList and AdditionalSelectors skip
+   invalid patterns. */
+function initInvalidPatternList(
+  textarea: HTMLTextAreaElement,
+  summary: HTMLElement,
+  heading: string,
+  itemsOf: (text: string) => string[],
+) {
+  let shown: string[] = [];
+  const validate = () => {
+    const items = itemsOf(textarea.value);
+    /* WHY: the summary is a live region; rebuilding it on every keystroke
+       would make screen readers read the whole list again. */
+    if (
+      items.length === shown.length &&
+      items.every((item, i) => item === shown[i])
+    )
+      return;
+    shown = items;
+    summary.replaceChildren();
+    summary.hidden = items.length === 0;
+    if (items.length === 0) return;
+
+    const title = document.createElement("strong");
+    title.textContent = heading;
+    const ul = document.createElement("ul");
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.textContent = item;
+      ul.appendChild(li);
+    }
+    summary.append(title, ul);
+  };
+
+  textarea.addEventListener("input", validate);
+  textarea.addEventListener("change", validate);
+  validate();
+}
+
+function initPatternValidation(body: HTMLElement) {
+  const blackList = body.querySelector<HTMLTextAreaElement>("#blackList");
+  const blackListErrors = body.querySelector<HTMLElement>("#blacklist-errors");
+  if (blackList && blackListErrors)
+    initInvalidPatternList(
+      blackList,
+      blackListErrors,
+      "These lines are not valid patterns and are ignored:",
+      (text) =>
+        invalidPatterns(text).map(
+          ({ line, pattern, reason }) => `Line ${line}: ${pattern} (${reason})`,
+        ),
+    );
+
+  const selectors = body.querySelector<HTMLTextAreaElement>(
+    "#additional-selectors",
+  );
+  const selectorsErrors = body.querySelector<HTMLElement>(
+    "#additional-selectors-errors",
+  );
+  if (selectors && selectorsErrors)
+    initInvalidPatternList(
+      selectors,
+      selectorsErrors,
+      "Some Additional Selectors are ignored:",
+      ignoredParts,
+    );
 }
 
 function initKeyConflictValidation(body: HTMLElement) {
