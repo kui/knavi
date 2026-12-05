@@ -1,0 +1,171 @@
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  Router,
+  sendToRuntime,
+  sendToTab,
+} from "../../src/lib/chrome-messages";
+
+type Listener = ReturnType<
+  ReturnType<typeof Router.newRuntimeInstance>["buildListener"]
+>;
+
+/** Route one message and collect what the listener answers. */
+async function route(router: { buildListener(): unknown }, type: string) {
+  const listener = router.buildListener() as Listener;
+  const replies: unknown[] = [];
+  const isAsync = listener(
+    { "@type": type } as unknown as Parameters<Listener>[0],
+    {},
+    (r) => replies.push(r),
+  );
+  const repliesOnReturn = replies.length;
+  await new Promise((resolve) => setImmediate(resolve));
+  return { isAsync, replies, repliesOnReturn };
+}
+
+function errorOf(replies: unknown[]): Error {
+  assert.equal(replies.length, 1);
+  const { error } = replies[0] as { error: unknown };
+  assert.ok(error instanceof Error);
+  return error;
+}
+
+void describe("Router", () => {
+  beforeEach(() => {
+    mock.method(console, "debug", () => undefined);
+  });
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  void test("answers a synchronous handler before returning", async () => {
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const { isAsync, replies, repliesOnReturn } = await route(
+      router,
+      "GetFrameId",
+    );
+    assert.equal(isAsync, undefined);
+    assert.equal(repliesOnReturn, 1);
+    assert.deepStrictEqual(replies, [{ response: 3 }]);
+  });
+
+  void test("keeps the channel open for an asynchronous handler", async () => {
+    const router = Router.newRuntimeInstance().add("GetFrameId", () =>
+      Promise.resolve(3),
+    );
+    const { isAsync, replies } = await route(router, "GetFrameId");
+    assert.equal(isAsync, true);
+    assert.deepStrictEqual(replies, [{ response: 3 }]);
+  });
+
+  void test("does not answer a message without a handler", async () => {
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const { isAsync, replies } = await route(router, "CycleHint");
+    assert.equal(isAsync, undefined);
+    assert.deepStrictEqual(replies, []);
+  });
+
+  void test("rejects a second handler of the same type", () => {
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    assert.throws(
+      // WHY: the types forbid this, so only a cast can reach the check.
+      () => router.add("GetFrameId" as never, (() => 4) as never),
+      /Already registered: type=GetFrameId/,
+    );
+  });
+
+  void test("routes the handlers of a merged router", async () => {
+    const router = Router.newRuntimeInstance().merge(
+      Router.newRuntimeInstance().add("GetFrameId", () => 3),
+    );
+    const { replies } = await route(router, "GetFrameId");
+    assert.deepStrictEqual(replies, [{ response: 3 }]);
+  });
+
+  const thrown: [string, unknown, string][] = [
+    ["an Error", new Error("boom"), "boom"],
+    ["a string", "boom", "boom"],
+    ["another value", { code: 1 }, '{"code":1}'],
+  ];
+  for (const [name, value, message] of thrown) {
+    void test(`answers a thrown ${name} as an error`, async () => {
+      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
+        throw value;
+      });
+      const { isAsync, replies } = await route(router, "GetFrameId");
+      assert.equal(isAsync, undefined);
+      const error = errorOf(replies);
+      assert.equal(error.message, message);
+      if (value instanceof Error) assert.equal(error, value);
+    });
+
+    void test(`answers a rejection with ${name} as an error`, async () => {
+      const router = Router.newRuntimeInstance().add("GetFrameId", () =>
+        Promise.reject(value as Error),
+      );
+      const { isAsync, replies } = await route(router, "GetFrameId");
+      assert.equal(isAsync, true);
+      assert.equal(errorOf(replies).message, message);
+    });
+  }
+});
+
+void describe("sendToRuntime and sendToTab", () => {
+  const g = globalThis as Record<string, unknown>;
+  let calls: unknown[][] = [];
+  const fakeChrome = (reply: unknown) => {
+    calls = [];
+    const sendMessage = (...args: unknown[]) => {
+      calls.push(args);
+      return Promise.resolve(reply);
+    };
+    g.chrome = { runtime: { sendMessage }, tabs: { sendMessage } };
+  };
+  afterEach(() => {
+    delete g.chrome;
+  });
+
+  const senders: [string, () => Promise<unknown>, string, unknown[]][] = [
+    [
+      "sendToRuntime",
+      () => sendToRuntime("CycleHint", { sessionId: 1 }),
+      "CycleHint",
+      [{ "@type": "CycleHint", sessionId: 1 }],
+    ],
+    [
+      "sendToTab",
+      () => sendToTab(7, "CycleHintInTab", { sessionId: 1 }, { frameId: 2 }),
+      "CycleHintInTab",
+      [7, { "@type": "CycleHintInTab", sessionId: 1 }, { frameId: 2 }],
+    ],
+  ];
+  for (const [name, send, type, args] of senders) {
+    void test(`${name} sends the typed message and returns the response`, async () => {
+      fakeChrome({ response: "ok" });
+      assert.equal(await send(), "ok");
+      assert.deepStrictEqual(calls, [args]);
+    });
+
+    void test(`${name} throws the error of an error response`, async () => {
+      const error = new Error("boom");
+      fakeChrome({ error });
+      await assert.rejects(send, (e) => e === error);
+    });
+
+    void test(`${name} throws when nothing answers`, async () => {
+      for (const reply of [undefined, null]) {
+        fakeChrome(reply);
+        await assert.rejects(send, {
+          message: `No response for ${type}: receiver missing or handler not registered`,
+        });
+      }
+    });
+  }
+
+  void test("sendToTab passes empty options by default", async () => {
+    fakeChrome({ response: undefined });
+    await sendToTab(7, "CycleHintInTab", { sessionId: 1 });
+    assert.deepStrictEqual(calls[0]?.[2], {});
+  });
+});

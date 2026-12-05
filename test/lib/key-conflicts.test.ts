@@ -16,6 +16,12 @@ void describe("computeKeyConflicts", () => {
     assert.deepEqual(r.messages, [r.hintsError]);
   });
 
+  void test("treats missing Hint Letters as empty", () => {
+    const r = computeKeyConflicts({ magicKey: "KeyS" });
+    assert.match(r.hintsError ?? "", /empty/);
+    assert.deepEqual(r.messages, [r.hintsError]);
+  });
+
   void test("marks a single Hint Letter invalid", () => {
     const r = computeKeyConflicts({ hints: "a" });
     assert.match(r.hintsError ?? "", /at least two/);
@@ -180,5 +186,58 @@ void describe("computeKeyConflicts", () => {
       actionKey: "Space + KeyA + Enter",
     });
     assert.deepEqual([...r.invalid].sort(), ["actionKey", "magicKey"]);
+  });
+
+  void test("only treats a whole modifier code as a modifier", () => {
+    for (const code of ["IntlShiftLeft", "ShiftLeftExtra"]) {
+      const r = computeKeyConflicts({
+        hints: "asdf",
+        magicKey: "Space",
+        actionKey: `Space + ${code}`,
+      });
+      assert.deepEqual(r.messages, [], code);
+    }
+  });
+
+  void test("reports each hinting-phase key that types a Hint Letter", () => {
+    const labels = [
+      ["magicKey", "Peek Key"],
+      ["actionKey", "Action Key"],
+      ["cancelKey", "Cancel Key"],
+      ["cycleKey", "Cycle Key"],
+    ];
+    for (const [name, label] of labels) {
+      const r = computeKeyConflicts({ hints: "ASDF", [name]: "KeyA" });
+      assert.deepEqual(r.messages, [`${label} ("a") is also a Hint Letter.`]);
+      assert.deepEqual([...r.invalid].sort(), [name, "hints"].sort(), name);
+    }
+  });
+
+  void test("allows Sticky Key and Blur Key to type a Hint Letter", () => {
+    for (const name of ["stickyKey", "blurKey"]) {
+      const r = computeKeyConflicts({ hints: "asdf", [name]: "KeyA" });
+      assert.deepEqual(r.messages, [], name);
+    }
+  });
+
+  void test("ignores spaces around a key when matching Hint Letters", () => {
+    const r = computeKeyConflicts({ hints: "asdf", actionKey: "  KeyA  " });
+    assert.deepEqual(r.messages, ['Action Key ("a") is also a Hint Letter.']);
+  });
+
+  void test("ignores empty parts of a key when matching Hint Letters", () => {
+    for (const actionKey of ["KeyA +", "+ KeyA"]) {
+      const r = computeKeyConflicts({ hints: "asdf", actionKey });
+      assert.deepEqual(
+        r.messages,
+        ['Action Key ("a") is also a Hint Letter.'],
+        actionKey,
+      );
+    }
+  });
+
+  void test("allows a key with modifiers that contains a Hint Letter", () => {
+    const r = computeKeyConflicts({ hints: "asdf", actionKey: "Ctrl + KeyA" });
+    assert.deepEqual(r.messages, []);
   });
 });

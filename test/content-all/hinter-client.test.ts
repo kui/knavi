@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { SingleLetter } from "../../src/lib/strings.js";
 
 let sent: string[] = [];
+let messages: unknown[] = [];
 let releaseRemove: () => void = () => undefined;
 let releaseAttach: () => void = () => undefined;
 let failAttach = false;
@@ -15,6 +16,7 @@ let nextSessionId = 1;
       sessionId?: number;
     }) => {
       const fail = failAttach;
+      messages.push(msg);
       // WHY: record at send time so the order reflects when each message was sent.
       const id = msg.sessionId === undefined ? "" : `@${msg.sessionId}`;
       sent.push(msg.key ? `${msg["@type"]}:${msg.key}${id}` : msg["@type"]);
@@ -94,6 +96,7 @@ void describe("TabSession", () => {
 void describe("HinterClient", () => {
   beforeEach(() => {
     sent = [];
+    messages = [];
     releaseRemove = () => undefined;
     releaseAttach = () => undefined;
     failAttach = false;
@@ -356,5 +359,72 @@ void describe("HinterClient", () => {
 
     client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
     assert.equal(client.ownsSession, false);
+  });
+
+  void test("rejects input while no session is live", async () => {
+    const client = new HinterClient();
+    for (const send of [
+      () => client.hitHint("a" as SingleLetter),
+      () => client.cycleHint(),
+      () => client.removeHints(options, false),
+    ])
+      await assert.rejects(send, /Illegal state/);
+    assert.deepEqual(sent, []);
+  });
+
+  void test("rejects attachHints while a session is live", async () => {
+    const client = new HinterClient();
+    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    const rejected = assert.rejects(client.attachHints(), /Illegal state/);
+    await flush();
+    // WHY: an AttachHints sent anyway is never answered unless released.
+    assert.deepEqual(sent, []);
+    await rejected;
+  });
+
+  void test("hides another session's hint letters while an own attach is pending", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    client.syncHinting({ active: true, sessionId: 5, hintLetters: "jk" });
+    assert.equal(client.hintLetters, null);
+    releaseAttach();
+    await attaching;
+  });
+
+  void test("a late true of a removed session does not revive it", async () => {
+    const client = new HinterClient();
+    client.syncHinting({ active: true, sessionId: 4, hintLetters: null });
+    const removing = client.removeHints(options, false);
+    assert.equal(
+      client.syncHinting({ active: true, sessionId: 4, hintLetters: null }),
+      false,
+    );
+    assert.equal(client.isHinting, false);
+    await flush();
+    releaseRemove();
+    await removing;
+  });
+
+  void test("sends the live session's id with each message", async () => {
+    const client = new HinterClient();
+    client.syncHinting({ active: true, sessionId: 4, hintLetters: null });
+    await client.hitHint("a" as SingleLetter);
+    await client.cycleHint();
+    const removeOptions = { ...options, shiftKey: true };
+    const removing = client.removeHints(removeOptions, true);
+    await flush();
+    releaseRemove();
+    await removing;
+    assert.deepStrictEqual(messages, [
+      { "@type": "HitHint", sessionId: 4, key: "a" },
+      { "@type": "CycleHint", sessionId: 4 },
+      {
+        "@type": "RemoveHints",
+        sessionId: 4,
+        options: removeOptions,
+        execute: true,
+      },
+    ]);
   });
 });
