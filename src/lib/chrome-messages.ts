@@ -217,7 +217,8 @@ export class Router<
     type: T,
     handler: MHandler<M, T>,
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
-    this.register(type, handler);
+    this.assertUnregistered(type);
+    this.handlers.set(type, handler);
     return this;
   }
 
@@ -225,16 +226,19 @@ export class Router<
   merge<T extends Exclude<keyof M, RegisteredTypes>>(
     router: Router<M, T>,
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
+    // WHY: check every type first, so a rejected merge leaves this router unchanged.
+    for (const type of router.handlers.keys()) {
+      this.assertUnregistered(type);
+    }
     for (const [type, handler] of router.handlers) {
-      this.register(type, handler);
+      this.handlers.set(type, handler);
     }
     return this;
   }
 
-  private register(type: keyof M, handler: MHandler<M, keyof M>) {
+  private assertUnregistered(type: keyof M) {
     if (this.handlers.has(type))
       throw Error(`Already registered: type=${String(type)}`);
-    this.handlers.set(type, handler);
   }
 
   /**
