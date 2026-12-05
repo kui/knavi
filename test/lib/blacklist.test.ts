@@ -172,3 +172,19 @@ void describe("sitePatternFor and urlPatternFor", () => {
     assert.equal(path.match("https://example.com/axxb/c").length, 0);
   });
 });
+
+void describe("togglePattern trimming", () => {
+  void test("adds the pattern without surrounding whitespace", () => {
+    assert.deepStrictEqual(togglePattern("", "  https://a.com/*\t"), {
+      text: "https://a.com/*\n",
+      added: true,
+    });
+  });
+
+  void test("removes a line equal to the trimmed pattern", () => {
+    assert.deepStrictEqual(
+      togglePattern("https://a.com/*\nhttps://b.com/*\n", " https://a.com/* "),
+      { text: "https://b.com/*\n", added: false },
+    );
+  });
+});

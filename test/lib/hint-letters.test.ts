@@ -47,6 +47,11 @@ void describe("validateHintLetters (uppercase forms)", () => {
     assert.match(validateHintLetters("aß") ?? "", /"SS" is several letters/);
   });
 
+  void test("rejects letters with the same lowercase form but different uppercase forms", () => {
+    // WHY: the Kelvin sign lowercases to "k" but uppercases to itself.
+    assert.match(validateHintLetters("k\u212A") ?? "", /twice/);
+  });
+
   void test("accepts distinct non-Latin letters", () => {
     assert.equal(validateHintLetters("αβγ"), null);
   });
