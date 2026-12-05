@@ -10,10 +10,13 @@ const stores = {
   } as Record<string, unknown>,
 };
 let icons: { tabId: number; path: Record<number, string> }[] = [];
+let storageFails = false;
 
 function area(name: "sync" | "local") {
   return {
     get: (keys: string | string[]) => {
+      if (storageFails && name === "sync")
+        return Promise.reject(new Error("storage down"));
       const list = Array.isArray(keys) ? keys : [keys];
       const out: Record<string, unknown> = {};
       for (const k of list) if (k in stores[name]) out[k] = stores[name][k];
@@ -92,5 +95,249 @@ void describe("action icon storage area", () => {
       "sync",
     );
     assert.equal(lastIsDisabled(), true);
+  });
+});
+
+type IconDetails = (typeof icons)[number];
+
+/** Lets fire-and-forget handlers finish their promise chains. */
+async function settled() {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+}
+
+function installTabs(opts: {
+  tabs?: chrome.tabs.Tab[];
+  get?: (tabId: number) => Promise<chrome.tabs.Tab>;
+  lastError?: string;
+}) {
+  const c = g.chrome as {
+    tabs: Record<string, unknown>;
+    action: Record<string, unknown>;
+    runtime: Record<string, unknown>;
+  };
+  const queries: unknown[] = [];
+  c.tabs.query = (q: unknown) => {
+    queries.push(q);
+    return Promise.resolve(opts.tabs ?? []);
+  };
+  if (opts.get) c.tabs.get = opts.get;
+  c.action.setIcon = (d: IconDetails, cb: () => void) => {
+    icons.push(d);
+    if (opts.lastError) c.runtime.lastError = { message: opts.lastError };
+    cb();
+    delete c.runtime.lastError;
+  };
+  return queries;
+}
+
+const disabled = (d: IconDetails) => d.path[16].includes("disabled");
+
+void describe("action icon per tab", () => {
+  afterEach(() => {
+    storageFails = false;
+  });
+  beforeEach(async () => {
+    stores.local._area = "chrome-sync";
+    stores.sync.blackList = "https://sync.example/*";
+    installChrome();
+    await settings.getStorage(true);
+    // WHY: reloads the sync blacklist into the cache, replacing what other tests left.
+    await actionIcon.handleStorageChange(
+      { blackList: { newValue: "" } },
+      "sync",
+    );
+    icons = [];
+  });
+
+  for (const [url, expected] of [
+    [undefined, true],
+    ["not a url", true],
+    ["chrome://extensions/", true],
+    ["file:///tmp/a.html", true],
+    ["http://other.example/", false],
+    ["https://other.example/", false],
+    ["https://sync.example/page", true],
+  ] as const) {
+    void it(`onActivated shows the ${expected ? "disabled" : "enabled"} icon for ${url}`, async () => {
+      installTabs({
+        get: (id) => Promise.resolve({ id, url } as chrome.tabs.Tab),
+      });
+      actionIcon.onActivated({ tabId: 5, windowId: 1 });
+      await settled();
+      assert.equal(icons.length, 1);
+      assert.equal(icons[0].tabId, 5);
+      assert.equal(disabled(icons[0]), expected);
+    });
+  }
+
+  void it("onUpdated ignores changes other than the URL or the status", async () => {
+    installTabs({});
+    const tab = { id: 6, url: "https://sync.example/" } as chrome.tabs.Tab;
+    actionIcon.onUpdated(6, { title: "t" }, tab);
+    await settled();
+    assert.equal(icons.length, 0);
+
+    actionIcon.onUpdated(6, { status: "loading" }, tab);
+    await settled();
+    actionIcon.onUpdated(6, { status: "complete" }, tab);
+    await settled();
+    actionIcon.onUpdated(6, { url: "https://sync.example/" }, tab);
+    await settled();
+    assert.deepEqual(
+      icons.map((d) => [d.tabId, disabled(d)]),
+      [
+        [6, true],
+        [6, true],
+        [6, true],
+      ],
+    );
+  });
+
+  void it("init updates every active tab that has an id, each by its own URL", async () => {
+    const queries = installTabs({
+      tabs: [
+        { id: 1, url: "https://sync.example/" },
+        { url: "https://sync.example/" },
+        { id: 2, url: "https://other.example/" },
+      ] as chrome.tabs.Tab[],
+    });
+    actionIcon.init();
+    await settled();
+    assert.deepEqual(queries, [{ active: true }]);
+    assert.deepEqual(
+      icons.map((d) => d.path),
+      [
+        {
+          16: "icon-disabled16.png",
+          48: "icon-disabled48.png",
+          128: "icon-disabled128.png",
+        },
+        { 16: "icon16.png", 48: "icon48.png", 128: "icon128.png" },
+      ],
+    );
+    assert.deepEqual(
+      icons.map((d) => [d.tabId, disabled(d)]),
+      [
+        [1, true],
+        [2, false],
+      ],
+    );
+  });
+
+  void it("prints nothing when setIcon succeeds", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://other.example/",
+        } as chrome.tabs.Tab),
+    });
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.equal(icons.length, 1);
+    assert.equal(errors.mock.callCount(), 0);
+  });
+
+  void it("prints a setIcon error reported through lastError", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://other.example/",
+        } as chrome.tabs.Tab),
+      lastError: "Icon invalid.",
+    });
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.equal(errors.mock.callCount(), 1);
+    assert.match(String(errors.mock.calls[0].arguments[0]), /Icon invalid\./);
+  });
+
+  void it("does not print a setIcon error for a tab that is gone", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    t.mock.method(console, "debug", () => undefined);
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://other.example/",
+        } as chrome.tabs.Tab),
+      lastError: "No tab with id: 5.",
+    });
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.equal(icons.length, 1);
+    assert.equal(errors.mock.callCount(), 0);
+  });
+
+  void it("reads the blacklist once and reuses it", async () => {
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://sync.example/",
+        } as chrome.tabs.Tab),
+    });
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    stores.sync.blackList = "";
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.deepEqual(icons.map(disabled), [true, true]);
+  });
+
+  void it("reads the blacklist again after a failed read", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://sync.example/",
+        } as chrome.tabs.Tab),
+    });
+    storageFails = true;
+    // WHY: replaces the blacklist cached by beforeEach; reading it again fails.
+    await actionIcon.handleStorageChange(
+      { blackList: { newValue: "" } },
+      "sync",
+    );
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.equal(icons.length, 0);
+
+    storageFails = false;
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.deepEqual(icons.map(disabled), [true]);
+  });
+
+  void it("onStorageChanged reloads the blacklist and updates the active tabs", async () => {
+    installTabs({
+      tabs: [{ id: 3, url: "https://sync.example/" }] as chrome.tabs.Tab[],
+    });
+    stores.sync.blackList = "";
+    actionIcon.onStorageChanged({ blackList: { newValue: "" } }, "sync");
+    await settled();
+    assert.deepEqual(
+      icons.map((d) => [d.tabId, disabled(d)]),
+      [[3, false]],
+    );
+  });
+
+  void it("handleStorageChange prints a failed reload instead of rejecting", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    installTabs({});
+    storageFails = true;
+    try {
+      await actionIcon.handleStorageChange(
+        { blackList: { newValue: "" } },
+        "sync",
+      );
+    } finally {
+      storageFails = false;
+    }
+    assert.match(String(errors.mock.calls[0]?.arguments[0]), /storage down/);
   });
 });

@@ -304,3 +304,81 @@ void describe("background BlurUp routing", () => {
     });
   });
 });
+
+void describe("background BlurUp routing of a nested frame", () => {
+  beforeEach(() => {
+    sent.length = 0;
+  });
+
+  void test("a three-segment path is relayed to its parent's two-segment path", async () => {
+    const rect = {
+      type: "element-border",
+      origin: "layout-viewport",
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 4,
+    };
+    await call(
+      "BlurUp",
+      { path: ["2", "s1", "0"], rect },
+      { tab: { id: TAB }, frameId: 12 },
+    );
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].type, "BlurRelay");
+    assert.equal(sent[0].options?.frameId, undefined);
+    assert.deepEqual(sent[0].payload, {
+      targetPath: ["2", "s1"],
+      childSegment: "0",
+      rect,
+    });
+  });
+});
+
+void describe("background frame routes", () => {
+  beforeEach(() => {
+    sent.length = 0;
+  });
+
+  void test("GetFrameId answers the sender's frame id", async () => {
+    assert.equal(
+      await call("GetFrameId", {}, { tab: { id: TAB }, frameId: 7 }),
+      7,
+    );
+    assert.equal(sent.length, 0);
+  });
+
+  void test("ResponseRectsFragment is forwarded to the top frame of the sender's tab", async () => {
+    const fragment = { sessionId: 3, rects: [] };
+    await call("ResponseRectsFragment", fragment, {
+      tab: { id: TAB },
+      frameId: 5,
+    });
+    assert.deepEqual(sent, [
+      {
+        tabId: TAB,
+        type: "ResponseRectsFragment",
+        payload: fragment,
+        options: { frameId: 0 },
+      },
+    ]);
+  });
+
+  void test("ExecuteAction is sent as ExecuteActionInFrame to the frame that owns the element", async () => {
+    const id = { frameId: 9, index: 4 };
+    const options = { shiftKey: true };
+    await call(
+      "ExecuteAction",
+      { id, options },
+      { tab: { id: TAB }, frameId: 0 },
+    );
+    assert.deepEqual(sent, [
+      {
+        tabId: TAB,
+        type: "ExecuteActionInFrame",
+        payload: { id, options },
+        options: { frameId: 9 },
+      },
+    ]);
+  });
+});
