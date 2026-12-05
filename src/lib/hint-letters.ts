@@ -7,10 +7,9 @@
  * the default CSS shows hints in uppercase, and so do letters with the same
  * uppercase form (σ and ς). For the same reason, a letter whose uppercase form
  * is several characters (ß is SS) would show hints that look like other
- * hints. Whitespace cannot be typed as a
- * hint letter, and neither can a character outside the Basic Multilingual
- * Plane, because the keyboard handler only accepts keys whose `key` has a
- * UTF-16 length of 1.
+ * hints. Whitespace cannot be typed as a hint letter, and neither can a
+ * character outside the Basic Multilingual Plane, because the keyboard
+ * handler only accepts keys whose `key` has a UTF-16 length of 1.
  */
 export function validateHintLetters(hints: string): string | null {
   const chars = [...hints];
