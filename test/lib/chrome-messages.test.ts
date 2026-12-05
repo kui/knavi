@@ -83,13 +83,27 @@ void describe("Router", () => {
     assert.deepStrictEqual(replies, [{ response: 3 }]);
   });
 
+  void test("rejects merging a router that handles a registered type", async () => {
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const other = Router.newRuntimeInstance().add("GetFrameId", () => 4);
+    assert.throws(
+      () => router.merge(other),
+      /Already registered: type=GetFrameId/,
+    );
+    const { replies } = await route(router, "GetFrameId");
+    assert.deepStrictEqual(replies, [{ response: 3 }]);
+  });
+
   const thrown: [string, unknown, string][] = [
     ["an Error", new Error("boom"), "boom"],
     ["a string", "boom", "boom"],
     ["another value", { code: 1 }, '{"code":1}'],
+    ["an empty string", "", ""],
+    ["zero", 0, "0"],
+    ["undefined", undefined, ""],
   ];
   for (const [name, value, message] of thrown) {
-    void test(`answers a thrown ${name} as an error`, async () => {
+    void test(`answers a throw of ${name} as an error`, async () => {
       const router = Router.newRuntimeInstance().add("GetFrameId", () => {
         throw value;
       });
