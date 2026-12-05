@@ -9,9 +9,8 @@ export default class Blur {
   constructor(private readonly framePath: FramePath) {}
 
   blur() {
-    if (isDefaultActiveElement()) return false;
     const activeElement = deepActiveElement();
-    if (!activeElement) return false;
+    if (!activeElement || isDefaultActiveElement(activeElement)) return false;
     const path = this.framePath.current();
     if (!path) {
       /* WHY: a frame that does not know its path yet cannot relay the blur to
@@ -27,6 +26,6 @@ export default class Blur {
   }
 }
 
-function isDefaultActiveElement() {
-  return parent === window && document.activeElement === document.body;
+function isDefaultActiveElement(activeElement: Element) {
+  return parent === window && activeElement === document.body;
 }

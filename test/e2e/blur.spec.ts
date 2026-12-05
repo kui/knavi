@@ -110,6 +110,19 @@ test.describe("blur", () => {
       .toBe(true);
   });
 
+  test("root frame: blur key blurs a focused input in a shadow root attached to <body> (#230)", async ({
+    page,
+  }) => {
+    await gotoTest(page, "body-shadow-root-input.html");
+
+    const input = page.locator("input");
+    await input.focus();
+    await expect(input).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+  });
+
   for (const mode of ["open", "closed"] as const) {
     test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
       page,
