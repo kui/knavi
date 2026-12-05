@@ -1,5 +1,5 @@
 import JSON5 from "json5";
-import GlobTrie from "./glob-trie";
+import GlobTrie, { GlobSyntaxError } from "./glob-trie";
 import { flatMap, reduce } from "./iters";
 
 export class AdditionalSelectors {
@@ -23,12 +23,17 @@ function parse(text: string): GlobTrie<string[]> {
   return reduce(
     Object.entries(obj),
     (gt, [pattern, selectors]) => {
-      if (Array.isArray(selectors) && selectors.length >= 1) {
-        gt.add(pattern, selectors);
-      } else if (typeof selectors === "string") {
-        gt.add(pattern, [selectors]);
-      } else {
-        console.error("Invalid additional selectors", pattern, selectors);
+      try {
+        if (Array.isArray(selectors) && selectors.length >= 1) {
+          gt.add(pattern, selectors);
+        } else if (typeof selectors === "string") {
+          gt.add(pattern, [selectors]);
+        } else {
+          console.error("Invalid additional selectors", pattern, selectors);
+        }
+      } catch (e) {
+        if (!(e instanceof GlobSyntaxError)) throw e;
+        console.error("Invalid additional selectors pattern", pattern, e);
       }
       return gt;
     },
