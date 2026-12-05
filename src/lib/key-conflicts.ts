@@ -88,12 +88,11 @@ function addsKeysToHeldPeekKey(sub: Binding, sup: Binding, hints: string) {
    hinting, so they are excluded.) */
 const HINTS_VS_KEYS = ["magicKey", "actionKey", "cancelKey", "cycleKey"];
 
-/** Normalize a key-input pattern string (e.g. "Ctrl + KeyA") for comparison. */
+/** Normalize the spacing of a key-input pattern string (e.g. "Ctrl + KeyA"). */
 function normalizeKeyPattern(value: string): string {
   return value
     .split("+")
     .map((s) => s.trim())
-    .filter((s) => s.length > 0)
     .join(" + ");
 }
 
@@ -102,27 +101,37 @@ function normalizeKeyPattern(value: string): string {
  * would type, or null. Covers letters, digits, and punctuation across common
  * keyboard layouts via `keyCodeToChars`.
  */
-function conflictingHintChar(value: string, hints: string): string | null {
-  const n = normalizeKeyPattern(value);
-  if (n === "" || n.includes(" + ")) return null;
-  return keyCodeToChars(n).find((c) => hints.includes(c.toLowerCase())) ?? null;
+function conflictingHintChar(text: string, hints: string): string | null {
+  if (text.includes(" + ")) return null;
+  return (
+    keyCodeToChars(text).find((c) => hints.includes(c.toLowerCase())) ?? null
+  );
 }
 
 export function computeKeyConflicts(values: Record<string, string>): {
   messages: string[];
   invalid: Set<string>;
   hintsError: string | null;
+  /** Messages for the key settings that are not a key pattern, by name. */
+  patternErrors: Map<string, string>;
 } {
   const messages: string[] = [];
   const invalid = new Set<string>();
 
   const hints = (values.hints ?? "").toLowerCase();
   const bindings = new Map<string, Binding>();
+  const patternErrors = new Map<string, string>();
   for (const name of new Set(KEY_PAIR_CONFLICTS.flat())) {
     const value = values[name] ?? "";
     const pattern = KeyInput.parse(value);
-    if (pattern)
+    if (pattern) {
       bindings.set(name, { name, pattern, text: normalizeKeyPattern(value) });
+    } else if (value.trim() !== "") {
+      const message = `${KEY_LABELS[name]} ("${value.trim()}") is not a valid key.`;
+      patternErrors.set(name, message);
+      messages.push(message);
+      invalid.add(name);
+    }
   }
   for (const [a, b] of KEY_PAIR_CONFLICTS) {
     const ba = bindings.get(a);
@@ -141,7 +150,8 @@ export function computeKeyConflicts(values: Record<string, string>): {
   }
 
   for (const name of HINTS_VS_KEYS) {
-    const ch = conflictingHintChar(values[name] ?? "", hints);
+    const binding = bindings.get(name);
+    const ch = binding && conflictingHintChar(binding.text, hints);
     if (ch) {
       messages.push(`${KEY_LABELS[name]} ("${ch}") is also a Hint Letter.`);
       invalid.add(name);
@@ -149,5 +159,5 @@ export function computeKeyConflicts(values: Record<string, string>): {
     }
   }
 
-  return { messages, invalid, hintsError };
+  return { messages, invalid, hintsError, patternErrors };
 }
