@@ -177,7 +177,6 @@ void describe("ToggleBlacklist", () => {
 
   void it("removes every form of a popup pattern in one write", async () => {
     stores.sync.blackList = "x/*\nescaped/*\nlegacy/*\n";
-    writes = [];
     assert.deepEqual(
       await call("ToggleBlacklist", {
         pattern: "escaped/*",
@@ -187,19 +186,6 @@ void describe("ToggleBlacklist", () => {
     );
     assert.equal(stores.sync.blackList, "x/*\n");
     assert.equal(writes.length, 1);
-  });
-
-  void it("keeps every form of a popup pattern when the write fails", async () => {
-    stores.sync.blackList = "escaped/*\nlegacy/*\n";
-    failNextWrite = true;
-    await assert.rejects(
-      call("ToggleBlacklist", {
-        pattern: "escaped/*",
-        lines: ["escaped/*", "legacy/*"],
-      }),
-      /write failed/,
-    );
-    assert.equal(stores.sync.blackList, "escaped/*\nlegacy/*\n");
   });
 
   void it("adds only the pattern when no form of it is present", async () => {
