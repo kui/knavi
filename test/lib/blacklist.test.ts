@@ -4,7 +4,9 @@ import {
   BlackList,
   invalidPatterns,
   parsePatterns,
+  sitePatternFor,
   togglePattern,
+  urlPatternFor,
 } from "../../src/lib/blacklist";
 
 const patterns = `https://www.google.co.jp/search
@@ -141,5 +143,32 @@ void describe("BlackList with invalid lines", () => {
 
   void test("invalidPatterns returns nothing for valid text", () => {
     assert.deepStrictEqual(invalidPatterns(patterns), []);
+  });
+});
+
+void describe("sitePatternFor and urlPatternFor", () => {
+  for (const href of [
+    "http://[::1]:8787/",
+    "http://[::1]:8787/tests/a.html",
+    "https://example.com/a*b/c",
+    "https://example.com/a]b",
+  ]) {
+    void test(`match the page they are made from: ${href}`, () => {
+      const url = new URL(href);
+      for (const p of [sitePatternFor(url), urlPatternFor(url)]) {
+        assert.deepStrictEqual(invalidPatterns(p), []);
+        assert.deepStrictEqual(new BlackList(p).match(url.toString()), [p]);
+      }
+    });
+  }
+
+  void test("match only the site or the path below the page", () => {
+    const url = new URL("https://example.com/a*b/c");
+    const site = new BlackList(sitePatternFor(url));
+    const path = new BlackList(urlPatternFor(url));
+    assert.equal(site.match("https://example.com/x").length, 1);
+    assert.equal(site.match("https://example.org/").length, 0);
+    assert.equal(path.match("https://example.com/a*b/c/d").length, 1);
+    assert.equal(path.match("https://example.com/axxb/c").length, 0);
   });
 });

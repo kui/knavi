@@ -110,6 +110,11 @@ function compile(expr: string): Sexpr[] {
   return out;
 }
 
+/** Escapes the pattern syntax in `s`, so that the pattern matches `s` only. */
+export function escapeGlob(s: string): string {
+  return s.replace(/[\\*?[\]]/g, "\\$&");
+}
+
 export default class GlobTrie<T> {
   private readonly root = new Node<T>();
 

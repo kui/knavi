@@ -2,7 +2,7 @@
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import GlobTrie, { GlobSyntaxError } from "../../src/lib/glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 
 const sorted = (a: string[]) => [...a].sort();
 
@@ -230,6 +230,17 @@ void describe("GlobTrie", () => {
         );
       });
     }
+  });
+
+  void describe("escapeGlob", () => {
+    void test("escapes the pattern syntax so it matches literally", () => {
+      const s = "http://[::1]:8787/a*b?c\\d";
+      assert.equal(escapeGlob(s), "http://\\[::1\\]:8787/a\\*b\\?c\\\\d");
+      const trie = new GlobTrie<string>();
+      trie.add(escapeGlob(s), s);
+      assert.deepStrictEqual(trie.collect(s), [s]);
+      assert.deepStrictEqual(trie.collect("http://[::1]:8787/axbxc\\d"), []);
+    });
   });
 
   void describe("regression", () => {

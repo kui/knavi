@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import GlobTrie, { GlobSyntaxError } from "../../src/lib/glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 
 /* WHY: few distinct characters, so that generated patterns often share trie
    nodes and often match. The punctuation is what the pattern syntax or a
@@ -219,6 +219,15 @@ void describe("GlobTrie properties", () => {
       fc.property(tokens, (ts) => {
         assert.throws(() => trieOf([`${sourceOf(ts)}\\`]), GlobSyntaxError);
       }),
+    );
+  });
+
+  void test("an escaped string matches that string only", () => {
+    fc.assert(
+      fc.property(input, input, (s, t) => {
+        assert.equal(trieOf([escapeGlob(s)]).collect(t).length > 0, s === t);
+      }),
+      { numRuns: 1000 },
     );
   });
 });

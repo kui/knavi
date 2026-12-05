@@ -1,4 +1,4 @@
-import GlobTrie, { GlobSyntaxError } from "./glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob } from "./glob-trie";
 
 export class BlackList {
   private patterns: GlobTrie<string>;
@@ -50,6 +50,16 @@ export function invalidPatterns(text: string): InvalidPattern[] {
     }
   });
   return ret;
+}
+
+/** The pattern the popup adds to blacklist every page of `url`'s origin. */
+export function sitePatternFor(url: URL): string {
+  return `${escapeGlob(url.origin)}/*`;
+}
+
+/** The pattern the popup adds to blacklist `url`'s path and below. */
+export function urlPatternFor(url: URL): string {
+  return `${escapeGlob(url.origin + url.pathname)}*`;
 }
 
 /**

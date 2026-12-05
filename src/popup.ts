@@ -1,6 +1,11 @@
 import settingsClient from "./lib/settings-client";
 import { readSettings } from "./lib/settings-reader";
-import { BlackList, parsePatterns } from "./lib/blacklist";
+import {
+  BlackList,
+  parsePatterns,
+  sitePatternFor,
+  urlPatternFor,
+} from "./lib/blacklist";
 import { printError } from "./lib/errors";
 
 interface PopupUI {
@@ -74,8 +79,8 @@ async function init() {
   /* WHY: The popup always uses these canonical pattern forms. A user may have
      blacklisted the same page in a different shape via the options page, in
      which case the toggle here adds a separate line rather than reusing it. */
-  const sitePattern = `${url.origin}/*`;
-  const urlPattern = `${url.origin}${url.pathname}*`;
+  const sitePattern = sitePatternFor(url);
+  const urlPattern = urlPatternFor(url);
 
   ui.siteLabel.textContent = sitePattern;
   ui.urlLabel.textContent = urlPattern;
