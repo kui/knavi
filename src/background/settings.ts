@@ -28,9 +28,7 @@ export function onStorageChanged(
 
 /* WHY: content scripts get the same onChanged event as onStorageChanged and
    may message the background before it runs, so the handlers resolve the area
-   themselves rather than use the memoized one. They leave the memo alone: a
-   resolution started before a switch could finish last and leave the old area
-   there for action-icon and the back-fill. */
+   themselves rather than use the memoized one. */
 export const router = Router.newRuntimeInstance()
   .add("GetSettings", async (message) => {
     const storage = await settings.resolveStorage();

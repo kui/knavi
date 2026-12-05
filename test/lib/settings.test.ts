@@ -9,6 +9,8 @@ let writes: { area: "sync" | "local"; items: Store }[] = [];
 let fetched: string[] = [];
 /** Runs while the default css is being fetched. */
 let duringFetch: () => void = () => undefined;
+/** Set to delay or fail the next read of the area marker. */
+let nextMarkerRead: Promise<void> | undefined;
 
 function area(name: "sync" | "local") {
   return {
@@ -16,6 +18,12 @@ function area(name: "sync" | "local") {
       const out: Store = {};
       for (const k of typeof keys === "string" ? [keys] : keys)
         if (k in stores[name]) out[k] = stores[name][k];
+      if (keys === "_area" && nextMarkerRead) {
+        const gate = nextMarkerRead;
+        nextMarkerRead = undefined;
+        // WHY: answers with the marker as it was when the read started.
+        return gate.then(() => out);
+      }
       return Promise.resolve(out);
     },
     set: (items: Store) => {
@@ -56,6 +64,7 @@ beforeEach(async () => {
   writes = [];
   fetched = [];
   duringFetch = () => undefined;
+  nextMarkerRead = undefined;
   useArea("sync");
   await settings.getStorage(true);
 });
@@ -78,7 +87,55 @@ void describe("getStorage", () => {
       "local",
     );
   });
+
+  void it("keeps the forced area when an earlier resolution finishes last", async () => {
+    stores.sync.hints = "sync";
+    stores.local.hints = "local";
+    await emptyMemo();
+    const marker = Promise.withResolvers<void>();
+    nextMarkerRead = marker.promise;
+    const early = settings.getStorage();
+    useArea("local");
+    await settings.getStorage(true);
+    marker.resolve();
+    await early;
+    assert.equal(
+      await (await settings.getStorage()).getSingle("hints"),
+      "local",
+    );
+  });
+
+  void it("resolves again after a failed resolution", async () => {
+    stores.local.hints = "local";
+    await emptyMemo();
+    useArea("local");
+    assert.equal(
+      await (await settings.getStorage()).getSingle("hints"),
+      "local",
+    );
+  });
+
+  void it("keeps the forced area when an earlier resolution fails afterwards", async () => {
+    await emptyMemo();
+    const marker = Promise.withResolvers<void>();
+    nextMarkerRead = marker.promise;
+    const early = settings.getStorage();
+    const forced = await settings.getStorage(true);
+    marker.reject(new Error("storage down"));
+    await assert.rejects(early, /storage down/);
+    useArea("local");
+    assert.equal(await settings.getStorage(), forced);
+  });
 });
+
+/** A failed forced resolution leaves no area memoized, as at startup. */
+async function emptyMemo() {
+  const marker = Promise.withResolvers<void>();
+  nextMarkerRead = marker.promise;
+  const failing = settings.getStorage(true);
+  marker.reject(new Error("storage down"));
+  await assert.rejects(failing, /storage down/);
+}
 
 void describe("resolveStorage", () => {
   void it("resolves the area the marker selects and leaves the memo alone", async () => {

@@ -11,6 +11,8 @@ const stores = {
 };
 let icons: { tabId: number; path: Record<number, string> }[] = [];
 let storageFails = false;
+/** Set to delay or fail the next read of the area marker. */
+let nextMarkerRead: Promise<void> | undefined;
 
 function area(name: "sync" | "local") {
   return {
@@ -20,6 +22,12 @@ function area(name: "sync" | "local") {
       const list = Array.isArray(keys) ? keys : [keys];
       const out: Record<string, unknown> = {};
       for (const k of list) if (k in stores[name]) out[k] = stores[name][k];
+      if (keys === "_area" && nextMarkerRead) {
+        const gate = nextMarkerRead;
+        nextMarkerRead = undefined;
+        // WHY: answers with the marker as it was when the read started.
+        return gate.then(() => out);
+      }
       return Promise.resolve(out);
     },
     QUOTA_BYTES: 0,
@@ -76,6 +84,41 @@ void describe("action icon storage area", () => {
       "local",
     );
     assert.equal(lastIsDisabled(), true);
+  });
+
+  void it("keeps the new area when a read started before the _area change finishes after it", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    // WHY: a failed read drops the cached blacklist.
+    storageFails = true;
+    await actionIcon.handleStorageChange(
+      { blackList: { newValue: "" } },
+      "sync",
+    );
+    storageFails = false;
+    // WHY: a failed forced resolution leaves no area memoized, as at startup.
+    const failure = Promise.withResolvers<void>();
+    nextMarkerRead = failure.promise;
+    const failing = settings.getStorage(true);
+    failure.reject(new Error("storage down"));
+    await assert.rejects(failing, /storage down/);
+
+    const marker = Promise.withResolvers<void>();
+    nextMarkerRead = marker.promise;
+    actionIcon.init();
+    stores.local._area = "chrome-local";
+    await actionIcon.handleStorageChange(
+      { _area: { newValue: "chrome-local" } },
+      "local",
+    );
+    marker.resolve();
+    await settled();
+
+    icons = [];
+    await actionIcon.handleStorageChange(
+      { blackList: { newValue: "" } },
+      "local",
+    );
+    assert.deepEqual(icons.map(disabled), [true]);
   });
 
   void it("does not refresh for a blackList write to the inactive area", async () => {
