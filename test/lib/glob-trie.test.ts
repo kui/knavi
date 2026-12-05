@@ -222,6 +222,7 @@ void describe("GlobTrie", () => {
       ["an invalid range", "[z-a]"],
       ["an unclosed [", "https://example.com/foo[bar"],
       ["a trailing backslash", "a\\"],
+      ["an empty character class", "https://example.com/[]*"],
     ]) {
       void test(`rejects ${name}`, () => {
         assert.throws(

@@ -70,6 +70,8 @@ function compile(expr: string): Sexpr[] {
     } else if (inBracket) {
       if (c === "]") {
         const source = expr.slice(bracketStart, i + 1);
+        if (buf === "")
+          throw new GlobSyntaxError(`Empty character class "${source}".`);
         try {
           charClassRegExp(buf);
         } catch {
