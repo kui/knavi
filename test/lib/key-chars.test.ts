@@ -13,24 +13,18 @@ void describe("keyCodeToChars", () => {
     assert.deepStrictEqual(keyCodeToChars("Numpad0"), ["0"]);
   });
 
-  void test("maps punctuation codes across US and JIS layouts", () => {
-    // WHY: Semicolon only differs on US (";").
-    assert.deepStrictEqual(keyCodeToChars("Semicolon"), [";"]);
-    // WHY: Quote yields "'" on US and ":" on JIS.
-    assert.deepStrictEqual(keyCodeToChars("Quote"), ["'", ":"]);
-    // WHY: BracketLeft yields "[" on US and "@" on JIS.
-    assert.deepStrictEqual(keyCodeToChars("BracketLeft"), ["[", "@"]);
-  });
-
   void test("maps every punctuation and numpad code of both layouts", () => {
     const table: Record<string, string[]> = {
       Backquote: ["`"],
       Minus: ["-"],
       Equal: ["=", "^"],
+      // WHY: BracketLeft yields "[" on US and "@" on JIS.
       BracketLeft: ["[", "@"],
       BracketRight: ["]", "["],
       Backslash: ["\\", "]"],
+      // WHY: Semicolon only differs on US (";").
       Semicolon: [";"],
+      // WHY: Quote yields "'" on US and ":" on JIS.
       Quote: ["'", ":"],
       Comma: [","],
       Period: ["."],

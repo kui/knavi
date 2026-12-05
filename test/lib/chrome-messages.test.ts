@@ -1,4 +1,4 @@
-import { afterEach, describe, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   Router,
@@ -19,8 +19,9 @@ async function route(router: { buildListener(): unknown }, type: string) {
     {},
     (r) => replies.push(r),
   );
+  const repliesOnReturn = replies.length;
   await new Promise((resolve) => setImmediate(resolve));
-  return { isAsync, replies };
+  return { isAsync, replies, repliesOnReturn };
 }
 
 function errorOf(replies: unknown[]): Error {
@@ -31,10 +32,21 @@ function errorOf(replies: unknown[]): Error {
 }
 
 void describe("Router", () => {
+  beforeEach(() => {
+    mock.method(console, "debug", () => undefined);
+  });
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
   void test("answers a synchronous handler before returning", async () => {
     const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
-    const { isAsync, replies } = await route(router, "GetFrameId");
+    const { isAsync, replies, repliesOnReturn } = await route(
+      router,
+      "GetFrameId",
+    );
     assert.equal(isAsync, undefined);
+    assert.equal(repliesOnReturn, 1);
     assert.deepStrictEqual(replies, [{ response: 3 }]);
   });
 
