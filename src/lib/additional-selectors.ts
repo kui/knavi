@@ -16,7 +16,7 @@ export class AdditionalSelectors {
 
 function parse(text: string): GlobTrie<string[]> {
   const obj = JSON5.parse<Record<string, string[] | string>>(text);
-  if (typeof obj !== "object") {
+  if (typeof obj !== "object" || obj === null) {
     console.error("Invalid additional selectors", obj);
     return new GlobTrie();
   }
@@ -42,27 +42,30 @@ function parse(text: string): GlobTrie<string[]> {
 }
 
 /**
- * Returns the keys of the Additional Selectors text that are not valid URL
- * patterns, which `AdditionalSelectors` skips. Text that does not parse as a
- * JSON5 object has no keys to report.
+ * Returns why parts of the Additional Selectors text are ignored: the whole
+ * text when it is not a JSON5 object, or each key that is not a valid URL
+ * pattern.
  */
-export function invalidKeys(
-  text: string,
-): { pattern: string; reason: string }[] {
+export function ignoredParts(text: string): string[] {
   let obj: unknown;
   try {
     obj = JSON5.parse(text);
-  } catch {
-    return [];
+  } catch (e) {
+    return [
+      `The text is not valid JSON5 and is ignored: ${e instanceof Error ? e.message : String(e)}`,
+    ];
   }
-  if (typeof obj !== "object" || obj === null) return [];
-  const ret: { pattern: string; reason: string }[] = [];
+  if (typeof obj !== "object" || obj === null)
+    return ["The text is not a JSON5 object and is ignored."];
+  const ret: string[] = [];
   for (const pattern of Object.keys(obj)) {
     try {
       new GlobTrie<null>().add(pattern, null);
     } catch (e) {
       if (!(e instanceof GlobSyntaxError)) throw e;
-      ret.push({ pattern, reason: e.message });
+      ret.push(
+        `Key "${pattern}" is not a valid URL pattern and is ignored: ${e.message}`,
+      );
     }
   }
   return ret;

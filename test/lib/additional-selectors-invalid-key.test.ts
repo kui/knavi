@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AdditionalSelectors,
-  invalidKeys,
+  ignoredParts,
 } from "../../src/lib/additional-selectors";
 
 void describe("AdditionalSelectors with an invalid key", () => {
@@ -23,22 +23,46 @@ void describe("AdditionalSelectors with an invalid key", () => {
   }
 });
 
-void describe("invalidKeys", () => {
-  void test("returns the invalid keys with a reason", () => {
-    const keys = invalidKeys(
+void describe("AdditionalSelectors with text that is not an object", () => {
+  for (const text of ["null", "1", '"a"']) {
+    void test(`matches nothing for ${text} without throwing`, (t) => {
+      t.mock.method(console, "error", () => undefined);
+      assert.deepStrictEqual(
+        new AdditionalSelectors(text).match("https://b.com/"),
+        [],
+      );
+    });
+  }
+});
+
+void describe("ignoredParts", () => {
+  void test("reports each invalid key", () => {
+    const parts = ignoredParts(
       `{ "https://a.com/foo]": ".x", "https://b.com/*": ".y", "c[]": [".z"] }`,
     );
     assert.deepStrictEqual(
-      keys.map((k) => k.pattern),
-      ["https://a.com/foo]", "c[]"],
+      parts.map((p) => p.slice(0, p.indexOf(" is not"))),
+      ['Key "https://a.com/foo]"', 'Key "c[]"'],
     );
-    for (const { reason } of keys) assert.ok(reason);
+    for (const p of parts) assert.match(p, /is not a valid URL pattern/);
   });
 
-  void test("returns nothing for valid keys or text that is not an object", () => {
-    assert.deepStrictEqual(invalidKeys(`{ "https://b.com/*": ".y" }`), []);
-    assert.deepStrictEqual(invalidKeys("{"), []);
-    assert.deepStrictEqual(invalidKeys("null"), []);
-    assert.deepStrictEqual(invalidKeys("1"), []);
+  void test("reports text that is not valid JSON5", () => {
+    assert.deepStrictEqual(
+      ignoredParts("{").map((p) => p.startsWith("The text is not valid JSON5")),
+      [true],
+    );
+  });
+
+  for (const text of ["null", "1", '"a"']) {
+    void test(`reports text that is not an object: ${text}`, () => {
+      assert.deepStrictEqual(ignoredParts(text), [
+        "The text is not a JSON5 object and is ignored.",
+      ]);
+    });
+  }
+
+  void test("returns nothing for valid text", () => {
+    assert.deepStrictEqual(ignoredParts(`{ "https://b.com/*": ".y" }`), []);
   });
 });

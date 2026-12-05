@@ -5,7 +5,7 @@ import { waitUntil } from "./dom/animations";
 import { printError } from "./lib/errors";
 import { KEY_LABELS, computeKeyConflicts } from "./lib/key-conflicts";
 import { invalidPatterns } from "./lib/blacklist";
-import { invalidKeys } from "./lib/additional-selectors";
+import { ignoredParts } from "./lib/additional-selectors";
 
 async function init() {
   await waitUntil(() => Boolean(document.body));
@@ -88,11 +88,8 @@ function initPatternValidation(body: HTMLElement) {
     initInvalidPatternList(
       selectors,
       selectorsErrors,
-      "These keys are not valid URL patterns and are ignored:",
-      (text) =>
-        invalidKeys(text).map(
-          ({ pattern, reason }) => `${pattern} (${reason})`,
-        ),
+      "Some Additional Selectors are ignored:",
+      ignoredParts,
     );
 }
 

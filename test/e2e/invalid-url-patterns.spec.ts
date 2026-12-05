@@ -82,10 +82,16 @@ test("options page lists invalid Additional Selectors keys", async ({
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
   const errors = page.locator("#additional-selectors-errors li");
-  await expect(errors).toHaveText([/^https:\/\/a\.com\/foo\[bar \(Unclosed/]);
+  await expect(errors).toHaveText([
+    /^Key "https:\/\/a\.com\/foo\[bar" is not a valid URL pattern/,
+  ]);
 
-  await page
-    .locator('textarea[name="additionalSelectors"]')
-    .fill(JSON.stringify({ "https://b.com/*": ".y" }));
+  const textarea = page.locator('textarea[name="additionalSelectors"]');
+  await textarea.fill("{");
+  await expect(errors).toHaveText([/^The text is not valid JSON5/]);
+  await textarea.fill("null");
+  await expect(errors).toHaveText([/^The text is not a JSON5 object/]);
+
+  await textarea.fill(JSON.stringify({ "https://b.com/*": ".y" }));
   await expect(page.locator("#additional-selectors-errors")).toBeHidden();
 });
