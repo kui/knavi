@@ -82,3 +82,11 @@ void describe("frame path lookups that are waiting", () => {
     );
   });
 });
+
+void describe("frame path session end", () => {
+  void test("of a tab that never had a session does nothing", async () => {
+    framePaths.forgetTab(TAB);
+    assert.doesNotThrow(() => framePaths.end(TAB, 1));
+    assert.equal(await framePaths.lookup(TAB, 1, [], 10), 0);
+  });
+});

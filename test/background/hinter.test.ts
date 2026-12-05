@@ -6,6 +6,8 @@ interface Sent {
   active?: boolean;
   sessionId?: number;
   hintLetters?: string;
+  key?: string;
+  frameId?: number;
 }
 const sent: Sent[] = [];
 let attachFails = false;
@@ -22,13 +24,17 @@ let liveSessionId: number | null = null;
         active?: boolean;
         sessionId?: number;
         hintLetters?: string;
+        key?: string;
       },
+      options?: { frameId?: number },
     ) => {
       sent.push({
         type: message["@type"],
         active: message.active,
         sessionId: message.sessionId,
         hintLetters: message.hintLetters,
+        key: message.key,
+        frameId: options?.frameId,
       });
       if (message["@type"] === "AttachHintsInTab") {
         if (attachFails) return Promise.reject(new Error("no receiver"));
@@ -197,5 +203,50 @@ void describe("hint session and the frame path table", () => {
     beginRemoveFails = true;
     await call("RemoveHints", { sessionId, options: {}, execute: false });
     assert.deepEqual(syncStates(), [false]);
+  });
+});
+
+void describe("hint input routes", () => {
+  beforeEach(() => {
+    sent.length = 0;
+  });
+
+  void test("CycleHint is sent to content-root with the session id", async () => {
+    await call("CycleHint", { sessionId: 4 });
+    assert.deepEqual(sent, [
+      {
+        type: "CycleHintInTab",
+        active: undefined,
+        sessionId: 4,
+        hintLetters: undefined,
+        key: undefined,
+        frameId: 0,
+      },
+    ]);
+  });
+
+  void test("HitHint is sent to content-root with the session id and key", async () => {
+    await call("HitHint", { sessionId: 4, key: "a" });
+    assert.deepEqual(
+      sent.map((m) => [m.type, m.sessionId, m.key, m.frameId]),
+      [["HitHintInTab", 4, "a", 0]],
+    );
+  });
+
+  void test("the session messages for content-root go to the top frame only", async () => {
+    attachFails = false;
+    beginRemoveFails = false;
+    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    await call("RemoveHints", { sessionId, options: {}, execute: false });
+    assert.deepEqual(
+      sent.map((m) => [m.type, m.frameId]),
+      [
+        ["AttachHintsInTab", 0],
+        ["SyncHintingState", undefined],
+        ["BeginRemoveHintsInTab", 0],
+        ["SyncHintingState", undefined],
+        ["RemoveHintsInTab", 0],
+      ],
+    );
   });
 });
