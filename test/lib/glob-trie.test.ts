@@ -230,6 +230,15 @@ void describe("GlobTrie", () => {
         );
       });
     }
+
+    void test("quotes an invalid character class as written", () => {
+      assert.throws(
+        () => new GlobTrie<string>().add("x[a-\\]]y", ""),
+        (e) =>
+          e instanceof GlobSyntaxError &&
+          e.message === 'Invalid character class "[a-\\]]".',
+      );
+    });
   });
 
   void describe("escapeGlob", () => {

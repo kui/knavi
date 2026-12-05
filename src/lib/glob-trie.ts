@@ -52,6 +52,7 @@ export class GlobSyntaxError extends Error {}
 function compile(expr: string): Sexpr[] {
   const out: Sexpr[] = [];
   let inBracket = false;
+  let bracketStart = 0;
   let buf = "";
 
   for (let i = 0; i < expr.length; i++) {
@@ -68,10 +69,11 @@ function compile(expr: string): Sexpr[] {
       }
     } else if (inBracket) {
       if (c === "]") {
+        const source = expr.slice(bracketStart, i + 1);
         try {
           charClassRegExp(buf);
         } catch {
-          throw new GlobSyntaxError(`Invalid character class "[${buf}]".`);
+          throw new GlobSyntaxError(`Invalid character class "${source}".`);
         }
         out.push(":[" + buf + "]");
         inBracket = false;
@@ -83,6 +85,7 @@ function compile(expr: string): Sexpr[] {
       switch (c) {
         case "[":
           inBracket = true;
+          bracketStart = i;
           buf = "";
           break;
         case "]":
