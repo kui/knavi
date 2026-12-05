@@ -13,11 +13,14 @@ async function state(p: Promise<void>) {
   return result;
 }
 
+const realClearTimeout = globalThis.clearTimeout;
+
 void describe("wait", () => {
   beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
   afterEach(() => {
-    mock.timers.reset();
     mock.restoreAll();
+    mock.timers.reset();
+    assert.equal(globalThis.clearTimeout, realClearTimeout);
   });
 
   void it("resolves after ms and not before", async () => {
