@@ -8,7 +8,10 @@ import type { SingleLetter } from "../../src/lib/strings.js";
  * inbox until the test delivers them.
  */
 
-const { ManualBus, SETTINGS, World, errors } = await import("./fake-bus.js");
+const { assertLettersReachTheirSession } =
+  await import("./letter-invariant.js");
+const { ManualBus, SETTINGS, World, errors, keyEvent } =
+  await import("./fake-bus.js");
 type World = InstanceType<typeof World>;
 type Frame = World["frames"][number];
 
@@ -242,5 +245,108 @@ void describe("hint session ordering across frames", () => {
     );
     B.deliverInbox();
     assert.equal(B.client.isHinting, true);
+  });
+
+  function typeLetterInB() {
+    return w.stroke(B.frameId, (stroke) => {
+      B.keys.handleKeydown(keyEvent("keydown", "KeyA"));
+      stroke.letter = stroke.hit;
+      return stroke;
+    });
+  }
+
+  /** Runs one microtask at a time until `done`. */
+  async function microtasksUntil(done: () => boolean) {
+    for (let i = 0; !done(); i++) {
+      assert.ok(i < 100, "reached within 100 microtasks");
+      await Promise.resolve();
+    }
+  }
+
+  void test("a letter typed after the frame gave up its rejected attach, before attachHints() rejects, reaches the live session", async () => {
+    A.client.attachHints().catch(() => undefined);
+    await settle();
+    /* WHY: B attaches before it hears of A's session and is answered after, so
+       content-root rejects it while B knows the live session. */
+    const release = bus.hold("AttachHintsInTab");
+    const attach = w.stroke(B.frameId, (stroke) => {
+      B.client.attachHints().catch(() => undefined);
+      return stroke.attach;
+    });
+    await settle();
+    B.deliverInbox();
+    release();
+    await microtasksUntil(() => !B.client.ownsSession);
+    assert.equal(attach?.settledAt, undefined);
+    const letter = typeLetterInB();
+    await settle();
+
+    assert.equal(attach?.sessionId, null);
+    assert.equal(letter.arrivals.length, 1);
+    assertLettersReachTheirSession(w);
+    assert.deepEqual(errors.splice(0), []);
+  });
+
+  /** Runs `run` when the next AttachHints reply arrives, before the client sees it. */
+  function onNextAttachReply(run: () => void) {
+    const runtime = chrome.runtime as unknown as {
+      sendMessage: (message: { "@type": string }) => Promise<unknown>;
+    };
+    const send = runtime.sendMessage;
+    runtime.sendMessage = (message) => {
+      const reply = send(message);
+      if (message["@type"] === "AttachHints") {
+        runtime.sendMessage = send;
+        void reply.then(run);
+      }
+      return reply;
+    };
+  }
+
+  void test("a letter typed after the rejection arrived, before the frame gave up its attach, goes nowhere", async () => {
+    let letter: ReturnType<typeof typeLetterInB> | undefined;
+    A.client.attachHints().catch(() => undefined);
+    await settle();
+    const release = bus.hold("AttachHintsInTab");
+    onNextAttachReply(() => {
+      assert.equal(B.client.ownsSession, true);
+      letter = typeLetterInB();
+    });
+    const attach = w.stroke(B.frameId, (stroke) => {
+      B.client.attachHints().catch(() => undefined);
+      return stroke.attach;
+    });
+    await settle();
+    B.deliverInbox();
+    release();
+    await settle();
+
+    assert.equal(attach?.sessionId, null);
+    assert.deepEqual(letter?.arrivals, []);
+    assertLettersReachTheirSession(w);
+    assert.deepEqual(errors.splice(0), []);
+  });
+
+  void test("letters typed before content-root's settings load are filtered by the letters it loads", async () => {
+    w.startRoot();
+    A.setHints("asdfg");
+    w.stroke(A.frameId, () => {
+      A.client.attachHints().catch(() => undefined);
+    });
+    for (const code of ["KeyG", "KeyA"] as const) {
+      w.stroke(A.frameId, (stroke) => {
+        A.keys.handleKeydown(keyEvent("keydown", code));
+        stroke.letter = stroke.hit;
+      });
+    }
+    await settle();
+    w.setupRoot(SETTINGS.hints);
+    await settle();
+
+    assert.equal(w.rootSession?.hints, SETTINGS.hints);
+    assert.equal(w.rootSession.input, "a");
+    assert.ok(w.view.targets.length > 0);
+    w.checkTargets("after the settings load");
+    assertLettersReachTheirSession(w);
   });
 });

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type fc from "fast-check";
 
@@ -70,7 +71,10 @@ export interface Stroke {
   attach?: {
     /** Null when content-root rejected it. */
     sessionId?: number | null;
-    answeredAt?: number;
+    /** When the AttachHints reply reached the frame. */
+    repliedAt?: number;
+    /** When attachHints() settled, after the client had acted on the reply. */
+    settledAt?: number;
   };
   /** The frame's HinterClient was asked to remove the hints. */
   removed: boolean;
@@ -110,7 +114,14 @@ const makeCurrent = (w: World) => {
       const stroke = strokes.getStore();
       if (stroke && message["@type"] === "RemoveHints")
         stroke.removeSent = message.sessionId as number;
-      return currentWorld().deliver("background", message, 0);
+      const w = currentWorld();
+      const reply = w.deliver("background", message, 0);
+      const attach = stroke?.attach;
+      if (attach && message["@type"] === "AttachHints") {
+        // WHY: registered first, so it runs before HinterClient sees the reply.
+        void reply.then(() => (attach.repliedAt = w.tick()));
+      }
+      return reply;
     },
   },
   tabs: {
@@ -317,10 +328,10 @@ export class Frame {
       const attach: NonNullable<Stroke["attach"]> = {};
       if (stroke) stroke.attach = attach;
       const promise = attachHints();
-      const answered = () => {
-        attach.answeredAt = this.w.tick();
+      const settled = () => {
+        attach.settledAt = this.w.tick();
       };
-      promise.then(answered, answered);
+      promise.then(settled, settled);
       return promise;
     };
     const hitHint = client.hitHint.bind(client);
@@ -425,8 +436,12 @@ export class World {
     this.startRoot();
   }
 
-  /** Replaces content-root with one whose settings have not loaded yet. */
+  /**
+   * Replaces content-root with one whose settings have not loaded yet. Only
+   * before any session, whose state would otherwise outlive the old one.
+   */
   startRoot() {
+    assert.equal(this.acceptedAt.size, 0, "no session was accepted yet");
     this.rootHints = null;
     const aggregator = new RectAggregatorClient();
     const action = aggregator.action.bind(aggregator);
@@ -494,6 +509,13 @@ export class World {
   /** Content-root's settings load finishes. */
   setupRoot(hints: string) {
     this.rootHints = hints;
+    const session = this.rootSession;
+    if (session?.hints === null) {
+      session.hints = hints;
+      session.input = [...session.input]
+        .filter((l) => hints.includes(l))
+        .join("");
+    }
     this.hinter.setup(hints);
   }
 

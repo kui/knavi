@@ -8,49 +8,75 @@ import type { Stroke, World } from "./fake-bus.js";
 export function assertLettersReachTheirSession(w: World) {
   for (const stroke of w.strokes) {
     if (stroke.letter === undefined) continue;
-    const where = `letter ${stroke.letter} typed in frame ${stroke.frameId}`;
-    const own = pendingAttach(w, stroke);
-    if (own?.sessionId === null) {
-      assert.deepEqual(
-        stroke.arrivals,
-        [],
-        `${where}: its attach was rejected, so it goes to no session`,
-      );
-      continue;
+    /* WHY: between the AttachHints reply and attachHints() settling, the
+       client may or may not have acted on the reply yet, so a letter typed
+       there may be routed either way. Outside that gap both checks agree. */
+    try {
+      assertLetter(w, stroke, "repliedAt");
+    } catch {
+      assertLetter(w, stroke, "settledAt");
     }
-    assert.equal(
-      stroke.arrivals.length,
-      1,
-      `${where} reaches content-root exactly once`,
-    );
-    const [arrival] = stroke.arrivals;
-    const id = arrival.sessionId;
-    if (own) {
-      assert.equal(
-        id,
-        own.sessionId,
-        `${where} goes to the session of the frame's pending attach`,
-      );
-    } else {
-      assertKnownSession(w, stroke, id, where);
-    }
-    if (arrival.taken) continue;
-    /* WHY: content-root may refuse the letter only because the session began
-       to end first, and not through something this frame did after typing. */
-    const begin = w.beginRemoves.get(id);
-    assert.ok(
-      begin && begin.at < arrival.at,
-      `${where} is refused only by a session that is ending`,
-    );
-    assert.ok(
-      begin.stroke?.frameId !== stroke.frameId || begin.stroke.at < stroke.at,
-      `${where} reaches content-root before the frame's later removal`,
-    );
   }
 }
 
+/** Which moment counts as the frame's attach being answered. */
+type Answered = "repliedAt" | "settledAt";
+
+function answeredBefore(
+  attach: NonNullable<Stroke["attach"]>,
+  answered: Answered,
+  typed: Stroke,
+) {
+  return (attach[answered] ?? Infinity) < typed.at;
+}
+
+function assertLetter(w: World, stroke: Stroke, answered: Answered) {
+  const where = `letter ${stroke.letter} typed in frame ${stroke.frameId}`;
+  const own = pendingAttach(w, stroke, answered);
+  if (own?.sessionId === null) {
+    assert.deepEqual(
+      stroke.arrivals,
+      [],
+      `${where}: its attach was rejected, so it goes to no session`,
+    );
+    return;
+  }
+  assert.equal(
+    stroke.arrivals.length,
+    1,
+    `${where} reaches content-root exactly once`,
+  );
+  const [arrival] = stroke.arrivals;
+  const id = arrival.sessionId;
+  if (own) {
+    assert.equal(
+      id,
+      own.sessionId,
+      `${where} goes to the session of the frame's pending attach`,
+    );
+  } else {
+    assertKnownSession(w, stroke, id, answered, where);
+  }
+  if (arrival.taken) return;
+  /* WHY: content-root may refuse the letter only because the session began
+       to end first, and not through something this frame did after typing. */
+  const begin = w.beginRemoves.get(id);
+  assert.ok(
+    begin && begin.at < arrival.at,
+    `${where} is refused only by a session that is ending`,
+  );
+  assert.ok(
+    begin.stroke?.frameId !== stroke.frameId || begin.stroke.at < stroke.at,
+    `${where} reaches content-root before the frame's later removal`,
+  );
+}
+
 /** The frame's own attach that was unanswered and not removed at `typed`. */
-function pendingAttach(w: World, typed: Stroke): Stroke["attach"] {
+function pendingAttach(
+  w: World,
+  typed: Stroke,
+  answered: Answered,
+): Stroke["attach"] {
   let pending: Stroke["attach"];
   for (const s of w.strokes) {
     if (s.at >= typed.at) break;
@@ -58,8 +84,7 @@ function pendingAttach(w: World, typed: Stroke): Stroke["attach"] {
     if (s.removed) pending = undefined;
     if (s.attach) pending = s.attach;
   }
-  if (pending?.answeredAt !== undefined && pending.answeredAt < typed.at)
-    return;
+  if (pending && answeredBefore(pending, answered, typed)) return;
   return pending;
 }
 
@@ -72,6 +97,7 @@ function assertKnownSession(
   w: World,
   typed: Stroke,
   id: number,
+  answered: Answered,
   where: string,
 ) {
   const accepted = w.acceptedAt.get(id);
@@ -85,7 +111,7 @@ function assertKnownSession(
   );
   const known = heard.map((h) => h.sessionId);
   for (const { attach } of earlier) {
-    if (attach?.sessionId != null && (attach.answeredAt ?? Infinity) < typed.at)
+    if (attach?.sessionId != null && answeredBefore(attach, answered, typed))
       known.push(attach.sessionId);
   }
   assert.ok(
@@ -97,7 +123,7 @@ function assertKnownSession(
      arrives. Drop this exception with the fix. */
   const reopened = earlier.some(
     ({ attach }) =>
-      attach?.sessionId === id && (attach.answeredAt ?? Infinity) > typed.at,
+      attach?.sessionId === id && !answeredBefore(attach, answered, typed),
   );
   assert.ok(
     !heard.some((h) => h.sessionId === id && !h.active) &&
