@@ -1,0 +1,50 @@
+<style>
+  table {
+    margin-top: 40px;
+    border-collapse: collapse;
+  }
+  thead,
+  tbody,
+  tfoot {
+    position: relative;
+    overflow: hidden;
+  }
+  td {
+    width: 160px;
+    height: 40px;
+    border: 1px solid gray;
+  }
+  td a {
+    position: absolute;
+    left: 100%;
+    top: 0;
+    width: 120px;
+    height: 30px;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  <code>overflow</code> does not apply to table row groups, so a link positioned
+  to the right of a <code>thead</code>, <code>tbody</code> or
+  <code>tfoot</code> with <code>position: relative; overflow: hidden</code>
+  gets a hint.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <td><a id="beside-thead" href="#">thead</a></td>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a id="beside-tbody" href="#">tbody</a></td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td><a id="beside-tfoot" href="#">tfoot</a></td>
+    </tr>
+  </tfoot>
+</table>

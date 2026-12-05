@@ -256,6 +256,17 @@ test.describe("visibility", () => {
       await expectHintAtTopLeftOf(page, "#item2");
     });
 
+    test("a link in a menu opening above an overflow-x: clip nav gets a hint", async ({
+      page,
+    }) => {
+      await gotoTest(page, "clip-one-axis.html");
+      await attachHints(page);
+      const nav = await boxOf(page, "nav");
+      const link = await boxOf(page, "#above");
+      expect(link.y + link.height).toBeLessThanOrEqual(nav.y);
+      await expectHintAtTopLeftOf(page, "#above");
+    });
+
     test("a link sticking out of an overflow-x: clip nav to the left gets a hint at the nav's left edge", async ({
       page,
     }) => {
@@ -277,6 +288,21 @@ test.describe("visibility", () => {
     const row = await boxOf(page, "tr");
     expect(link.y).toBeGreaterThanOrEqual(row.y + row.height);
     await expectHintAtTopLeftOf(page, "#lower-half");
+  });
+
+  test.describe("table-row-group-overflow", () => {
+    for (const group of ["thead", "tbody", "tfoot"]) {
+      test(`a link positioned outside its overflow: hidden ${group} gets a hint`, async ({
+        page,
+      }) => {
+        await gotoTest(page, "table-row-group-overflow.html");
+        await attachHints(page);
+        const link = await boxOf(page, `#beside-${group}`);
+        const box = await boxOf(page, group);
+        expect(link.x).toBeGreaterThanOrEqual(box.x + box.width);
+        await expectHintAtTopLeftOf(page, `#beside-${group}`);
+      });
+    }
   });
 
   test.describe("fixed-in-overflow-hidden", () => {
