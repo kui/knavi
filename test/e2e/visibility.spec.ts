@@ -279,6 +279,76 @@ test.describe("visibility", () => {
     });
   });
 
+  test.describe("overflow-clip-margin", () => {
+    test.beforeEach(async ({ page }) => {
+      await gotoTest(page, "overflow-clip-margin.html");
+      await attachHints(page);
+    });
+
+    test("a link sticking out into the clip margin gets a hint at its own corner", async ({
+      page,
+    }) => {
+      const box = await boxOf(page, "#length-box");
+      const link = await boxOf(page, "#in-margin");
+      expect(link.x).toBeLessThan(box.x - 10);
+      await expectHintAtTopLeftOf(page, "#in-margin");
+    });
+
+    test("a thin link entirely in the clip margin gets a hint", async ({
+      page,
+    }) => {
+      const box = await boxOf(page, "#length-box");
+      const link = await boxOf(page, "#thin");
+      expect(link.x + link.width).toBeLessThan(box.x);
+      await expectHintAtTopLeftOf(page, "#thin");
+    });
+
+    test("a link beyond the clip margin gets no hint", async ({ page }) => {
+      await expectNoHintOn(page, "#beyond-margin");
+    });
+
+    test("a content-box clip margin is measured from the content box", async ({
+      page,
+    }) => {
+      const box = await boxOf(page, "#content-box");
+      const link = await boxOf(page, "#content-box-link");
+      // WHY: padding-left 20px and a 30px margin put the clip edge 10px left of the padding box.
+      const clipEdge = box.x - 10;
+      expect(link.x).toBeLessThan(clipEdge - 10);
+      await expectHintAt(page, { x: clipEdge, y: link.y });
+    });
+
+    test("a border-box clip margin is measured from the border box", async ({
+      page,
+    }) => {
+      const box = await boxOf(page, "#border-box");
+      const link = await boxOf(page, "#border-box-link");
+      expect(link.x).toBeLessThan(box.x - 10);
+      await expectHintAt(page, { x: box.x, y: link.y });
+    });
+
+    test("a clip margin on a box clipping one axis is ignored", async ({
+      page,
+    }) => {
+      const box = await boxOf(page, "#one-axis-box");
+      const link = await boxOf(page, "#one-axis-link");
+      expect(link.x).toBeLessThan(box.x - 10);
+      await expectHintAt(page, { x: box.x, y: link.y });
+    });
+  });
+
+  test.describe("ruby-overflow", () => {
+    for (const id of ["rt-link", "base-link"]) {
+      test(`a link in an overflow: hidden ruby box gets a hint: #${id}`, async ({
+        page,
+      }) => {
+        await gotoTest(page, "ruby-overflow.html");
+        await attachHints(page);
+        await expectHintAtTopLeftOf(page, `#${id}`);
+      });
+    }
+  });
+
   test("table-row-overflow: a link in a rowspan cell below its overflow: hidden row gets a hint", async ({
     page,
   }) => {
