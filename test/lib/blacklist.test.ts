@@ -4,6 +4,8 @@ import {
   BlackList,
   invalidPatterns,
   parsePatterns,
+  popupPatternLinesIn,
+  popupToggleLines,
   sitePatternFor,
   togglePattern,
   urlPatternFor,
@@ -155,7 +157,7 @@ void describe("sitePatternFor and urlPatternFor", () => {
   ]) {
     void test(`match the page they are made from: ${href}`, () => {
       const url = new URL(href);
-      for (const p of [sitePatternFor(url), urlPatternFor(url)]) {
+      for (const { pattern: p } of [sitePatternFor(url), urlPatternFor(url)]) {
         assert.deepStrictEqual(invalidPatterns(p), []);
         assert.deepStrictEqual(new BlackList(p).match(url.toString()), [p]);
       }
@@ -164,12 +166,57 @@ void describe("sitePatternFor and urlPatternFor", () => {
 
   void test("match only the site or the path below the page", () => {
     const url = new URL("https://example.com/a*b/c");
-    const site = new BlackList(sitePatternFor(url));
-    const path = new BlackList(urlPatternFor(url));
+    const site = new BlackList(sitePatternFor(url).pattern);
+    const path = new BlackList(urlPatternFor(url).pattern);
     assert.equal(site.match("https://example.com/x").length, 1);
     assert.equal(site.match("https://example.org/").length, 0);
     assert.equal(path.match("https://example.com/a*b/c/d").length, 1);
     assert.equal(path.match("https://example.com/axxb/c").length, 0);
+  });
+});
+
+void describe("popupToggleLines", () => {
+  const toggleAll = (text: string, lines: string[]) =>
+    lines.reduce((t, line) => togglePattern(t, line).text, text);
+
+  void test("adds the escaped pattern when no line of it is present", () => {
+    const url = new URL("https://example.com/a*b/c");
+    const p = urlPatternFor(url);
+    assert.deepStrictEqual(popupPatternLinesIn("", p), []);
+    assert.deepStrictEqual(popupToggleLines("", p), [p.pattern]);
+  });
+
+  for (const { name, p, legacy } of [
+    {
+      name: "URL pattern with a wildcard character in the path",
+      p: urlPatternFor(new URL("https://example.com/a*b/c")),
+      legacy: "https://example.com/a*b/c*",
+    },
+    {
+      name: "site pattern of an IPv6 host",
+      p: sitePatternFor(new URL("http://[::1]:8787/")),
+      legacy: "http://[::1]:8787/*",
+    },
+  ]) {
+    void test(`removes the unescaped line earlier versions added: ${name}`, () => {
+      const text = `https://other.com/*\n${legacy}\n`;
+      assert.deepStrictEqual(popupPatternLinesIn(text, p), [legacy]);
+      assert.deepStrictEqual(
+        toggleAll(text, popupToggleLines(text, p)),
+        "https://other.com/*\n",
+      );
+    });
+  }
+
+  void test("removes both forms when both are present", () => {
+    const p = sitePatternFor(new URL("http://[::1]:8787/"));
+    const text = `http://[::1]:8787/*\n${p.pattern}\n`;
+    assert.deepStrictEqual(toggleAll(text, popupToggleLines(text, p)), "");
+  });
+
+  void test("has one line when escaping changes nothing", () => {
+    const p = sitePatternFor(new URL("https://example.com/"));
+    assert.deepStrictEqual(p.lines, ["https://example.com/*"]);
   });
 });
 

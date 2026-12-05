@@ -52,14 +52,49 @@ export function invalidPatterns(text: string): InvalidPattern[] {
   return ret;
 }
 
+/**
+ * A pattern the popup adds, and the lines it treats as that pattern: the
+ * pattern itself and `legacy`, the unescaped form that versions before the
+ * popup escaped the URL added.
+ */
+export interface PopupPattern {
+  pattern: string;
+  lines: string[];
+}
+
+function popupPattern(raw: string, suffix: string): PopupPattern {
+  const pattern = escapeGlob(raw) + suffix;
+  const legacy = raw + suffix;
+  return { pattern, lines: legacy === pattern ? [pattern] : [pattern, legacy] };
+}
+
 /** The pattern the popup adds to blacklist every page of `url`'s origin. */
-export function sitePatternFor(url: URL): string {
-  return `${escapeGlob(url.origin)}/*`;
+export function sitePatternFor(url: URL): PopupPattern {
+  return popupPattern(url.origin, "/*");
 }
 
 /** The pattern the popup adds to blacklist `url`'s path and below. */
-export function urlPatternFor(url: URL): string {
-  return `${escapeGlob(url.origin + url.pathname)}*`;
+export function urlPatternFor(url: URL): PopupPattern {
+  return popupPattern(url.origin + url.pathname, "*");
+}
+
+/**
+ * The lines of `text` that are `p`. The popup shows `p` as blacklisted when
+ * any is present, and removes all of them when toggled off.
+ */
+export function popupPatternLinesIn(text: string, p: PopupPattern): string[] {
+  const patterns = parsePatterns(text);
+  return p.lines.filter((line) => patterns.includes(line));
+}
+
+/**
+ * The patterns to send to ToggleBlacklist, one by one, when the popup's button
+ * for `p` is clicked: every line of `p` present in `text`, or `p` itself to
+ * add it.
+ */
+export function popupToggleLines(text: string, p: PopupPattern): string[] {
+  const present = popupPatternLinesIn(text, p);
+  return present.length > 0 ? present : [p.pattern];
 }
 
 /**

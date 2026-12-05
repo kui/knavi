@@ -2,7 +2,9 @@ import settingsClient from "./lib/settings-client";
 import { readSettings } from "./lib/settings-reader";
 import {
   BlackList,
-  parsePatterns,
+  type PopupPattern,
+  popupPatternLinesIn,
+  popupToggleLines,
   sitePatternFor,
   urlPatternFor,
 } from "./lib/blacklist";
@@ -37,19 +39,27 @@ function refreshStatus(
   ui: PopupUI,
   blackListRaw: string,
   url: URL,
-  sitePattern: string,
-  urlPattern: string,
+  sitePattern: PopupPattern,
+  urlPattern: PopupPattern,
 ) {
   const blackList = new BlackList(blackListRaw);
-  const patterns = parsePatterns(blackListRaw);
 
-  updateButtonState(ui.siteButton, "site", patterns.includes(sitePattern));
-  updateButtonState(ui.urlButton, "URL", patterns.includes(urlPattern));
+  updateButtonState(
+    ui.siteButton,
+    "site",
+    popupPatternLinesIn(blackListRaw, sitePattern).length > 0,
+  );
+  updateButtonState(
+    ui.urlButton,
+    "URL",
+    popupPatternLinesIn(blackListRaw, urlPattern).length > 0,
+  );
 
   const matches = blackList.match(url.toString());
   if (matches.length > 0) {
-    const matchedByButtonPattern =
-      matches.includes(sitePattern) || matches.includes(urlPattern);
+    const matchedByButtonPattern = matches.some(
+      (m) => sitePattern.lines.includes(m) || urlPattern.lines.includes(m),
+    );
     ui.statusEl.textContent = matchedByButtonPattern
       ? "Disabled (blacklisted)"
       : `Disabled (matched: ${matches[0]})`;
@@ -82,24 +92,24 @@ async function init() {
   const sitePattern = sitePatternFor(url);
   const urlPattern = urlPatternFor(url);
 
-  ui.siteLabel.textContent = sitePattern;
-  ui.urlLabel.textContent = urlPattern;
+  ui.siteLabel.textContent = sitePattern.pattern;
+  ui.urlLabel.textContent = urlPattern.pattern;
 
-  const blackListRaw = (await readSettings(["blackList"])).blackList ?? "";
+  let blackListRaw = (await readSettings(["blackList"])).blackList ?? "";
   refreshStatus(ui, blackListRaw, url, sitePattern, urlPattern);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "sync" && area !== "local") return;
     if (!("blackList" in changes)) return;
-    const newValue = (changes.blackList.newValue as string) ?? "";
-    refreshStatus(ui, newValue, url, sitePattern, urlPattern);
+    blackListRaw = (changes.blackList.newValue as string) ?? "";
+    refreshStatus(ui, blackListRaw, url, sitePattern, urlPattern);
   });
 
   ui.siteButton.addEventListener("click", () => {
-    void togglePattern(sitePattern, ui, tab.id);
+    void togglePattern(popupToggleLines(blackListRaw, sitePattern), ui, tab.id);
   });
   ui.urlButton.addEventListener("click", () => {
-    void togglePattern(urlPattern, ui, tab.id);
+    void togglePattern(popupToggleLines(blackListRaw, urlPattern), ui, tab.id);
   });
   ui.reloadButton.addEventListener("click", () => {
     if (tab.id != null) {
@@ -140,14 +150,15 @@ function showInvalidPage(ui: PopupUI) {
 }
 
 async function togglePattern(
-  pattern: string,
+  patterns: string[],
   ui: PopupUI,
   tabId: number | undefined,
 ) {
   ui.siteButton.disabled = true;
   ui.urlButton.disabled = true;
   try {
-    await settingsClient.toggleBlacklist(pattern);
+    for (const pattern of patterns)
+      await settingsClient.toggleBlacklist(pattern);
     if (tabId != null) ui.reloadButton.hidden = false;
   } catch (e) {
     printError(e);
