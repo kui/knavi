@@ -105,14 +105,6 @@ class Storage {
   async setSingle<K extends keyof Settings>(name: K, value: Settings[K]) {
     await this.set({ [name]: value });
   }
-
-  getBytes<K extends keyof Settings>(names: K[] | K | null = null) {
-    return this.storage.getBytesInUse(names);
-  }
-
-  async getTotalBytes() {
-    return await this.getBytes();
-  }
 }
 
 const sync = new Storage(chrome.storage.sync);
@@ -128,8 +120,12 @@ export default {
   async getStorage(force = false): Promise<Storage> {
     if (force) storage = null;
     if (storage) return storage;
-    storage = (await isLocal()) ? local : sync;
+    storage = await this.resolveStorage();
     return storage;
+  },
+  /** Resolves the active storage area without reading or updating the memo. */
+  async resolveStorage(): Promise<Storage> {
+    return (await isLocal()) ? local : sync;
   },
   /**
    * WHY: run only from the onInstalled handler, never on ordinary startup —
@@ -145,16 +141,6 @@ export default {
       ...DEFAULT_SETTINGS,
       css: await fetchCss(),
     };
-  },
-  async quotaBytesPerItem() {
-    return (await isLocal())
-      ? chrome.storage.local.QUOTA_BYTES
-      : chrome.storage.sync.QUOTA_BYTES_PER_ITEM;
-  },
-  async quotaTotalBytes() {
-    return (await isLocal())
-      ? chrome.storage.local.QUOTA_BYTES
-      : chrome.storage.sync.QUOTA_BYTES;
   },
 };
 
