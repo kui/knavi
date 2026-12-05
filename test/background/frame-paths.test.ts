@@ -83,6 +83,19 @@ void describe("frame path lookups that are waiting", () => {
   });
 });
 
+void describe("frame path lookups that time out", () => {
+  beforeEach(() => {
+    framePaths.forgetTab(TAB);
+  });
+
+  void test("keep the live session's table", async () => {
+    framePaths.reset(TAB, 1);
+    assert.equal(await framePaths.lookup(TAB, 1, ["3"], 20), undefined);
+    framePaths.report(TAB, ["3"], 7);
+    assert.equal(await framePaths.lookup(TAB, 1, ["3"], 50), 7);
+  });
+});
+
 void describe("frame path session end", () => {
   void test("of a tab that never had a session does nothing", async () => {
     framePaths.forgetTab(TAB);

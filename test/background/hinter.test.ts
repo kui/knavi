@@ -197,12 +197,13 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("RemoveHints broadcasts false when content-root cannot answer", async (t) => {
-    t.mock.method(console, "error", () => undefined);
+    const errors = t.mock.method(console, "error", () => undefined);
     const { sessionId } = (await call("AttachHints")) as { sessionId: number };
     sent.length = 0;
     beginRemoveFails = true;
     await call("RemoveHints", { sessionId, options: {}, execute: false });
     assert.deepEqual(syncStates(), [false]);
+    assert.match(String(errors.mock.calls[0]?.arguments[0]), /no receiver/);
   });
 });
 
