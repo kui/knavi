@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  { ignores: ["build/", "prod-build/"] },
+  { ignores: ["build/", "prod-build/", ".stryker-tmp/"] },
   js.configs.recommended,
   {
     files: ["src/**/*.ts", "*.ts", "test/**/*.ts", "scripts/**/*.ts"],
