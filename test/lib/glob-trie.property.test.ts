@@ -73,14 +73,20 @@ const charClass: fc.Arbitrary<Token> = fc
     };
   });
 
-const tokens = fc.array(
+const singleCharToken = fc.oneof(
+  { weight: 5, arbitrary: literal },
+  { weight: 1, arbitrary: any },
+  { weight: 1, arbitrary: charClass },
+);
+
+const tokensOf = (token: fc.Arbitrary<Token>) =>
+  fc.array(token, { maxLength: 6 });
+
+const tokens = tokensOf(
   fc.oneof(
-    { weight: 5, arbitrary: literal },
-    { weight: 1, arbitrary: any },
+    { weight: 7, arbitrary: singleCharToken },
     { weight: 2, arbitrary: star },
-    { weight: 1, arbitrary: charClass },
   ),
-  { maxLength: 6 },
 );
 
 const sourceOf = (ts: Token[]) => ts.map((t) => t.source).join("");
@@ -92,14 +98,15 @@ const matchingString = (ts: Token[]) =>
   fc.tuple(...ts.map((t) => t.sample)).map((parts) => parts.join(""));
 
 /** Patterns, and strings of which some are built to match one of them. */
-const patternsAndInput = fc
-  .array(tokens, { minLength: 1, maxLength: 6 })
-  .chain((patterns) =>
+const patternsAndInputOf = (patternTokens: fc.Arbitrary<Token[]>) =>
+  fc.array(patternTokens, { minLength: 1, maxLength: 6 }).chain((patterns) =>
     fc.record({
       patterns: fc.constant(patterns),
       s: fc.oneof(input, fc.constantFrom(...patterns).chain(matchingString)),
     }),
   );
+
+const patternsAndInput = patternsAndInputOf(tokens);
 
 function trieOf(patterns: string[]) {
   const trie = new GlobTrie<number>();
@@ -119,6 +126,21 @@ void describe("GlobTrie properties", () => {
           patterns.flatMap((p, i) => (referenceOf(p).test(s) ? [i] : [])),
         );
       }),
+      { numRuns: 1000 },
+    );
+  });
+
+  void test("collects each matching payload exactly once without `*`", () => {
+    fc.assert(
+      fc.property(
+        patternsAndInputOf(tokensOf(singleCharToken)),
+        ({ patterns, s }) => {
+          assert.deepEqual(
+            trieOf(patterns.map(sourceOf)).collect(s).sort(numerically),
+            patterns.flatMap((p, i) => (referenceOf(p).test(s) ? [i] : [])),
+          );
+        },
+      ),
       { numRuns: 1000 },
     );
   });

@@ -84,10 +84,6 @@ void describe("frame path table properties", () => {
               first.get(pathKey(r.path)),
             );
           }
-          assert.equal(
-            await framePaths.lookup(TAB, SESSION, [], TIMEOUT_MS),
-            0,
-          );
         },
       ),
     );

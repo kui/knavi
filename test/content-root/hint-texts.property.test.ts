@@ -52,7 +52,15 @@ const hintLetters = fc
     { minLength: 2, maxLength: 30, selector: (c) => c.toLowerCase() },
   )
   .map((chars) => chars.join(""))
-  .filter((letters) => validateHintLetters(letters) === null);
+  .filter((letters) => validateHintLetters(letters) === null)
+  /* WHY: validateHintLetters accepts letters that look the same in uppercase,
+     which the default CSS shows (https://github.com/kui/knavi/issues/239). */
+  .filter((letters) => {
+    const shown = [...letters].map((c) => c.toUpperCase());
+    return (
+      shown.every((c) => c.length === 1) && new Set(shown).size === shown.length
+    );
+  });
 
 /* WHY: few letters need long hints to cover the targets, which is where the
    generator builds hints out of earlier ones. */
@@ -96,7 +104,7 @@ void describe("hint text properties", () => {
         );
         // WHY: the default CSS shows hints in uppercase.
         assert.equal(
-          new Set(hints.map((h) => h.toLowerCase())).size,
+          new Set(hints.map((h) => h.toUpperCase())).size,
           hints.length,
         );
         for (const hint of hints) {
