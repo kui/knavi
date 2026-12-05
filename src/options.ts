@@ -30,18 +30,29 @@ function initBlacklistValidation(body: HTMLElement) {
   /* WHY: invalid lines are only reported, not kept out of storage: the
      blacklist is saved as one text, so rejecting it would also drop the
      user's edits to every valid line, and BlackList skips invalid lines. */
+  let shown: string[] = [];
   const validate = () => {
-    const invalid = invalidPatterns(textarea.value);
+    const items = invalidPatterns(textarea.value).map(
+      ({ line, pattern, reason }) => `Line ${line}: ${pattern} (${reason})`,
+    );
+    /* WHY: #blacklist-errors is a live region; rebuilding it on every
+       keystroke would make screen readers read the whole list again. */
+    if (
+      items.length === shown.length &&
+      items.every((item, i) => item === shown[i])
+    )
+      return;
+    shown = items;
     summary.replaceChildren();
-    summary.hidden = invalid.length === 0;
-    if (invalid.length === 0) return;
+    summary.hidden = items.length === 0;
+    if (items.length === 0) return;
 
     const title = document.createElement("strong");
     title.textContent = "These lines are not valid patterns and are ignored:";
     const ul = document.createElement("ul");
-    for (const { line, pattern, reason } of invalid) {
+    for (const item of items) {
       const li = document.createElement("li");
-      li.textContent = `Line ${line}: ${pattern} (${reason})`;
+      li.textContent = item;
       ul.appendChild(li);
     }
     summary.append(title, ul);

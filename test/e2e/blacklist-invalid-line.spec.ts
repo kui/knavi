@@ -47,3 +47,23 @@ test("options page lists invalid blacklist lines and still saves the text", asyn
   await textarea.fill("https://example.com/*");
   await expect(page.locator("#blacklist-errors")).toBeHidden();
 });
+
+test("options page keeps the invalid line list when an edit does not change it", async ({
+  context,
+  page,
+}) => {
+  await setSettings(context, { blackList: "https://example.com/*\nfoo]" });
+  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  const item = page.locator("#blacklist-errors li");
+  await expect(item).toHaveText([/^Line 2: foo\]/]);
+  const before = await item.elementHandle();
+
+  await page
+    .locator('textarea[name="blackList"]')
+    .fill("https://example.org/*\nfoo]");
+  await expect
+    .poll(async () => (await getSettings(context)).blackList)
+    .toBe("https://example.org/*\nfoo]");
+  expect(await before!.evaluate((li) => li.isConnected)).toBe(true);
+});
