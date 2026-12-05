@@ -225,6 +225,17 @@ void describe("computeKeyConflicts", () => {
     assert.deepEqual(r.messages, ['Action Key ("a") is also a Hint Letter.']);
   });
 
+  void test("ignores empty parts of a key when matching Hint Letters", () => {
+    for (const actionKey of ["KeyA +", "+ KeyA"]) {
+      const r = computeKeyConflicts({ hints: "asdf", actionKey });
+      assert.deepEqual(
+        r.messages,
+        ['Action Key ("a") is also a Hint Letter.'],
+        actionKey,
+      );
+    }
+  });
+
   void test("allows a key with modifiers that contains a Hint Letter", () => {
     const r = computeKeyConflicts({ hints: "asdf", actionKey: "Ctrl + KeyA" });
     assert.deepEqual(r.messages, []);
