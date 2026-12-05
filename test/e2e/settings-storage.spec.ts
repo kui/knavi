@@ -38,6 +38,35 @@ async function expectHintLetters(page: Page, letters: string): Promise<void> {
 }
 
 /**
+ * Retry until holding `magicKey` shows hints that use only `letters` on an
+ * overlay with the `overlayColor` background. Releasing the key without
+ * hitting a hint ends the session without an action.
+ */
+async function expectHintsStyled(
+  page: Page,
+  magicKey: string,
+  letters: string,
+  overlayColor: string,
+): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.down(magicKey);
+    try {
+      const first = page.locator(".hint").first();
+      await expect(first).toBeVisible({ timeout: 500 });
+      const label = (await first.getAttribute("data-hint")) ?? "";
+      expect([...label].every((c) => letters.includes(c))).toBe(true);
+      await expect(page.locator("#overlay").first()).toHaveCSS(
+        "background-color",
+        overlayColor,
+        { timeout: 500 },
+      );
+    } finally {
+      await page.keyboard.up(magicKey);
+    }
+  }).toPass({ timeout: 10_000 });
+}
+
+/**
  * Press and release Space, and report whether the page's own keydown listener
  * saw it. Once settings are loaded, content-all swallows the magic key
  * unless the page is blacklisted or an editable element has focus, so after
@@ -272,6 +301,31 @@ test.describe("settings read directly from storage", () => {
 
     await setSettings(context, { _area: "chrome-sync" }, "local");
     await expectHintLetters(page, syncLetters);
+  });
+
+  test("switching to an empty storage area applies the defaults in both content scripts", async ({
+    context,
+    page,
+  }) => {
+    const defaults = await getSettings(context);
+    await setSettings(context, {
+      magicKey: "KeyZ",
+      hints: "qwertyuiop",
+      css: defaults.css.replace("#999", "rgb(1, 2, 3)"),
+    });
+    await gotoTest(page, "input.html");
+    // WHY: positive control: the page uses the sync area's own settings first.
+    await expectHintsStyled(page, "KeyZ", "qwertyuiop", "rgb(1, 2, 3)");
+
+    expect(await getSettings(context, "local")).toEqual({});
+    await setSettings(context, { _area: "chrome-local" }, "local");
+    // WHY: content-all applies the default Magic Key, content-root the default Hint Letters and css.
+    await expectHintsStyled(
+      page,
+      defaults.magicKey,
+      defaults.hints,
+      "rgb(153, 153, 153)",
+    );
   });
 });
 

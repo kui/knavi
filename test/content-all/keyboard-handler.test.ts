@@ -442,49 +442,107 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     return { hinter, handler, settings, load };
   }
 
-  void test("a settings read that resolves mid-session does not change the session's hint letters", async () => {
-    const { hinter, handler, settings } = setUp();
-    const reads: ((hints: string) => void)[] = [];
+  /**
+   * A watcher whose storage reads stay pending until the test resolves them,
+   * each with the settings to change from `settings`.
+   */
+  function watchWithPendingReads({
+    hinter,
+    handler,
+    settings,
+  }: ReturnType<typeof setUp>) {
+    const reads: ((changed: Partial<Settings>) => void)[] = [];
     const watcher = new SettingsWatcher({
       hinterClient: hinter,
       keyboardHandler: handler,
-      settingsClient: {
-        getWithBlacklistMatch: () =>
-          new Promise((resolve) => {
-            reads.push((hints) =>
-              resolve([{ ...settings, hints }, []] as never),
-            );
-          }),
-        matchBlacklist: () => Promise.resolve([]),
-      },
+      readSettings: () =>
+        new Promise((resolve) => {
+          reads.push((changed) =>
+            resolve({ ...settings, blackList: "", ...changed } as never),
+          );
+        }),
       url: () => "https://example.com/",
       onLoaded: () => undefined,
-      wait: () => Promise.resolve(),
+      wait: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
       activeArea: () => Promise.resolve("sync"),
     });
+    return { watcher, reads };
+  }
+
+  /** Lets a storage change pass the change check and the debounce timer. */
+  async function untilReading() {
+    await flush();
+    await flush();
+  }
+
+  void test("a settings read that resolves mid-session does not change the session's hint letters", async () => {
+    const env = setUp();
+    const { handler } = env;
+    const { watcher, reads } = watchWithPendingReads(env);
     const first = watcher.load();
-    reads[0]("asdf");
+    reads[0]({ hints: "asdf" });
     await first;
     const reload = watcher.handleStorageChange({ hints: {} }, "sync");
-    await flush();
+    await untilReading();
     assert.equal(reads.length, 2, "the reload is reading storage");
 
     rootLetters = "asdf";
     typeLetter(handler, "q");
     await flush();
-    reads[1]("jkl;");
-    await reload;
+    reads[1]({ hints: "jkl;" });
+    await flush();
 
     assert.equal(typeLetter(handler, "a"), true);
     assert.equal(typeLetter(handler, "j"), false);
 
     handler.handleKeydown(keyEvent("keydown", "Escape", "Escape"));
-    await flush();
+    await reload;
     rootLetters = "jkl;";
     typeLetter(handler, "q");
     await flush();
     assert.equal(typeLetter(handler, "j"), true);
     assert.equal(typeLetter(handler, "a"), false);
+  });
+
+  void test("a Magic Key change read while a hold session starts waits for the session to end", async () => {
+    const env = setUp();
+    const { hinter, handler, load } = env;
+    load("asdf");
+    const { watcher, reads } = watchWithPendingReads(env);
+    const reload = watcher.handleStorageChange({ magicKey: {} }, "sync");
+    await untilReading();
+    assert.equal(reads.length, 1, "the reload is reading storage");
+
+    rootLetters = "asdf";
+    handler.handleKeydown(keyEvent("keydown", " ", "Space"));
+    await flush();
+    reads[0]({ hints: "asdf", magicKey: "KeyM" });
+    await flush();
+    sent.length = 0;
+    const removeHints = () =>
+      sent.filter((m) => m["@type"] === "RemoveHints").map((m) => m.execute);
+
+    typeLetter(handler, "a");
+    await flush();
+    assert.equal(hinter.isHinting, true, "a hint letter's keyup keeps it");
+    assert.deepEqual(removeHints(), []);
+
+    handler.handleKeyup(keyEvent("keyup", " ", "Space"));
+    await flush();
+    assert.deepEqual(
+      removeHints(),
+      [true],
+      "the old Magic Key release ends it",
+    );
+    await reload;
+
+    handler.handleKeydown(keyEvent("keydown", "m", "KeyM"));
+    assert.equal(
+      hinter.isHinting,
+      true,
+      "the new Magic Key applies afterwards",
+    );
+    handler.handleKeyup(keyEvent("keyup", "m", "KeyM"));
   });
 
   void test("a session started before the pending reload uses the letters content-root already applied", async () => {

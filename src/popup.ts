@@ -1,4 +1,5 @@
 import settingsClient from "./lib/settings-client";
+import { readSettings } from "./lib/settings-reader";
 import { BlackList, parsePatterns } from "./lib/blacklist";
 import { printError } from "./lib/errors";
 
@@ -79,8 +80,7 @@ async function init() {
   ui.siteLabel.textContent = sitePattern;
   ui.urlLabel.textContent = urlPattern;
 
-  const blackListRaw =
-    (await settingsClient.get(["blackList"])).blackList ?? "";
+  const blackListRaw = (await readSettings(["blackList"])).blackList ?? "";
   refreshStatus(ui, blackListRaw, url, sitePattern, urlPattern);
 
   chrome.storage.onChanged.addListener((changes, area) => {

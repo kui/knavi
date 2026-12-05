@@ -1,18 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  SettingsLoader,
-  type RootSettings,
-} from "../../src/content-root/settings-loader";
+import { SettingsLoader } from "../../src/lib/settings-loader";
 
-const settings = (hints: string): RootSettings => ({
-  css: "",
-  hints,
-  cycleKey: "Tab",
-});
+interface TestSettings {
+  hints: string;
+}
+const settings = (hints: string): TestSettings => ({ hints });
 
 interface Deferred {
-  resolve(s: RootSettings): void;
+  resolve(s: TestSettings): void;
   reject(e: Error): void;
 }
 
@@ -21,7 +17,7 @@ function deferredLoader() {
   const applied: string[] = [];
   const loader = new SettingsLoader(
     () =>
-      new Promise<RootSettings>((resolve, reject) =>
+      new Promise<TestSettings>((resolve, reject) =>
         pending.push({ resolve, reject }),
       ),
     (s) => applied.push(s.hints),
@@ -61,5 +57,28 @@ void describe("SettingsLoader", () => {
     pending[1].resolve(settings("b"));
     await second;
     assert.deepEqual(applied, ["a", "b"]);
+  });
+
+  void it("drops a load whose beforeApply finishes after a newer load applied", async () => {
+    const { loader, pending, applied } = deferredLoader();
+    let release!: () => void;
+    const first = loader.load(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    pending[0].resolve(settings("old"));
+    const second = loader.load();
+    pending[1].resolve(settings("new"));
+    await second;
+    release();
+    await first;
+    assert.deepEqual(applied, ["new"]);
+  });
+
+  void it("applies nothing when beforeApply rejects", async () => {
+    const { loader, pending, applied } = deferredLoader();
+    const load = loader.load(() => Promise.reject(new Error("aborted")));
+    pending[0].resolve(settings("a"));
+    await assert.rejects(load, /aborted/);
+    assert.deepEqual(applied, []);
   });
 });

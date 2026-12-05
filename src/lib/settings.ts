@@ -1,8 +1,6 @@
 import { readActiveArea } from "./settings-change";
+import { READABLE_DEFAULTS } from "./settings-reader";
 
-const DEFAULT_BLACK_LIST = `# Example (Start with # if you want comments)
-http://k-ui.jp/*
-`;
 const DEFAULT_ADDITIONAL_SELECTORS = `{
   // Example 1
   "https://example.com/*/foo/*": [
@@ -20,15 +18,8 @@ const DEFAULT_ADDITIONAL_SELECTORS = `{
 }`;
 
 const DEFAULT_SETTINGS: Settings = {
-  magicKey: "Space",
-  hints: "asdfghjkl",
-  blurKey: "",
-  stickyKey: "",
-  actionKey: "",
-  cancelKey: "",
-  cycleKey: "Tab",
+  ...READABLE_DEFAULTS,
   css: "", // WHY: loaded lazily from an external file (default-style.css).
-  blackList: DEFAULT_BLACK_LIST,
   additionalSelectors: DEFAULT_ADDITIONAL_SELECTORS,
 };
 
