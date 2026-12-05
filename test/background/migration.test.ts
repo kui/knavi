@@ -10,8 +10,12 @@ function makeSettings(css: string | null) {
   let backfilled = false;
   let writes = 0;
   const storage: StorageHandle = {
-    getSingle: () => Promise.resolve(stored),
-    setSingle: (_key: "css", value: string) => {
+    getSingle: (key: "css") => {
+      assert.equal(key, "css");
+      return Promise.resolve(stored);
+    },
+    setSingle: (key: "css", value: string) => {
+      assert.equal(key, "css");
       stored = value;
       writes++;
       return Promise.resolve();
@@ -125,11 +129,12 @@ void describe("onInstalled", () => {
     assert.equal(getWrites(), 0);
   });
 
-  void test("migrates from 4.1.x but not from 4.10.0 or 5.0.0", async () => {
+  void test("migrates from 4.1.x but not from 4.10.0, 5.0.0 or 10.0.0", async () => {
     for (const [version, migrated] of [
       ["4.1.9", true],
       ["4.10.0", false],
       ["5.0.0", false],
+      ["10.0.0", false],
     ] as const) {
       const { settings, getStored } = makeSettings(".hint {}");
       await onInstalled(

@@ -199,12 +199,38 @@ void describe("action icon per tab", () => {
     await settled();
     assert.deepEqual(queries, [{ active: true }]);
     assert.deepEqual(
+      icons.map((d) => d.path),
+      [
+        {
+          16: "icon-disabled16.png",
+          48: "icon-disabled48.png",
+          128: "icon-disabled128.png",
+        },
+        { 16: "icon16.png", 48: "icon48.png", 128: "icon128.png" },
+      ],
+    );
+    assert.deepEqual(
       icons.map((d) => [d.tabId, disabled(d)]),
       [
         [1, true],
         [2, false],
       ],
     );
+  });
+
+  void it("prints nothing when setIcon succeeds", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    installTabs({
+      get: (id) =>
+        Promise.resolve({
+          id,
+          url: "https://other.example/",
+        } as chrome.tabs.Tab),
+    });
+    actionIcon.onActivated({ tabId: 5, windowId: 1 });
+    await settled();
+    assert.equal(icons.length, 1);
+    assert.equal(errors.mock.callCount(), 0);
   });
 
   void it("prints a setIcon error reported through lastError", async (t) => {
