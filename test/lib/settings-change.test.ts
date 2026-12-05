@@ -48,6 +48,13 @@ void describe("isRelevantChange", () => {
     );
   });
 
+  void it("ignores the storage area marker outside local", async () => {
+    assert.equal(
+      await isRelevantChange({ _area: {} }, "sync", ["hints"], active("sync")),
+      false,
+    );
+  });
+
   void it("ignores other keys", async () => {
     assert.equal(
       await isRelevantChange(

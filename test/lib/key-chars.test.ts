@@ -22,6 +22,44 @@ void describe("keyCodeToChars", () => {
     assert.deepStrictEqual(keyCodeToChars("BracketLeft"), ["[", "@"]);
   });
 
+  void test("maps every punctuation and numpad code of both layouts", () => {
+    const table: Record<string, string[]> = {
+      Backquote: ["`"],
+      Minus: ["-"],
+      Equal: ["=", "^"],
+      BracketLeft: ["[", "@"],
+      BracketRight: ["]", "["],
+      Backslash: ["\\", "]"],
+      Semicolon: [";"],
+      Quote: ["'", ":"],
+      Comma: [","],
+      Period: ["."],
+      Slash: ["/"],
+      Space: [" "],
+      IntlYen: ["¥"],
+      IntlRo: ["\\"],
+      NumpadDivide: ["/"],
+      NumpadMultiply: ["*"],
+      NumpadSubtract: ["-"],
+      NumpadAdd: ["+"],
+      NumpadDecimal: ["."],
+    };
+    for (const [code, chars] of Object.entries(table))
+      assert.deepStrictEqual(keyCodeToChars(code), chars, code);
+  });
+
+  void test("ignores codes that only contain a letter or digit code", () => {
+    for (const code of [
+      "IntlKeyA",
+      "KeyAB",
+      "IntlDigit1",
+      "Digit12",
+      "IntlNumpad1",
+      "Numpad12",
+    ])
+      assert.deepStrictEqual(keyCodeToChars(code), [], code);
+  });
+
   void test("returns empty for unknown / non-typing codes", () => {
     assert.deepStrictEqual(keyCodeToChars("Enter"), []);
     assert.deepStrictEqual(keyCodeToChars("Escape"), []);
