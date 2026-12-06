@@ -1,0 +1,24 @@
+<style>
+  p {
+    margin-top: 60px;
+    font-size: 32px;
+  }
+  ruby,
+  rt {
+    overflow: hidden;
+  }
+</style>
+
+<p>
+  <code>overflow</code> does not apply to <code>&lt;ruby&gt;</code> and
+  <code>&lt;rt&gt;</code>, so their content is not clipped and the links in them
+  get hints.
+</p>
+
+<p>
+  <ruby
+    >漢<rp>(</rp><rt><a id="rt-link" href="#">annotation link</a></rt
+    ><rp>)</rp></ruby
+  >
+  <ruby><a id="base-link" href="#">base link</a><rt>ruby</rt></ruby>
+</p>
