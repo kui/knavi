@@ -29,9 +29,15 @@ async function route(router: { buildListener(): unknown }, type: string) {
   return { isAsync, replies, repliesOnReturn };
 }
 
-function errorOf(replies: unknown[]): { message: unknown; stack?: unknown } {
+function errorOf(replies: unknown[]): {
+  name: unknown;
+  message: unknown;
+  stack?: unknown;
+} {
   assert.equal(replies.length, 1);
-  const { error } = replies[0] as { error: { message: unknown } };
+  const { error } = replies[0] as {
+    error: { name: unknown; message: unknown };
+  };
   return error;
 }
 
@@ -111,6 +117,7 @@ void describe("Router", () => {
 
   const thrown: [string, unknown, string][] = [
     ["an Error", new Error("boom"), "boom"],
+    ["a TypeError", new TypeError("boom"), "boom"],
     ["a string", "boom", "boom"],
     ["another value", { code: 1 }, '{"code":1}'],
     ["an empty string", "", ""],
@@ -130,6 +137,7 @@ void describe("Router", () => {
       assert.equal(isAsync, undefined);
       const error = errorOf(replies);
       assert.equal(error.message, message);
+      assert.equal(error.name, value instanceof Error ? value.name : "Error");
       if (value instanceof Error) assert.equal(error.stack, value.stack);
     });
 
@@ -139,7 +147,9 @@ void describe("Router", () => {
       );
       const { isAsync, replies } = await route(router, "GetFrameId");
       assert.equal(isAsync, true);
-      assert.equal(errorOf(replies).message, message);
+      const error = errorOf(replies);
+      assert.equal(error.message, message);
+      assert.equal(error.name, value instanceof Error ? value.name : "Error");
     });
   }
 });
