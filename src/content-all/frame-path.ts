@@ -77,10 +77,12 @@ export class FramePath {
 
   /**
    * Announces once per session: the background asks again while it waits for
-   * a frame's path, which frames that already announced hear too.
+   * a frame's path, which frames that already announced hear too. A frame
+   * without a path yet announces on a later request or session start, after
+   * its assignment has arrived.
    */
   handlePathRequest(sessionId: SessionId): void {
-    if (this.announced === sessionId) return;
+    if (this.announced === sessionId || !this.current()) return;
     this.announced = sessionId;
     this.announce().catch(printError);
   }

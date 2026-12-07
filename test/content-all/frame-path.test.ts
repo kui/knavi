@@ -306,6 +306,23 @@ void describe("FramePath.handleMessage", () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(sentToRuntime.length, 0);
   });
+
+  void test("reports the assigned path when the session is heard after a path request that came before the assignment", async () => {
+    const { assign } = setupAssignedChild();
+    const framePath = new FramePath();
+    framePath.handlePathRequest(1);
+    assign(framePath);
+    framePath.handleHintingState({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(
+      sentToRuntime.map((m) => (m.payload as { path: string[] }).path),
+      [["s0"]],
+    );
+  });
 });
 
 void describe("FramePath.matches", () => {
