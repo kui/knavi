@@ -3,6 +3,10 @@ import { printError } from "../lib/errors";
 import * as framePaths from "./frame-paths";
 import { requireFrameId, requireTabId } from "./sender-guards";
 
+/* WHY: a late frame must be asked and report back within the lookup's 300 ms
+   timeout, so it is asked a few times within it. */
+const ASK_INTERVAL_MS = 50;
+
 export const router = Router.newRuntimeInstance()
   .add("ResponseRectsFragment", async (message, sender) => {
     await sendToTab(requireTabId(sender), "ResponseRectsFragment", message, {
@@ -27,11 +31,16 @@ export const router = Router.newRuntimeInstance()
     "AllRectsRequest",
     async ({ sessionId, targetPath, viewport, offsets }, sender) => {
       const tabId = requireTabId(sender);
-      const frameId = await framePaths.lookup(tabId, sessionId, targetPath, {
-        askAgain: () => {
-          sendToTab(tabId, "RequestFramePath", { sessionId }).catch(printError);
-        },
-      });
+      /* WHY: frames report their paths only when asked (#172), so a frame
+         whose content script started after the session did is asked again
+         while the lookup waits. */
+      const asking = setInterval(() => {
+        if (!framePaths.isLive(tabId, sessionId)) return;
+        sendToTab(tabId, "RequestFramePath", { sessionId }).catch(printError);
+      }, ASK_INTERVAL_MS);
+      const frameId = await framePaths
+        .lookup(tabId, sessionId, targetPath)
+        .finally(() => clearInterval(asking));
       if (frameId == null) {
         console.debug("No frame reported its path as", targetPath);
         return;

@@ -2,28 +2,21 @@ import type { SessionId } from "../lib/chrome-messages";
 
 /**
  * The path → frameId table of the hint session running in each tab. Frames
- * report their path when a session starts, and when a waiting lookup asks
- * them again (see `lookup`, and FramePath in content-all/frame-path.ts). The
- * path is self-reported and a page can lie about it; only the frameId
- * (`sender.frameId`) is trusted. The first frame to report a path holds it
- * for the session, and a later report of that path from another frame is
- * dropped. The empty path belongs to frame 0. A path nobody has reported yet
- * can be claimed by any frame.
+ * report their path when a session starts (see FramePath in
+ * content-all/frame-path.ts). The path is self-reported and a page can lie
+ * about it; only the frameId (`sender.frameId`) is trusted. The first frame
+ * to report a path holds it for the session, and a later report of that path
+ * from another frame is dropped. The empty path belongs to frame 0. A path
+ * nobody has reported yet can be claimed by any frame.
  */
 
 const LOOKUP_TIMEOUT_MS = 300;
-/* WHY: a frame whose content script starts while a lookup waits must be asked
-   for its path and report back within LOOKUP_TIMEOUT_MS, so it is asked a few
-   times within it. */
-const ASK_INTERVAL_MS = 50;
 
 type Waiter = (frameId: number | undefined) => void;
 
 interface Table {
   frames: Map<string, number>;
   waiters: Map<string, Waiter[]>;
-  /** When the frames were last asked for their paths for this table's lookups. */
-  askedAt: number;
 }
 
 interface Tab {
@@ -55,7 +48,7 @@ function tabOf(tabId: number): Tab {
 function tableOf(tab: Tab, sessionId: SessionId): Table {
   let table = tab.tables.get(sessionId);
   if (!table) {
-    table = { frames: new Map(), waiters: new Map(), askedAt: -Infinity };
+    table = { frames: new Map(), waiters: new Map() };
     tab.tables.set(sessionId, table);
   }
   return table;
@@ -146,23 +139,12 @@ export function report(
  * session's table starts. A request can overtake the path report of a frame
  * whose content script has only just started (#95, #109), and the start of
  * its own session's table.
- *
- * Frames report their paths only when asked (#172), so while this waits and
- * its session is live, `askAgain` is called every ASK_INTERVAL_MS to ask
- * again for a frame whose content script started after the session did; the
- * lookups of a table share the calls.
  */
 export function lookup(
   tabId: number,
   sessionId: SessionId,
   path: readonly string[],
-  {
-    timeoutMs = LOOKUP_TIMEOUT_MS,
-    askAgain,
-  }: {
-    timeoutMs?: number;
-    askAgain?: () => void;
-  } = {},
+  timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<number | undefined> {
   // INVARIANT: the top frame is always frame 0.
   if (path.length === 0) return Promise.resolve(0);
@@ -179,18 +161,7 @@ export function lookup(
   const { promise, resolve } = Promise.withResolvers<number | undefined>();
   const waiters = table.waiters.get(k) ?? [];
   table.waiters.set(k, waiters);
-  const askTimer =
-    askAgain &&
-    setInterval(() => {
-      const now = Date.now();
-      // WHY: half, so that timer jitter does not skip a round.
-      if (tab.live !== sessionId || now - table.askedAt < ASK_INTERVAL_MS / 2)
-        return;
-      table.askedAt = now;
-      askAgain();
-    }, ASK_INTERVAL_MS);
   const timer = setTimeout(() => {
-    clearInterval(askTimer);
     const i = waiters.indexOf(settle);
     if (i >= 0) waiters.splice(i, 1);
     if (waiters.length === 0 && table.waiters.get(k) === waiters) {
@@ -208,9 +179,13 @@ export function lookup(
   }, timeoutMs);
   function settle(frameId: number | undefined) {
     clearTimeout(timer);
-    clearInterval(askTimer);
     resolve(frameId);
   }
   waiters.push(settle);
   return promise;
+}
+
+/** Whether session `sessionId` is the one whose table takes path reports. */
+export function isLive(tabId: number, sessionId: SessionId): boolean {
+  return tabs.get(tabId)?.live === sessionId;
 }

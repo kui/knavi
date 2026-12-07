@@ -51,9 +51,7 @@ void describe("frame path table properties", () => {
           for (const { report, i } of steps) {
             if (report) framePaths.report(TAB, paths[i], i + 1);
             else
-              found[i] = framePaths.lookup(TAB, SESSION, paths[i], {
-                timeoutMs: TIMEOUT_MS,
-              });
+              found[i] = framePaths.lookup(TAB, SESSION, paths[i], TIMEOUT_MS);
           }
           assert.deepEqual(
             await Promise.all(found),
@@ -82,9 +80,7 @@ void describe("frame path table properties", () => {
           }
           for (const r of reports) {
             assert.equal(
-              await framePaths.lookup(TAB, SESSION, r.path, {
-                timeoutMs: TIMEOUT_MS,
-              }),
+              await framePaths.lookup(TAB, SESSION, r.path, TIMEOUT_MS),
               first.get(pathKey(r.path)),
             );
           }
