@@ -1,3 +1,4 @@
+import { MAX_CAUSE_DEPTH } from "./errors";
 import type { SingleLetter } from "./strings";
 
 /**
@@ -193,9 +194,6 @@ interface SerializedError {
   stack?: string;
   cause?: SerializedError;
 }
-
-// WHY: a relay through the background adds two links per hop, so this leaves room for several hops while stopping a cause chain that loops.
-const MAX_CAUSE_DEPTH = 10;
 
 type MSendResponseArg<M, T extends keyof M> =
   | { response: MResponse<M, T> }

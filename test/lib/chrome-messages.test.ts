@@ -128,6 +128,31 @@ void describe("Router", () => {
     ["a cyclic object", cyclic(), "[object Object]"],
     ["an object without a prototype", cyclic(null), "[object Object]"],
   ];
+  for (const [name, value, message] of thrown) {
+    void test(`answers a throw of ${name} as an error`, async () => {
+      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
+        throw value;
+      });
+      const { isAsync, replies } = await route(router, "GetFrameId");
+      assert.equal(isAsync, undefined);
+      const error = errorOf(replies);
+      assert.equal(error.message, message);
+      assert.equal(error.name, value instanceof Error ? value.name : "Error");
+      if (value instanceof Error) assert.equal(error.stack, value.stack);
+    });
+
+    void test(`answers a rejection with ${name} as an error`, async () => {
+      const router = Router.newRuntimeInstance().add("GetFrameId", () =>
+        Promise.reject(value as Error),
+      );
+      const { isAsync, replies } = await route(router, "GetFrameId");
+      assert.equal(isAsync, true);
+      const error = errorOf(replies);
+      assert.equal(error.message, message);
+      assert.equal(error.name, value instanceof Error ? value.name : "Error");
+    });
+  }
+
   void test("answers an error with its cause chain", async () => {
     const middle = new RangeError("middle", { cause: { code: 1 } });
     const router = Router.newRuntimeInstance().add("GetFrameId", () => {
@@ -154,31 +179,6 @@ void describe("Router", () => {
       c = (c as { cause?: unknown }).cause;
     assert.equal(depth, 10);
   });
-
-  for (const [name, value, message] of thrown) {
-    void test(`answers a throw of ${name} as an error`, async () => {
-      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
-        throw value;
-      });
-      const { isAsync, replies } = await route(router, "GetFrameId");
-      assert.equal(isAsync, undefined);
-      const error = errorOf(replies);
-      assert.equal(error.message, message);
-      assert.equal(error.name, value instanceof Error ? value.name : "Error");
-      if (value instanceof Error) assert.equal(error.stack, value.stack);
-    });
-
-    void test(`answers a rejection with ${name} as an error`, async () => {
-      const router = Router.newRuntimeInstance().add("GetFrameId", () =>
-        Promise.reject(value as Error),
-      );
-      const { isAsync, replies } = await route(router, "GetFrameId");
-      assert.equal(isAsync, true);
-      const error = errorOf(replies);
-      assert.equal(error.message, message);
-      assert.equal(error.name, value instanceof Error ? value.name : "Error");
-    });
-  }
 });
 
 void describe("sendToRuntime and sendToTab", () => {

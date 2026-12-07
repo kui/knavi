@@ -18,9 +18,16 @@ export function printError(error: unknown) {
  * the call reached Chrome. These races are benign, so callers can swallow
  * them quietly instead of surfacing a misleading "error".
  */
+// WHY: a relay through the background adds two links per hop, so this leaves room for several hops while stopping a cause chain that loops.
+export const MAX_CAUSE_DEPTH = 10;
+
 export function isTargetGoneError(error: unknown): boolean {
   // WHY: sendToRuntime / sendToTab wrap Chrome's error, so its message is in the cause chain.
-  for (let e = error, depth = 0; e instanceof Error && depth < 10; depth++) {
+  for (
+    let e = error, depth = 0;
+    e instanceof Error && depth < MAX_CAUSE_DEPTH;
+    depth++
+  ) {
     const m = e.message;
     if (
       m.startsWith("No tab with id:") ||
