@@ -1,7 +1,7 @@
 import { listIframesInShadowRoots } from "../dom/shadow-roots";
 import { sendToRuntime } from "../lib/chrome-messages";
 import { printError } from "../lib/errors";
-import type { SessionId } from "../lib/chrome-messages";
+import type { SessionId, TabMessages } from "../lib/chrome-messages";
 
 const ASSIGNMENT_TYPE = "com.github.kui.knavi.FramePathAssignment";
 
@@ -70,10 +70,7 @@ export class FramePath {
   handleHintingState({
     active,
     sessionId,
-  }: {
-    active: boolean;
-    sessionId: SessionId;
-  }): void {
+  }: TabMessages["SyncHintingState"]["payload"]): void {
     this.hinting = active;
     if (active) this.handlePathRequest(sessionId);
   }

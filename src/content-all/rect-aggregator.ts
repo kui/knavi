@@ -39,12 +39,15 @@ export class RectAggregatorContentAll {
 
   constructor(private readonly framePath: FramePath) {}
 
-  async handleAllRectsRequest(
-    sessionId: SessionId,
-    frameId: number,
-    currentViewport: Rect<"actual-viewport", "root-viewport">,
-    frameOffsets: Coordinates<"layout-viewport", "root-viewport">,
-  ) {
+  async handleAllRectsRequest({
+    sessionId,
+    frameId,
+    currentViewport,
+    frameOffsets,
+  }: Pick<
+    AggregationContext,
+    "sessionId" | "frameId" | "currentViewport" | "frameOffsets"
+  >) {
     console.debug(
       "AllRectsRequest currentViewport=",
       currentViewport,

@@ -57,12 +57,12 @@ chrome.runtime.onMessage.addListener(
           console.warn("AllRectsRequest for another frame:", targetPath);
           return;
         }
-        await rectAggregator.handleAllRectsRequest(
+        await rectAggregator.handleAllRectsRequest({
           sessionId,
           frameId,
-          new Rect(viewport),
-          new Coordinates(offsets),
-        );
+          currentViewport: new Rect(viewport),
+          frameOffsets: new Coordinates(offsets),
+        });
       },
     )
     .add("BlurRelay", ({ targetPath, childSegment, rect }) => {
