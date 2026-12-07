@@ -49,10 +49,10 @@ function call(type: string, payload: Store) {
       listener as unknown as (
         m: Store,
         s: chrome.runtime.MessageSender,
-        r: (arg: { error?: Error; response?: unknown }) => void,
+        r: (arg: { error?: { message: string }; response?: unknown }) => void,
       ) => void
     )({ "@type": type, ...payload }, {}, (arg) =>
-      arg.error ? reject(arg.error) : resolve(arg.response),
+      arg.error ? reject(new Error(arg.error.message)) : resolve(arg.response),
     );
   });
 }

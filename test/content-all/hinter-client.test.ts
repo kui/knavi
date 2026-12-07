@@ -26,7 +26,7 @@ let nextSessionId = 1;
       if (msg["@type"] === "AttachHints") {
         // WHY: the real AttachHints is answered once content-root starts the session.
         await new Promise<void>((resolve) => (releaseAttach = resolve));
-        if (fail) return { error: new Error("attach failed") };
+        if (fail) return { error: { name: "Error", message: "attach failed" } };
         return {
           response: { sessionId: nextSessionId++, hintLetters: "asdf" },
         };

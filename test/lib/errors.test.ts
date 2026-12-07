@@ -46,6 +46,22 @@ void describe("isTargetGoneError", () => {
     });
   }
 
+  for (const message of GONE) {
+    void it(`is true for an error caused by ${JSON.stringify(message)}`, () => {
+      const wrapped = new Error("HitHintInTab to tab 12 frame 0 failed", {
+        cause: new Error("relayed", { cause: new Error(message) }),
+      });
+      assert.equal(isTargetGoneError(wrapped), true);
+    });
+  }
+
+  void it("is false for an error whose causes are not gone errors", () => {
+    const wrapped = new Error("X to tab 1 failed", {
+      cause: new Error(NOT_GONE[0], { cause: GONE[0] }),
+    });
+    assert.equal(isTargetGoneError(wrapped), false);
+  });
+
   void it("is false for a value that is not an Error", () => {
     assert.equal(isTargetGoneError(GONE[0]), false);
     assert.equal(isTargetGoneError({ message: GONE[0] }), false);

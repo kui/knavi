@@ -1,3 +1,4 @@
+import { MAX_CAUSE_DEPTH } from "./errors";
 import type { SingleLetter } from "./strings";
 
 /**
@@ -182,9 +183,21 @@ type MHandler<M, T extends keyof M> = (
   sender: chrome.runtime.MessageSender,
 ) => MResponse<M, T> | Promise<MResponse<M, T>>;
 
+/**
+ * An error as a reply carries it. Chrome serializes replies as JSON, which
+ * drops every property of an `Error`, so the parts the sender needs are
+ * copied into a plain object.
+ */
+interface SerializedError {
+  name: string;
+  message: string;
+  stack?: string;
+  cause?: SerializedError;
+}
+
 type MSendResponseArg<M, T extends keyof M> =
   | { response: MResponse<M, T> }
-  | { error: Error };
+  | { error: SerializedError };
 
 // WHY: Object.assign avoids TypeScript's spread-of-void complaint.
 function makeMessage<M, T extends keyof M>(
@@ -284,14 +297,81 @@ export class Router<
   }
 }
 
-function buildErrorArg(error: unknown): { error: Error } {
-  if (error instanceof Error) {
-    return { error };
-  } else if (typeof error === "string") {
-    return { error: new Error(error) };
-  } else {
-    return { error: new Error(JSON.stringify(error)) };
+function buildErrorArg(error: unknown): { error: SerializedError } {
+  return { error: serializeError(error, MAX_CAUSE_DEPTH) };
+}
+
+function serializeError(error: unknown, depth: number): SerializedError {
+  if (!(error instanceof Error))
+    return { name: "Error", message: describeThrown(error) };
+  const { name, message, stack, cause } = error;
+  const serialized: SerializedError = { name, message, stack };
+  if (cause !== undefined && depth > 1)
+    serialized.cause = serializeError(cause, depth - 1);
+  return serialized;
+}
+
+function deserializeError({
+  name,
+  message,
+  stack,
+  cause,
+}: SerializedError): Error {
+  const error = new Error(
+    message,
+    cause === undefined ? undefined : { cause: deserializeError(cause) },
+  );
+  error.name = name;
+  if (stack !== undefined) error.stack = stack;
+  return error;
+}
+
+function describeThrown(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    const json = JSON.stringify(value);
+    if (json !== undefined) return json;
+  } catch {
+    // WHY: a BigInt or a cyclic object cannot be stringified; String() below still describes it.
   }
+  try {
+    return String(value);
+  } catch {
+    // WHY: String() throws on an object without a prototype; the sender must still get an error.
+    return Object.prototype.toString.call(value);
+  }
+}
+
+/**
+ * Sends with `sending` and returns the response. Every failure, whether
+ * Chrome rejects the send, nothing answers, or the handler throws, is thrown
+ * as a new error that names the message and its target, so a relayed error
+ * says where each hop went, and its stack shows this sender. The original
+ * error is its `cause`.
+ */
+async function send<R>(
+  type: string,
+  target: string,
+  sending: () => Promise<
+    { response: R } | { error: SerializedError } | null | undefined
+  >,
+): Promise<R> {
+  const fail = (reason: string, cause?: Error) =>
+    new Error(`${type} to ${target} failed: ${reason}`, cause && { cause });
+  let reply;
+  try {
+    reply = await sending();
+  } catch (e) {
+    const cause = e instanceof Error ? e : new Error(describeThrown(e));
+    throw fail(cause.message, cause);
+  }
+  if (reply == null)
+    throw fail("no response; receiver missing or handler not registered");
+  if ("error" in reply) {
+    const cause = deserializeError(reply.error);
+    throw fail(cause.message, cause);
+  }
+  return reply.response;
 }
 
 export async function sendToRuntime<T extends keyof RuntimeMessages>(
@@ -299,16 +379,12 @@ export async function sendToRuntime<T extends keyof RuntimeMessages>(
   payload: MPayload<RuntimeMessages, T>,
 ): Promise<MResponse<RuntimeMessages, T>> {
   const msg = makeMessage<RuntimeMessages, T>(type, payload);
-  const r = await chrome.runtime.sendMessage<
-    typeof msg,
-    { response: MResponse<RuntimeMessages, T> } | { error: Error }
-  >(msg);
-  if (r == null)
-    throw Error(
-      `No response for ${type}: receiver missing or handler not registered`,
-    );
-  if ("error" in r) throw r.error;
-  return r.response;
+  return send(type, "background", () =>
+    chrome.runtime.sendMessage<
+      typeof msg,
+      MSendResponseArg<RuntimeMessages, T> | undefined
+    >(msg),
+  );
 }
 
 export async function sendToTab<T extends keyof TabMessages>(
@@ -318,14 +394,12 @@ export async function sendToTab<T extends keyof TabMessages>(
   options: chrome.tabs.MessageSendOptions = {},
 ): Promise<MResponse<TabMessages, T>> {
   const msg = makeMessage<TabMessages, T>(type, payload);
-  const r = await chrome.tabs.sendMessage<
-    typeof msg,
-    { response: MResponse<TabMessages, T> } | { error: Error }
-  >(tabId, msg, options);
-  if (r == null)
-    throw Error(
-      `No response for ${type}: receiver missing or handler not registered`,
-    );
-  if ("error" in r) throw r.error;
-  return r.response;
+  const frame =
+    options.frameId === undefined ? "" : ` frame ${options.frameId}`;
+  return send(type, `tab ${tabId}${frame}`, () =>
+    chrome.tabs.sendMessage<
+      typeof msg,
+      MSendResponseArg<TabMessages, T> | undefined
+    >(tabId, msg, options),
+  );
 }

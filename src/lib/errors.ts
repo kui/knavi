@@ -12,6 +12,9 @@ export function printError(error: unknown) {
   }
 }
 
+// WHY: each send adds one link, so this leaves room for several relays while stopping a cause chain that loops.
+export const MAX_CAUSE_DEPTH = 10;
+
 /**
  * True when the error indicates the target tab/frame has gone away
  * (closed or navigated) between when we decided to talk to it and when
@@ -19,14 +22,23 @@ export function printError(error: unknown) {
  * them quietly instead of surfacing a misleading "error".
  */
 export function isTargetGoneError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const m = error.message;
-  return (
-    m.startsWith("No tab with id:") ||
-    m.startsWith("No frame with id ") ||
-    m.includes("Receiving end does not exist") ||
-    m.toLowerCase().includes("message port closed")
-  );
+  // WHY: sendToRuntime / sendToTab wrap Chrome's error, so its message is in the cause chain.
+  for (
+    let e = error, depth = 0;
+    e instanceof Error && depth < MAX_CAUSE_DEPTH;
+    depth++
+  ) {
+    const m = e.message;
+    if (
+      m.startsWith("No tab with id:") ||
+      m.startsWith("No frame with id ") ||
+      m.includes("Receiving end does not exist") ||
+      m.toLowerCase().includes("message port closed")
+    )
+      return true;
+    e = e.cause;
+  }
+  return false;
 }
 
 export function printErrorUnlessTargetGone(error: unknown) {

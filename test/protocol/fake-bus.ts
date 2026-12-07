@@ -147,7 +147,8 @@ export const errors: unknown[] = [];
 console.debug = () => undefined;
 // WHY: rects that reach content-root after their session ended are logged.
 console.warn = () => undefined;
-console.error = (e: unknown) => errors.push(e);
+// WHY: printError logs each cause as ("  Caused by", cause); keep the error, not the label.
+console.error = (...args: unknown[]) => errors.push(args.at(-1));
 
 const { Router } = await import("../../src/lib/chrome-messages.js");
 const { printError } = await import("../../src/lib/errors.js");
@@ -182,7 +183,10 @@ function invoke(
       { tab: { id: TAB_ID }, frameId } as chrome.runtime.MessageSender,
       (arg) => {
         answered = true;
-        resolve(arg);
+        // WHY: Chrome serializes replies as JSON, which drops what JSON cannot hold, such as an Error's properties.
+        resolve(
+          arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)),
+        );
       },
     );
     if (!async && !answered) resolve(undefined);
