@@ -46,12 +46,14 @@ void describe("frame path table properties", () => {
         ),
         async ({ paths, steps }) => {
           framePaths.forgetTab(TAB);
-          framePaths.reset(TAB, SESSION);
+          framePaths.reset(TAB, { sessionId: SESSION, hintLetters: null });
           const found: Promise<number | undefined>[] = [];
           for (const { report, i } of steps) {
             if (report) framePaths.report(TAB, paths[i], i + 1);
             else
-              found[i] = framePaths.lookup(TAB, SESSION, paths[i], TIMEOUT_MS);
+              found[i] = framePaths.lookup(TAB, SESSION, paths[i], {
+                timeoutMs: TIMEOUT_MS,
+              });
           }
           assert.deepEqual(
             await Promise.all(found),
@@ -70,7 +72,7 @@ void describe("frame path table properties", () => {
         }),
         async (reports) => {
           framePaths.forgetTab(TAB);
-          framePaths.reset(TAB, SESSION);
+          framePaths.reset(TAB, { sessionId: SESSION, hintLetters: null });
           const first = new Map<string, number>();
           for (const r of reports) {
             framePaths.report(TAB, r.path, r.frameId);
@@ -80,7 +82,9 @@ void describe("frame path table properties", () => {
           }
           for (const r of reports) {
             assert.equal(
-              await framePaths.lookup(TAB, SESSION, r.path, TIMEOUT_MS),
+              await framePaths.lookup(TAB, SESSION, r.path, {
+                timeoutMs: TIMEOUT_MS,
+              }),
               first.get(pathKey(r.path)),
             );
           }

@@ -100,7 +100,9 @@ void describe("hint session and the frame path table", () => {
     assert.deepEqual(syncStates(), [true]);
     framePaths.report(TAB, ["0"], 9);
     assert.equal(
-      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], 10),
+      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], {
+        timeoutMs: 10,
+      }),
       9,
     );
   });
@@ -122,7 +124,9 @@ void describe("hint session and the frame path table", () => {
     framePaths.report(TAB, ["0"], 9);
     await call("AttachHints");
     assert.equal(
-      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], 10),
+      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], {
+        timeoutMs: 10,
+      }),
       undefined,
     );
   });
@@ -135,7 +139,10 @@ void describe("hint session and the frame path table", () => {
     assert.deepEqual(syncStates(), [false]);
     assert.ok(sent.every((m) => m.sessionId === sessionId));
     framePaths.report(TAB, ["0"], 9);
-    assert.equal(await framePaths.lookup(TAB, sessionId, ["0"], 10), undefined);
+    assert.equal(
+      await framePaths.lookup(TAB, sessionId, ["0"], { timeoutMs: 10 }),
+      undefined,
+    );
   });
 
   void test("a rejected AttachHints broadcasts nothing", async () => {
@@ -150,7 +157,9 @@ void describe("hint session and the frame path table", () => {
     attachFails = true;
     await assert.rejects(call("AttachHints"));
     assert.equal(
-      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], 10),
+      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], {
+        timeoutMs: 10,
+      }),
       9,
     );
   });
@@ -163,7 +172,9 @@ void describe("hint session and the frame path table", () => {
     framePaths.report(TAB, ["0"], 9);
     await call("RemoveHints", { sessionId: old, options: {}, execute: false });
     assert.equal(
-      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], 10),
+      await framePaths.lookup(TAB, liveSessionId ?? 0, ["0"], {
+        timeoutMs: 10,
+      }),
       9,
     );
   });

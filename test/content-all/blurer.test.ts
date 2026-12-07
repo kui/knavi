@@ -7,8 +7,6 @@ const sentToRuntime: { type: string; payload: unknown }[] = [];
   runtime: {
     sendMessage: (msg: { "@type": string }) => {
       sentToRuntime.push({ type: msg["@type"], payload: msg });
-      if (msg["@type"] === "GetFrameId")
-        return Promise.resolve({ response: 10 });
       return Promise.resolve({ response: undefined });
     },
   },

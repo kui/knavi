@@ -51,10 +51,6 @@ export interface RuntimeMessages {
     response: void;
   };
 
-  GetFrameId: {
-    payload: void;
-    response: number;
-  };
   ExecuteAction: {
     payload: { id: ElementId; options: ActionOptions };
     response: void;
@@ -126,7 +122,9 @@ export interface TabMessages {
    * INVARIANT: dispatch true as soon as content-root accepts the session and
    * false once RemoveHints is confirmed for the live session, before its
    * action runs (see RemoveHints in background/hinter.ts). A RemoveHints of
-   * an ended session broadcasts nothing.
+   * an ended session broadcasts nothing. True is sent again while a frame's
+   * path lookup waits (see `lookup` in background/frame-paths.ts), so that a
+   * frame whose content script started after the session did learns of it.
    */
   SyncHintingState: {
     payload:
@@ -147,11 +145,9 @@ export interface TabMessages {
     response: void;
   };
   AllRectsRequest: {
-    payload: {
-      sessionId: SessionId;
-      targetPath: string[];
-      viewport: RectJSON<"actual-viewport", "root-viewport">;
-      offsets: CoordinatesJSON<"layout-viewport", "root-viewport">;
+    /** `frameId` is the receiving frame's, looked up by the background. */
+    payload: RuntimeMessages["AllRectsRequest"]["payload"] & {
+      frameId: number;
     };
     response: void;
   };

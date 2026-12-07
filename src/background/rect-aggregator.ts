@@ -1,10 +1,9 @@
 import { Router, sendToTab } from "../lib/chrome-messages";
+import { printError } from "../lib/errors";
 import * as framePaths from "./frame-paths";
 import { requireFrameId, requireTabId } from "./sender-guards";
 
 export const router = Router.newRuntimeInstance()
-  .add("GetFrameId", (_, sender) => requireFrameId(sender))
-
   .add("ResponseRectsFragment", async (message, sender) => {
     await sendToTab(requireTabId(sender), "ResponseRectsFragment", message, {
       frameId: 0,
@@ -28,7 +27,14 @@ export const router = Router.newRuntimeInstance()
     "AllRectsRequest",
     async ({ sessionId, targetPath, viewport, offsets }, sender) => {
       const tabId = requireTabId(sender);
-      const frameId = await framePaths.lookup(tabId, sessionId, targetPath);
+      const frameId = await framePaths.lookup(tabId, sessionId, targetPath, {
+        resend: (session) => {
+          sendToTab(tabId, "SyncHintingState", {
+            active: true,
+            ...session,
+          }).catch(printError);
+        },
+      });
       if (frameId == null) {
         console.debug("No frame reported its path as", targetPath);
         return;
@@ -36,7 +42,7 @@ export const router = Router.newRuntimeInstance()
       await sendToTab(
         tabId,
         "AllRectsRequest",
-        { sessionId, targetPath, viewport, offsets },
+        { sessionId, targetPath, viewport, offsets, frameId },
         { frameId },
       );
     },

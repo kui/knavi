@@ -31,7 +31,7 @@ export const router = Router.newRuntimeInstance()
     /* WHY: reset only once content-root has accepted, so a rejected attach
        keeps the live session's table. Frames report their paths on the true
        broadcast, which follows. */
-    framePaths.reset(tabId, sessionId);
+    framePaths.reset(tabId, { sessionId, hintLetters });
     syncHintingState(tabId, { active: true, sessionId, hintLetters });
     return { sessionId, hintLetters };
   })

@@ -286,6 +286,8 @@ export class Frame {
   readonly heard: { at: number; sessionId: number; active: boolean }[] = [];
   private readonly w: World;
   readonly frameId: number;
+  /** As FramePath, reports its path once per session. */
+  private announced: number | null = null;
 
   constructor(w: World, frameId: number, frameCount: number) {
     this.w = w;
@@ -296,8 +298,14 @@ export class Frame {
       .add("SyncHintingState", (state) => {
         const { sessionId, active } = state;
         this.heard.push({ at: w.tick(), sessionId, active });
-        if (this.client.syncHinting(state) && state.active)
+        if (
+          this.client.syncHinting(state) &&
+          state.active &&
+          this.announced !== sessionId
+        ) {
+          this.announced = sessionId;
           this.send({ "@type": "ReportFramePath", path: this.path });
+        }
       })
       .add("AllRectsRequest", (request) => {
         if (request.targetPath.join() !== this.path.join()) return;
@@ -306,7 +314,7 @@ export class Frame {
           sessionId: request.sessionId,
           rects: [
             {
-              id: { frameId: this.frameId, index: 0 },
+              id: { frameId: request.frameId, index: 0 },
               rects: [],
               descriptions: { short: "link" },
             },

@@ -24,6 +24,7 @@ interface ElementProfile {
 
 interface AggregationContext {
   sessionId: SessionId;
+  frameId: number;
   currentViewport: Rect<"actual-viewport", "root-viewport">;
   frameOffsets: Coordinates<"layout-viewport", "root-viewport">;
   clientRectsFetcher: CachedFetcher<
@@ -35,12 +36,12 @@ interface AggregationContext {
 
 export class RectAggregatorContentAll {
   private elements: ElementProfile[] = [];
-  private readonly frameIdPromise = sendToRuntime("GetFrameId", undefined);
 
   constructor(private readonly framePath: FramePath) {}
 
   async handleAllRectsRequest(
     sessionId: SessionId,
+    frameId: number,
     currentViewport: Rect<"actual-viewport", "root-viewport">,
     frameOffsets: Coordinates<"layout-viewport", "root-viewport">,
   ) {
@@ -55,6 +56,7 @@ export class RectAggregatorContentAll {
 
     const context: AggregationContext = {
       sessionId,
+      frameId,
       currentViewport,
       frameOffsets,
       clientRectsFetcher: new CachedFetcher((e: Element) => getClientRects(e)),
@@ -81,6 +83,7 @@ export class RectAggregatorContentAll {
   }
 
   private async aggregateRects({
+    frameId,
     currentViewport,
     frameOffsets,
     clientRectsFetcher,
@@ -97,7 +100,6 @@ export class RectAggregatorContentAll {
       clientRectsFetcher,
       styleFetcher,
     );
-    const frameId = await this.frameIdPromise;
     const timers = new Timers("aggregateRects");
     const elementProfiles = [
       ...flatMap(listAll(), (element, index): ElementProfile[] => {

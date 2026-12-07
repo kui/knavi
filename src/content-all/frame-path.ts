@@ -1,6 +1,7 @@
 import { listIframesInShadowRoots } from "../dom/shadow-roots";
 import { sendToRuntime } from "../lib/chrome-messages";
 import { printError } from "../lib/errors";
+import type { SessionId } from "../lib/chrome-messages";
 
 const ASSIGNMENT_TYPE = "com.github.kui.knavi.FramePathAssignment";
 
@@ -24,6 +25,8 @@ interface FramePathAssignment {
 export class FramePath {
   private assigned: string[] | undefined;
   private hinting = false;
+  /** The session this frame has announced its path for. */
+  private announced: SessionId | null = null;
 
   /** This frame's path, or undefined if it cannot be determined (yet). */
   current(): string[] | undefined {
@@ -65,17 +68,21 @@ export class FramePath {
   }
 
   /**
-   * Reports the path of a frame whose content script starts after the hint
-   * session did, so it missed the SyncHintingState broadcast (#95, #109).
-   * The background ignores the report when no session is running.
+   * Announces once per session: the background sends a session's true again
+   * while it waits for a frame's path, which frames that already announced
+   * hear too.
    */
-  async reportAtStartup(): Promise<void> {
-    await this.reportPath(computeOwnPath());
-  }
-
-  handleHintingState(active: boolean): void {
+  handleHintingState({
+    active,
+    sessionId,
+  }: {
+    active: boolean;
+    sessionId: SessionId;
+  }): void {
     this.hinting = active;
-    if (active) this.announce().catch(printError);
+    if (!active || this.announced === sessionId) return;
+    this.announced = sessionId;
+    this.announce().catch(printError);
   }
 
   /**

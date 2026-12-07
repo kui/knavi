@@ -208,7 +208,7 @@ void describe("FramePath.handleMessage", () => {
     const framePath = new FramePath();
     assign(framePath);
     assert.equal(sentToRuntime.length, 0);
-    framePath.handleHintingState(true);
+    framePath.handleHintingState({ active: true, sessionId: 1 });
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(sentToRuntime.length, 1);
     assign(framePath);
@@ -231,7 +231,7 @@ void describe("FramePath.handleMessage", () => {
     const { assign, grandchild } = setupAssignedChild();
     const framePath = new FramePath();
     assign(framePath);
-    framePath.handleHintingState(true);
+    framePath.handleHintingState({ active: true, sessionId: 1 });
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(grandchild.posted.length, 1);
   });
@@ -239,7 +239,7 @@ void describe("FramePath.handleMessage", () => {
   void test("posts the assignment to a grandchild once when hinting starts before the assignment arrives", async () => {
     const { assign, grandchild } = setupAssignedChild();
     const framePath = new FramePath();
-    framePath.handleHintingState(true);
+    framePath.handleHintingState({ active: true, sessionId: 1 });
     await new Promise<void>((resolve) => setImmediate(resolve));
     assign(framePath);
     assert.equal(grandchild.posted.length, 1);
@@ -255,7 +255,7 @@ void describe("FramePath.handleMessage", () => {
     } as unknown as HTMLIFrameElement;
     setGlobals(frame, documentWithShadowIframes([iframe]));
     const framePath = new FramePath();
-    framePath.handleHintingState(true);
+    framePath.handleHintingState({ active: true, sessionId: 1 });
     await new Promise<void>((resolve) => setImmediate(resolve));
     framePath.handleMessage({
       data: { "@type": ASSIGNMENT, path: ["s0", "0"] },
@@ -449,32 +449,36 @@ void describe("FramePath.findChild", () => {
   });
 });
 
-void describe("FramePath.reportAtStartup", () => {
+void describe("FramePath.handleHintingState", () => {
   beforeEach(() => {
     sentToRuntime.length = 0;
   });
 
-  void test("reports a computable path", async () => {
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  void test("reports nothing until a session is heard", async () => {
     const top = makeWindow();
-    const child = addChild(top);
-    setGlobals(child);
-    await new FramePath().reportAtStartup();
-    assert.deepEqual((sentToRuntime[0].payload as { path: string[] }).path, [
-      "0",
-    ]);
+    setGlobals(addChild(top));
+    new FramePath();
+    await settle();
+    assert.equal(sentToRuntime.length, 0);
   });
 
-  void test("reports nothing when the path is unknown", async () => {
+  void test("reports once per session when the session is heard again", async () => {
     const top = makeWindow();
-    const child = makeWindow(top);
-    Object.defineProperty(child, "frameElement", {
-      get() {
-        throw new Error("SecurityError");
-      },
-    });
-    setGlobals(child);
-    await new FramePath().reportAtStartup();
-    assert.equal(sentToRuntime.length, 0);
+    setGlobals(addChild(top));
+    const framePath = new FramePath();
+    framePath.handleHintingState({ active: true, sessionId: 1 });
+    framePath.handleHintingState({ active: true, sessionId: 1 });
+    await settle();
+    assert.equal(sentToRuntime.length, 1);
+    framePath.handleHintingState({ active: false, sessionId: 1 });
+    framePath.handleHintingState({ active: true, sessionId: 2 });
+    await settle();
+    assert.deepEqual(
+      sentToRuntime.map((m) => (m.payload as { path: string[] }).path),
+      [["0"], ["0"]],
+    );
   });
 });
 
@@ -556,7 +560,7 @@ void describe("FramePath.announce", () => {
     });
     setGlobals(frame);
     const framePath = new FramePath();
-    framePath.handleHintingState(false);
+    framePath.handleHintingState({ active: false, sessionId: 1 });
     framePath.handleMessage({
       data: { "@type": ASSIGNMENT, path: ["s0"] },
       source: top,

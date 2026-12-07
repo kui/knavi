@@ -85,7 +85,7 @@ function report(path: string[], frameId: number) {
 void describe("background AllRectsRequest routing", () => {
   beforeEach(() => {
     sent.length = 0;
-    framePaths.reset(TAB, 1);
+    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
   });
 
   void test("routes the empty path to the top frame without a report", async () => {
@@ -104,6 +104,7 @@ void describe("background AllRectsRequest routing", () => {
         targetPath: [],
         viewport: VIEWPORT,
         offsets: OFFSETS,
+        frameId: 0,
       },
       options: { frameId: 0 },
     });
@@ -124,6 +125,7 @@ void describe("background AllRectsRequest routing", () => {
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0].options?.frameId, 5);
+    assert.equal(sent[0].payload.frameId, 5);
   });
 
   void test("waits for a path that is reported after the request", async () => {
@@ -142,46 +144,103 @@ void describe("background AllRectsRequest routing", () => {
     assert.equal(sent[0].options?.frameId, 9);
   });
 
+  void test("sends the session again while it waits for a frame that has not reported", async () => {
+    framePaths.reset(TAB, { sessionId: 1, hintLetters: "asdf" });
+    const request = call(
+      "AllRectsRequest",
+      { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
+      { tab: { id: TAB }, frameId: 0 },
+    );
+    const other = call(
+      "AllRectsRequest",
+      { sessionId: 1, targetPath: ["1"], viewport: VIEWPORT, offsets: OFFSETS },
+      { tab: { id: TAB }, frameId: 0 },
+    );
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+    /* WHY: one re-send for both waiting lookups, after an interval, so a
+       frame that reports right after the session starts causes none. */
+    assert.deepEqual(sent, [
+      {
+        tabId: TAB,
+        type: "SyncHintingState",
+        payload: { active: true, sessionId: 1, hintLetters: "asdf" },
+        options: {},
+      },
+    ]);
+
+    await report(["0"], 9);
+    await report(["1"], 8);
+    await Promise.all([request, other]);
+    sent.length = 0;
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+    assert.deepEqual(sent, []);
+  });
+
+  void test("does not send the session again for a session that is not live", async () => {
+    framePaths.end(TAB, 1);
+    await call(
+      "AllRectsRequest",
+      { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
+      { tab: { id: TAB }, frameId: 0 },
+    );
+    assert.deepEqual(sent, []);
+  });
+
   void test("gives up when the path is never reported", async () => {
-    assert.equal(await framePaths.lookup(TAB, 1, ["7"], 10), undefined);
+    assert.equal(
+      await framePaths.lookup(TAB, 1, ["7"], { timeoutMs: 10 }),
+      undefined,
+    );
   });
 
   void test("ignores a report from another frame for the top frame's path", async () => {
     await report([], 5);
-    assert.equal(await framePaths.lookup(TAB, 1, [], 10), 0);
+    assert.equal(await framePaths.lookup(TAB, 1, [], { timeoutMs: 10 }), 0);
   });
 
   void test("keeps the first frame that reported a path", async () => {
     await report(["0"], 9);
     await report(["0"], 4);
-    assert.equal(await framePaths.lookup(TAB, 1, ["0"], 10), 9);
+    assert.equal(await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }), 9);
   });
 
   void test("accepts the same frame reporting a path again", async () => {
     await report(["0"], 9);
     await report(["0"], 9);
-    assert.equal(await framePaths.lookup(TAB, 1, ["0"], 10), 9);
+    assert.equal(await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }), 9);
   });
 
   void test("ignores a report made outside a session", async () => {
     framePaths.end(TAB, 1);
     await report(["0"], 9);
-    framePaths.reset(TAB, 1);
-    assert.equal(await framePaths.lookup(TAB, 1, ["0"], 10), undefined);
+    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    assert.equal(
+      await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
+      undefined,
+    );
   });
 
   void test("does not create a session when looking up", async () => {
     framePaths.end(TAB, 1);
-    assert.equal(await framePaths.lookup(TAB, 1, ["1"], 10), undefined);
+    assert.equal(
+      await framePaths.lookup(TAB, 1, ["1"], { timeoutMs: 10 }),
+      undefined,
+    );
     await report(["0"], 9);
-    framePaths.reset(TAB, 1);
-    assert.equal(await framePaths.lookup(TAB, 1, ["0"], 10), undefined);
+    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    assert.equal(
+      await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
+      undefined,
+    );
   });
 
   void test("forgets reports of the previous hint session", async () => {
     await report(["0"], 9);
-    framePaths.reset(TAB, 1);
-    assert.equal(await framePaths.lookup(TAB, 1, ["0"], 10), undefined);
+    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    assert.equal(
+      await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
+      undefined,
+    );
   });
 
   void test("routes the empty path to the top frame before the session's table starts", async () => {
@@ -203,7 +262,7 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
-    framePaths.reset(TAB, 2);
+    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
     await report(["0"], 9);
     await request;
 
@@ -220,7 +279,7 @@ void describe("background AllRectsRequest routing", () => {
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(sent.length, 0);
-    framePaths.reset(TAB, 2);
+    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
     await report(["0"], 9);
     await request;
 
@@ -236,7 +295,7 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
-    framePaths.reset(TAB, 2);
+    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
     await report(["0"], 9);
     await request;
     await call(
@@ -338,14 +397,6 @@ void describe("background BlurUp routing of a nested frame", () => {
 void describe("background frame routes", () => {
   beforeEach(() => {
     sent.length = 0;
-  });
-
-  void test("GetFrameId answers the sender's frame id", async () => {
-    assert.equal(
-      await call("GetFrameId", {}, { tab: { id: TAB }, frameId: 7 }),
-      7,
-    );
-    assert.equal(sent.length, 0);
   });
 
   void test("ResponseRectsFragment is forwarded to the top frame of the sender's tab", async () => {
