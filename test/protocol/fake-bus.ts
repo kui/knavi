@@ -182,7 +182,10 @@ function invoke(
       { tab: { id: TAB_ID }, frameId } as chrome.runtime.MessageSender,
       (arg) => {
         answered = true;
-        resolve(arg);
+        // WHY: Chrome serializes replies as JSON, which drops what JSON cannot hold, such as an Error's properties.
+        resolve(
+          arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)),
+        );
       },
     );
     if (!async && !answered) resolve(undefined);

@@ -10,25 +10,35 @@ type Listener = ReturnType<
   ReturnType<typeof Router.newRuntimeInstance>["buildListener"]
 >;
 
-/** Route one message and collect what the listener answers. */
+/** Chrome serializes replies as JSON on their way to the sender. */
+function overTheWire(reply: unknown): unknown {
+  return reply === undefined ? undefined : JSON.parse(JSON.stringify(reply));
+}
+
+/** Route one message and collect what the listener answers, as the sender gets it. */
 async function route(router: { buildListener(): unknown }, type: string) {
   const listener = router.buildListener() as Listener;
   const replies: unknown[] = [];
   const isAsync = listener(
     { "@type": type } as unknown as Parameters<Listener>[0],
     {},
-    (r) => replies.push(r),
+    (r) => replies.push(overTheWire(r)),
   );
   const repliesOnReturn = replies.length;
   await new Promise((resolve) => setImmediate(resolve));
   return { isAsync, replies, repliesOnReturn };
 }
 
-function errorOf(replies: unknown[]): Error {
+function errorOf(replies: unknown[]): { message: unknown; stack?: unknown } {
   assert.equal(replies.length, 1);
-  const { error } = replies[0] as { error: unknown };
-  assert.ok(error instanceof Error);
+  const { error } = replies[0] as { error: { message: unknown } };
   return error;
+}
+
+function cyclic(proto: object | null = Object.prototype) {
+  const o = Object.create(proto) as Record<string, unknown>;
+  o.self = o;
+  return o;
 }
 
 void describe("Router", () => {
@@ -105,7 +115,11 @@ void describe("Router", () => {
     ["another value", { code: 1 }, '{"code":1}'],
     ["an empty string", "", ""],
     ["zero", 0, "0"],
-    ["undefined", undefined, ""],
+    ["undefined", undefined, "undefined"],
+    ["a BigInt", 1n, "1"],
+    ["a symbol", Symbol("boom"), "Symbol(boom)"],
+    ["a cyclic object", cyclic(), "[object Object]"],
+    ["an object without a prototype", cyclic(null), "[object Object]"],
   ];
   for (const [name, value, message] of thrown) {
     void test(`answers a throw of ${name} as an error`, async () => {
@@ -116,7 +130,7 @@ void describe("Router", () => {
       assert.equal(isAsync, undefined);
       const error = errorOf(replies);
       assert.equal(error.message, message);
-      if (value instanceof Error) assert.equal(error, value);
+      if (value instanceof Error) assert.equal(error.stack, value.stack);
     });
 
     void test(`answers a rejection with ${name} as an error`, async () => {
@@ -141,8 +155,12 @@ void describe("sendToRuntime and sendToTab", () => {
     };
     g.chrome = { runtime: { sendMessage }, tabs: { sendMessage } };
   };
+  beforeEach(() => {
+    mock.method(console, "debug", () => undefined);
+  });
   afterEach(() => {
     delete g.chrome;
+    mock.restoreAll();
   });
 
   const senders: [string, () => Promise<unknown>, string, unknown[]][] = [
@@ -166,10 +184,20 @@ void describe("sendToRuntime and sendToTab", () => {
       assert.deepStrictEqual(calls, [args]);
     });
 
-    void test(`${name} throws the error of an error response`, async () => {
-      const error = new Error("boom");
-      fakeChrome({ error });
-      await assert.rejects(send, (e) => e === error);
+    void test(`${name} throws the error a handler threw`, async () => {
+      const thrown = new TypeError("boom");
+      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
+        throw thrown;
+      });
+      const { replies } = await route(router, "GetFrameId");
+      fakeChrome(replies[0]);
+      await assert.rejects(send, (e) => {
+        assert.ok(e instanceof Error);
+        assert.equal(e.name, "TypeError");
+        assert.equal(e.message, "boom");
+        assert.equal(e.stack, thrown.stack);
+        return true;
+      });
     });
 
     void test(`${name} throws when nothing answers`, async () => {
