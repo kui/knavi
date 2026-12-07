@@ -122,14 +122,25 @@ export interface TabMessages {
    * INVARIANT: dispatch true as soon as content-root accepts the session and
    * false once RemoveHints is confirmed for the live session, before its
    * action runs (see RemoveHints in background/hinter.ts). A RemoveHints of
-   * an ended session broadcasts nothing. True is sent again while a frame's
-   * path lookup waits (see `lookup` in background/frame-paths.ts), so that a
-   * frame whose content script started after the session did learns of it.
+   * an ended session broadcasts nothing.
    */
   SyncHintingState: {
     payload:
       | ({ active: true } & HintSession)
       | { active: false; sessionId: SessionId };
+    response: void;
+  };
+
+  /**
+   * Broadcast while a path lookup of a live session waits (see `lookup` in
+   * background/frame-paths.ts), so that a frame whose content script started
+   * after the session did reports its path. Unlike SyncHintingState, it
+   * leaves the frame's view of the session alone: it is also heard by the
+   * frames of a top document that replaced the session's one, which must not
+   * take the session as live.
+   */
+  RequestFramePath: {
+    payload: { sessionId: SessionId };
     response: void;
   };
 

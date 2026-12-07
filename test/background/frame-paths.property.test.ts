@@ -46,7 +46,7 @@ void describe("frame path table properties", () => {
         ),
         async ({ paths, steps }) => {
           framePaths.forgetTab(TAB);
-          framePaths.reset(TAB, { sessionId: SESSION, hintLetters: null });
+          framePaths.reset(TAB, SESSION);
           const found: Promise<number | undefined>[] = [];
           for (const { report, i } of steps) {
             if (report) framePaths.report(TAB, paths[i], i + 1);
@@ -72,7 +72,7 @@ void describe("frame path table properties", () => {
         }),
         async (reports) => {
           framePaths.forgetTab(TAB);
-          framePaths.reset(TAB, { sessionId: SESSION, hintLetters: null });
+          framePaths.reset(TAB, SESSION);
           const first = new Map<string, number>();
           for (const r of reports) {
             framePaths.report(TAB, r.path, r.frameId);

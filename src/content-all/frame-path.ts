@@ -67,11 +67,6 @@ export class FramePath {
     return undefined;
   }
 
-  /**
-   * Announces once per session: the background sends a session's true again
-   * while it waits for a frame's path, which frames that already announced
-   * hear too.
-   */
   handleHintingState({
     active,
     sessionId,
@@ -80,7 +75,15 @@ export class FramePath {
     sessionId: SessionId;
   }): void {
     this.hinting = active;
-    if (!active || this.announced === sessionId) return;
+    if (active) this.handlePathRequest(sessionId);
+  }
+
+  /**
+   * Announces once per session: the background asks again while it waits for
+   * a frame's path, which frames that already announced hear too.
+   */
+  handlePathRequest(sessionId: SessionId): void {
+    if (this.announced === sessionId) return;
     this.announced = sessionId;
     this.announce().catch(printError);
   }

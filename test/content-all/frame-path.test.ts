@@ -280,6 +280,16 @@ void describe("FramePath.handleMessage", () => {
     } as unknown as MessageEvent);
     assert.equal(framePath.current(), undefined);
   });
+  void test("reports on a path request without starting hinting", async () => {
+    const { assign } = setupAssignedChild();
+    const framePath = new FramePath();
+    framePath.handlePathRequest(1);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    sentToRuntime.length = 0;
+    assign(framePath);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(sentToRuntime.length, 0);
+  });
 });
 
 void describe("FramePath.matches", () => {
@@ -464,12 +474,12 @@ void describe("FramePath.handleHintingState", () => {
     assert.equal(sentToRuntime.length, 0);
   });
 
-  void test("reports once per session when the session is heard again", async () => {
+  void test("reports once per session when the session is heard again or the path is asked for", async () => {
     const top = makeWindow();
     setGlobals(addChild(top));
     const framePath = new FramePath();
     framePath.handleHintingState({ active: true, sessionId: 1 });
-    framePath.handleHintingState({ active: true, sessionId: 1 });
+    framePath.handlePathRequest(1);
     await settle();
     assert.equal(sentToRuntime.length, 1);
     framePath.handleHintingState({ active: false, sessionId: 1 });

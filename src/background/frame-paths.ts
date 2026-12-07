@@ -1,4 +1,4 @@
-import type { HintSession, SessionId } from "../lib/chrome-messages";
+import type { SessionId } from "../lib/chrome-messages";
 
 /**
  * The path → frameId table of the hint session running in each tab. Frames
@@ -11,9 +11,9 @@ import type { HintSession, SessionId } from "../lib/chrome-messages";
  */
 
 const LOOKUP_TIMEOUT_MS = 300;
-/* WHY: a frame whose content script starts while a lookup waits must hear the
-   session and report back within LOOKUP_TIMEOUT_MS, so the session is sent
-   again a few times within it. */
+/* WHY: a frame whose content script starts while a lookup waits must be asked
+   for its path and report back within LOOKUP_TIMEOUT_MS, so it is asked a few
+   times within it. */
 const RESEND_INTERVAL_MS = 50;
 
 type Waiter = (frameId: number | undefined) => void;
@@ -21,7 +21,7 @@ type Waiter = (frameId: number | undefined) => void;
 interface Table {
   frames: Map<string, number>;
   waiters: Map<string, Waiter[]>;
-  /** When the session was last sent again for this table's lookups. */
+  /** When the frames were last asked for their paths for this table's lookups. */
   resentAt: number;
 }
 
@@ -33,8 +33,6 @@ interface Tab {
    * requesting its child frames' rects by then.
    */
   live: SessionId | null;
-  /** The hint letters of the live session. */
-  hintLetters: string | null;
   tables: Map<SessionId, Table>;
 }
 
@@ -47,7 +45,7 @@ function key(path: readonly string[]): string {
 function tabOf(tabId: number): Tab {
   let tab = tabs.get(tabId);
   if (!tab) {
-    tab = { live: null, hintLetters: null, tables: new Map() };
+    tab = { live: null, tables: new Map() };
     tabs.set(tabId, tab);
   }
   return tab;
@@ -79,16 +77,12 @@ function pruneTab(tabId: number, tab: Tab) {
  * Starts the table of session `sessionId`, which content-root has accepted,
  * dropping every other one.
  */
-export function reset(
-  tabId: number,
-  { sessionId, hintLetters }: HintSession,
-): void {
+export function reset(tabId: number, sessionId: SessionId): void {
   const tab = tabOf(tabId);
   for (const id of tab.tables.keys()) {
     if (id !== sessionId || tab.live === sessionId) drop(tab, id);
   }
   tab.live = sessionId;
-  tab.hintLetters = hintLetters;
   tableOf(tab, sessionId);
 }
 
@@ -106,7 +100,6 @@ export function end(tabId: number, sessionId: SessionId): void {
     return;
   }
   tab.live = null;
-  tab.hintLetters = null;
   drop(tab, sessionId);
   pruneTab(tabId, tab);
 }
@@ -153,10 +146,10 @@ export function report(
  * whose content script has only just started (#95, #109), and the start of
  * its own session's table.
  *
- * Frames report their paths only when they hear the session (#172), so while
- * this waits, `resend` is called every RESEND_INTERVAL_MS with the live
- * session for a frame whose content script started after the session did;
- * the lookups of a table share the calls.
+ * Frames report their paths only when asked (#172), so while this waits and
+ * its session is live, `resend` is called every RESEND_INTERVAL_MS to ask
+ * again for a frame whose content script started after the session did; the
+ * lookups of a table share the calls.
  */
 export function lookup(
   tabId: number,
@@ -167,7 +160,7 @@ export function lookup(
     resend,
   }: {
     timeoutMs?: number;
-    resend?: (session: HintSession) => void;
+    resend?: () => void;
   } = {},
 ): Promise<number | undefined> {
   // INVARIANT: the top frame is always frame 0.
@@ -196,7 +189,7 @@ export function lookup(
       )
         return;
       table.resentAt = now;
-      resend({ sessionId, hintLetters: tab.hintLetters });
+      resend();
     }, RESEND_INTERVAL_MS);
   const timer = setTimeout(() => {
     clearInterval(resendTimer);

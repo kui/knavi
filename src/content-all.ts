@@ -68,6 +68,9 @@ chrome.runtime.onMessage.addListener(
     .add("BlurRelay", ({ targetPath, childSegment, rect }) => {
       blurer.handleBlurRelay(targetPath, childSegment, rect);
     })
+    .add("RequestFramePath", ({ sessionId }) => {
+      framePath.handlePathRequest(sessionId);
+    })
     .add("SyncHintingState", (state) => {
       if (hinterClient.syncHinting(state)) framePath.handleHintingState(state);
     })

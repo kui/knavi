@@ -28,11 +28,8 @@ export const router = Router.newRuntimeInstance()
     async ({ sessionId, targetPath, viewport, offsets }, sender) => {
       const tabId = requireTabId(sender);
       const frameId = await framePaths.lookup(tabId, sessionId, targetPath, {
-        resend: (session) => {
-          sendToTab(tabId, "SyncHintingState", {
-            active: true,
-            ...session,
-          }).catch(printError);
+        resend: () => {
+          sendToTab(tabId, "RequestFramePath", { sessionId }).catch(printError);
         },
       });
       if (frameId == null) {

@@ -85,7 +85,7 @@ function report(path: string[], frameId: number) {
 void describe("background AllRectsRequest routing", () => {
   beforeEach(() => {
     sent.length = 0;
-    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    framePaths.reset(TAB, 1);
   });
 
   void test("routes the empty path to the top frame without a report", async () => {
@@ -144,8 +144,7 @@ void describe("background AllRectsRequest routing", () => {
     assert.equal(sent[0].options?.frameId, 9);
   });
 
-  void test("sends the session again while it waits for a frame that has not reported", async () => {
-    framePaths.reset(TAB, { sessionId: 1, hintLetters: "asdf" });
+  void test("asks the frames again for their paths while it waits for a frame that has not reported", async () => {
     const request = call(
       "AllRectsRequest",
       { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
@@ -157,13 +156,13 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     await new Promise<void>((resolve) => setTimeout(resolve, 80));
-    /* WHY: one re-send for both waiting lookups, after an interval, so a
+    /* WHY: one request for both waiting lookups, after an interval, so a
        frame that reports right after the session starts causes none. */
     assert.deepEqual(sent, [
       {
         tabId: TAB,
-        type: "SyncHintingState",
-        payload: { active: true, sessionId: 1, hintLetters: "asdf" },
+        type: "RequestFramePath",
+        payload: { sessionId: 1 },
         options: {},
       },
     ]);
@@ -176,7 +175,7 @@ void describe("background AllRectsRequest routing", () => {
     assert.deepEqual(sent, []);
   });
 
-  void test("does not send the session again for a session that is not live", async () => {
+  void test("does not ask the frames for their paths for a session that is not live", async () => {
     framePaths.end(TAB, 1);
     await call(
       "AllRectsRequest",
@@ -213,7 +212,7 @@ void describe("background AllRectsRequest routing", () => {
   void test("ignores a report made outside a session", async () => {
     framePaths.end(TAB, 1);
     await report(["0"], 9);
-    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    framePaths.reset(TAB, 1);
     assert.equal(
       await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
       undefined,
@@ -227,7 +226,7 @@ void describe("background AllRectsRequest routing", () => {
       undefined,
     );
     await report(["0"], 9);
-    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    framePaths.reset(TAB, 1);
     assert.equal(
       await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
       undefined,
@@ -236,7 +235,7 @@ void describe("background AllRectsRequest routing", () => {
 
   void test("forgets reports of the previous hint session", async () => {
     await report(["0"], 9);
-    framePaths.reset(TAB, { sessionId: 1, hintLetters: null });
+    framePaths.reset(TAB, 1);
     assert.equal(
       await framePaths.lookup(TAB, 1, ["0"], { timeoutMs: 10 }),
       undefined,
@@ -262,7 +261,7 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
-    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
+    framePaths.reset(TAB, 2);
     await report(["0"], 9);
     await request;
 
@@ -279,7 +278,7 @@ void describe("background AllRectsRequest routing", () => {
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(sent.length, 0);
-    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
+    framePaths.reset(TAB, 2);
     await report(["0"], 9);
     await request;
 
@@ -295,7 +294,7 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
-    framePaths.reset(TAB, { sessionId: 2, hintLetters: null });
+    framePaths.reset(TAB, 2);
     await report(["0"], 9);
     await request;
     await call(
