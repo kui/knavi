@@ -191,7 +191,11 @@ interface SerializedError {
   name: string;
   message: string;
   stack?: string;
+  cause?: SerializedError;
 }
+
+// WHY: a relay through the background adds two links per hop, so this leaves room for several hops while stopping a cause chain that loops.
+const MAX_CAUSE_DEPTH = 10;
 
 type MSendResponseArg<M, T extends keyof M> =
   | { response: MResponse<M, T> }
@@ -296,11 +300,32 @@ export class Router<
 }
 
 function buildErrorArg(error: unknown): { error: SerializedError } {
-  if (error instanceof Error) {
-    const { name, message, stack } = error;
-    return { error: { name, message, stack } };
-  }
-  return { error: { name: "Error", message: describeThrown(error) } };
+  return { error: serializeError(error, MAX_CAUSE_DEPTH) };
+}
+
+function serializeError(error: unknown, depth: number): SerializedError {
+  if (!(error instanceof Error))
+    return { name: "Error", message: describeThrown(error) };
+  const { name, message, stack, cause } = error;
+  const serialized: SerializedError = { name, message, stack };
+  if (cause !== undefined && depth > 1)
+    serialized.cause = serializeError(cause, depth - 1);
+  return serialized;
+}
+
+function deserializeError({
+  name,
+  message,
+  stack,
+  cause,
+}: SerializedError): Error {
+  const error = new Error(
+    message,
+    cause === undefined ? undefined : { cause: deserializeError(cause) },
+  );
+  error.name = name;
+  if (stack !== undefined) error.stack = stack;
+  return error;
 }
 
 function describeThrown(value: unknown): string {
@@ -319,20 +344,34 @@ function describeThrown(value: unknown): string {
   }
 }
 
-function unwrapReply<R>(
+/**
+ * Sends with `sending` and returns the response. Every failure, whether
+ * Chrome rejects the send, nothing answers, or the handler throws, is thrown
+ * as a new error that names the message and its target, so a relayed error
+ * says where each hop went, and its stack shows this sender. The original
+ * error is its `cause`.
+ */
+async function send<R>(
   type: string,
-  reply: { response: R } | { error: SerializedError } | null | undefined,
-): R {
+  target: string,
+  sending: () => Promise<
+    { response: R } | { error: SerializedError } | null | undefined
+  >,
+): Promise<R> {
+  const fail = (reason: string, cause?: Error) =>
+    new Error(`${type} to ${target} failed: ${reason}`, cause && { cause });
+  let reply;
+  try {
+    reply = await sending();
+  } catch (e) {
+    const cause = e instanceof Error ? e : new Error(describeThrown(e));
+    throw fail(cause.message, cause);
+  }
   if (reply == null)
-    throw Error(
-      `No response for ${type}: receiver missing or handler not registered`,
-    );
+    throw fail("no response; receiver missing or handler not registered");
   if ("error" in reply) {
-    const { name, message, stack } = reply.error;
-    const error = new Error(message);
-    error.name = name;
-    if (stack !== undefined) error.stack = stack;
-    throw error;
+    const cause = deserializeError(reply.error);
+    throw fail(cause.message, cause);
   }
   return reply.response;
 }
@@ -342,11 +381,12 @@ export async function sendToRuntime<T extends keyof RuntimeMessages>(
   payload: MPayload<RuntimeMessages, T>,
 ): Promise<MResponse<RuntimeMessages, T>> {
   const msg = makeMessage<RuntimeMessages, T>(type, payload);
-  const r = await chrome.runtime.sendMessage<
-    typeof msg,
-    MSendResponseArg<RuntimeMessages, T> | undefined
-  >(msg);
-  return unwrapReply(type, r);
+  return send(type, "background", () =>
+    chrome.runtime.sendMessage<
+      typeof msg,
+      MSendResponseArg<RuntimeMessages, T> | undefined
+    >(msg),
+  );
 }
 
 export async function sendToTab<T extends keyof TabMessages>(
@@ -356,9 +396,12 @@ export async function sendToTab<T extends keyof TabMessages>(
   options: chrome.tabs.MessageSendOptions = {},
 ): Promise<MResponse<TabMessages, T>> {
   const msg = makeMessage<TabMessages, T>(type, payload);
-  const r = await chrome.tabs.sendMessage<
-    typeof msg,
-    MSendResponseArg<TabMessages, T> | undefined
-  >(tabId, msg, options);
-  return unwrapReply(type, r);
+  const frame =
+    options.frameId === undefined ? "" : ` frame ${options.frameId}`;
+  return send(type, `tab ${tabId}${frame}`, () =>
+    chrome.tabs.sendMessage<
+      typeof msg,
+      MSendResponseArg<TabMessages, T> | undefined
+    >(tabId, msg, options),
+  );
 }

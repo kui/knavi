@@ -19,14 +19,19 @@ export function printError(error: unknown) {
  * them quietly instead of surfacing a misleading "error".
  */
 export function isTargetGoneError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const m = error.message;
-  return (
-    m.startsWith("No tab with id:") ||
-    m.startsWith("No frame with id ") ||
-    m.includes("Receiving end does not exist") ||
-    m.toLowerCase().includes("message port closed")
-  );
+  // WHY: sendToRuntime / sendToTab wrap Chrome's error, so its message is in the cause chain.
+  for (let e = error, depth = 0; e instanceof Error && depth < 10; depth++) {
+    const m = e.message;
+    if (
+      m.startsWith("No tab with id:") ||
+      m.startsWith("No frame with id ") ||
+      m.includes("Receiving end does not exist") ||
+      m.toLowerCase().includes("message port closed")
+    )
+      return true;
+    e = e.cause;
+  }
+  return false;
 }
 
 export function printErrorUnlessTargetGone(error: unknown) {

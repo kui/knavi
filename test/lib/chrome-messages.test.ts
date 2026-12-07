@@ -128,6 +128,33 @@ void describe("Router", () => {
     ["a cyclic object", cyclic(), "[object Object]"],
     ["an object without a prototype", cyclic(null), "[object Object]"],
   ];
+  void test("answers an error with its cause chain", async () => {
+    const middle = new RangeError("middle", { cause: { code: 1 } });
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => {
+      throw new Error("outer", { cause: middle });
+    });
+    const { replies } = await route(router, "GetFrameId");
+    assert.deepStrictEqual((errorOf(replies) as { cause?: unknown }).cause, {
+      name: "RangeError",
+      message: "middle",
+      stack: middle.stack,
+      cause: { name: "Error", message: '{"code":1}' },
+    });
+  });
+
+  void test("answers an error whose cause chain loops", async () => {
+    const loop = new Error("loop");
+    loop.cause = loop;
+    const router = Router.newRuntimeInstance().add("GetFrameId", () => {
+      throw loop;
+    });
+    const { replies } = await route(router, "GetFrameId");
+    let depth = 0;
+    for (let c: unknown = errorOf(replies); c; depth++)
+      c = (c as { cause?: unknown }).cause;
+    assert.equal(depth, 10);
+  });
+
   for (const [name, value, message] of thrown) {
     void test(`answers a throw of ${name} as an error`, async () => {
       const router = Router.newRuntimeInstance().add("GetFrameId", () => {
@@ -177,24 +204,24 @@ void describe("sendToRuntime and sendToTab", () => {
     [
       "sendToRuntime",
       () => sendToRuntime("CycleHint", { sessionId: 1 }),
-      "CycleHint",
+      "CycleHint to background failed: ",
       [{ "@type": "CycleHint", sessionId: 1 }],
     ],
     [
       "sendToTab",
       () => sendToTab(7, "CycleHintInTab", { sessionId: 1 }, { frameId: 2 }),
-      "CycleHintInTab",
+      "CycleHintInTab to tab 7 frame 2 failed: ",
       [7, { "@type": "CycleHintInTab", sessionId: 1 }, { frameId: 2 }],
     ],
   ];
-  for (const [name, send, type, args] of senders) {
+  for (const [name, send, prefix, args] of senders) {
     void test(`${name} sends the typed message and returns the response`, async () => {
       fakeChrome({ response: "ok" });
       assert.equal(await send(), "ok");
       assert.deepStrictEqual(calls, [args]);
     });
 
-    void test(`${name} throws the error a handler threw`, async () => {
+    void test(`${name} throws an error naming the message and target, caused by the handler's error`, async () => {
       const thrown = new TypeError("boom");
       const router = Router.newRuntimeInstance().add("GetFrameId", () => {
         throw thrown;
@@ -203,9 +230,29 @@ void describe("sendToRuntime and sendToTab", () => {
       fakeChrome(replies[0]);
       await assert.rejects(send, (e) => {
         assert.ok(e instanceof Error);
-        assert.equal(e.name, "TypeError");
-        assert.equal(e.message, "boom");
-        assert.equal(e.stack, thrown.stack);
+        assert.equal(e.message, `${prefix}boom`);
+        assert.notEqual(e.stack, thrown.stack);
+        const { cause } = e;
+        assert.ok(cause instanceof Error);
+        assert.equal(cause.name, "TypeError");
+        assert.equal(cause.message, "boom");
+        assert.equal(cause.stack, thrown.stack);
+        return true;
+      });
+    });
+
+    void test(`${name} throws an error naming the message and target when Chrome rejects the send`, async () => {
+      const rejection = new Error(
+        "Could not establish connection. Receiving end does not exist.",
+      );
+      g.chrome = {
+        runtime: { sendMessage: () => Promise.reject(rejection) },
+        tabs: { sendMessage: () => Promise.reject(rejection) },
+      };
+      await assert.rejects(send, (e) => {
+        assert.ok(e instanceof Error);
+        assert.equal(e.message, `${prefix}${rejection.message}`);
+        assert.equal(e.cause, rejection);
         return true;
       });
     });
@@ -214,11 +261,45 @@ void describe("sendToRuntime and sendToTab", () => {
       for (const reply of [undefined, null]) {
         fakeChrome(reply);
         await assert.rejects(send, {
-          message: `No response for ${type}: receiver missing or handler not registered`,
+          message: `${prefix}no response; receiver missing or handler not registered`,
         });
       }
     });
   }
+
+  void test("a relayed error names every hop and keeps the original as the last cause", async () => {
+    const thrown = new TypeError("boom");
+    const root = Router.newTabInstance().add("CycleHintInTab", () => {
+      throw thrown;
+    });
+    const rootReply = (await route(root, "CycleHintInTab")).replies[0];
+    g.chrome = { tabs: { sendMessage: () => Promise.resolve(rootReply) } };
+    const background = Router.newRuntimeInstance().add("CycleHint", () =>
+      sendToTab(3, "CycleHintInTab", { sessionId: 1 }, { frameId: 0 }),
+    );
+    const backgroundReply = (await route(background, "CycleHint")).replies[0];
+    g.chrome = {
+      runtime: { sendMessage: () => Promise.resolve(backgroundReply) },
+    };
+
+    await assert.rejects(sendToRuntime("CycleHint", { sessionId: 1 }), (e) => {
+      const chain = [];
+      for (let c: unknown = e; c instanceof Error; c = c.cause) chain.push(c);
+      assert.deepStrictEqual(
+        chain.map((c) => [c.name, c.message]),
+        [
+          [
+            "Error",
+            "CycleHint to background failed: CycleHintInTab to tab 3 frame 0 failed: boom",
+          ],
+          ["Error", "CycleHintInTab to tab 3 frame 0 failed: boom"],
+          ["TypeError", "boom"],
+        ],
+      );
+      assert.equal(chain[2]?.stack, thrown.stack);
+      return true;
+    });
+  });
 
   void test("sendToTab passes empty options by default", async () => {
     fakeChrome({ response: undefined });
