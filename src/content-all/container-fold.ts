@@ -31,7 +31,8 @@ export function foldTargets<C extends FoldCandidate>(
       if (!containers.has(t)) return [candidate, t];
       let outermost = candidate.element;
       for (const ancestor of traverseComposedParent(candidate.element)) {
-        if (ancestor === t || containers.has(ancestor)) break;
+        // INVARIANT: `t` is marked, so the walk stops at it at the latest.
+        if (containers.has(ancestor)) break;
         outermost = ancestor;
       }
       return [candidate, outermost];
