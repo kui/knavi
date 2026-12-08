@@ -69,7 +69,12 @@ export class RectDetector {
   ) {}
 
   detect(e: Element): Rect<"element-border", "actual-viewport">[] {
-    return this.cache.getOr(e, (e) => this.detectVisibles(e));
+    return this.cache.getOr(e, (e) => {
+      const rects = this.detectVisibles(e);
+      if (rects.length > 0) return rects;
+      // WHY: custom checkboxes hide the <input> (e.g. opacity: 0) and draw the control in its <label>, which clicks the input.
+      return labelsOf(e).flatMap((label) => this.detect(label));
+    });
   }
 
   private detectVisibles(
@@ -291,8 +296,9 @@ export class RectDetector {
     element: Element,
     rect: Rect<"element-border", "layout-viewport">,
   ) {
+    const targets = [element, ...labelsOf(element)];
     for (const e of this.pointerCrawler.crawl(rect)) {
-      if (containsComposed(element, e)) return true;
+      if (targets.some((t) => containsComposed(t, e))) return true;
     }
     return false;
   }
@@ -344,6 +350,12 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
     .toString()
     .split(/\s+/)
     .some((v) => PAINT_CONTAINMENTS.has(v));
+}
+
+function labelsOf(element: Element): HTMLLabelElement[] {
+  if (!("labels" in element) || !(element.labels instanceof NodeList))
+    return [];
+  return [...(element.labels as NodeListOf<HTMLLabelElement>)];
 }
 
 function isSmallRect({ width, height }: Sizes) {
