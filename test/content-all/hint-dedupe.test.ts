@@ -173,6 +173,33 @@ void describe("dropNestedHeuristicDuplicates", () => {
     assert.deepEqual(survivors(candidate(label, true)), [label]);
   });
 
+  void test("keeps a real control inside a label of another real control", () => {
+    const label = new FakeNode();
+    const link = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(link, false, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [link, input],
+    );
+  });
+
+  void test("keeps a heuristic label of a heuristic control", () => {
+    const label = new FakeNode();
+    const control = new FakeNode();
+    control.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(label, true, [rect(0)]),
+        candidate(control, true, [rect(0, 1)]),
+      ),
+      [label, control],
+    );
+  });
+
   void test("compares the actual click targets", () => {
     const link = new FakeNode();
     const linkChild = new FakeNode(link);
