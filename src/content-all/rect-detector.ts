@@ -33,6 +33,8 @@ const NON_CLIPPING_DISPLAYS = new Set([
   "ruby-text",
 ]);
 
+const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
+
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
 type VisualBox = (typeof VISUAL_BOXES)[number];
 
@@ -172,8 +174,9 @@ export class RectDetector {
 
   private clipAxesOf(element: Element): ClipAxes | null {
     const style = this.styleFetcher.get(element);
-    const x = style.get("overflow-x")!.toString() !== "visible";
-    const y = style.get("overflow-y")!.toString() !== "visible";
+    const paint = hasPaintContainment(style);
+    const x = paint || style.get("overflow-x")!.toString() !== "visible";
+    const y = paint || style.get("overflow-y")!.toString() !== "visible";
     if (!x && !y) return null;
     if (!(element instanceof HTMLElement)) return { x, y };
     const display = style.get("display")!.toString();
@@ -239,12 +242,15 @@ export class RectDetector {
   ): Rect<"element-padding", "element-border"> {
     const padding = getPaddingRectFromBorderArea(element);
     const style = this.styleFetcher.get(element);
-    // WHY: Chromium applies overflow-clip-margin only when both axes are clip (https://crbug.com/40235584).
-    if (
-      style.get("overflow-x")!.toString() !== "clip" ||
-      style.get("overflow-y")!.toString() !== "clip"
-    )
-      return padding;
+    const overflows = [
+      style.get("overflow-x")!.toString(),
+      style.get("overflow-y")!.toString(),
+    ];
+    // WHY: Chromium ignores overflow-clip-margin on a scroll container, and without paint containment also unless both axes are clip (https://crbug.com/40235584).
+    const appliesMargin = hasPaintContainment(style)
+      ? overflows.every((o) => o === "visible" || o === "clip")
+      : overflows.every((o) => o === "clip");
+    if (!appliesMargin) return padding;
     const { box, length } = parseOverflowClipMargin(
       style.get("overflow-clip-margin")!.toString(),
     );
@@ -330,6 +336,14 @@ export function parseOverflowClipMargin(value: string): {
     }
   }
   return { box, length };
+}
+
+function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
+  return style
+    .get("contain")!
+    .toString()
+    .split(/\s+/)
+    .some((v) => PAINT_CONTAINMENTS.has(v));
 }
 
 function isSmallRect({ width, height }: Sizes) {
