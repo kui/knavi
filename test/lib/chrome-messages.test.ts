@@ -135,15 +135,17 @@ void describe("Router", () => {
   });
 
   void test("rejects merging a router with a registered type at compile time (#258)", () => {
-    assert.throws(() =>
-      Router.newRuntimeInstance()
-        .add("MatchAdditionalSelectors", () => ["x"])
-        .merge(
-          // @ts-expect-error the merged router handles a registered type.
-          Router.newRuntimeInstance().add("MatchAdditionalSelectors", () => [
-            "y",
-          ]),
-        ),
+    assert.throws(
+      () =>
+        Router.newRuntimeInstance()
+          .add("MatchAdditionalSelectors", () => ["x"])
+          .merge(
+            // @ts-expect-error the merged router handles a registered type.
+            Router.newRuntimeInstance().add("MatchAdditionalSelectors", () => [
+              "y",
+            ]),
+          ),
+      /Already registered: type=MatchAdditionalSelectors/,
     );
   });
 
