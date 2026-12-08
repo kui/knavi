@@ -131,19 +131,6 @@ export interface TabMessages {
     response: void;
   };
 
-  /**
-   * Broadcast while a path lookup of a live session waits (see `lookup` in
-   * background/frame-paths.ts), so that a frame whose content script started
-   * after the session did reports its path. Unlike SyncHintingState, it
-   * leaves the frame's view of the session alone: it is also heard by the
-   * frames of a top document that replaced the session's one, which must not
-   * take the session as live.
-   */
-  RequestFramePath: {
-    payload: { sessionId: SessionId };
-    response: void;
-  };
-
   ExecuteActionInFrame: {
     payload: { id: ElementId; options: ActionOptions };
     response: void;

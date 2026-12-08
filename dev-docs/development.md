@@ -60,10 +60,20 @@ a test belongs in, what may be faked, and how to wait in E2E tests.
 
 ## DOM changes after hinting starts
 
-Hints are a snapshot of the DOM taken when hinting starts. If the DOM changes
-while hints are shown or after they are removed (elements or iframes added,
-removed, reordered, or moved), hints may be misplaced, point at empty space,
-or be missing. This is the intended behavior; do not add code to handle it.
+Hints are a snapshot of the page taken when hinting starts: the frames whose
+content script is running when the hint session starts, and the DOM each of
+them sees when it collects its elements. Changes after that are not followed,
+whether they happen while hints are being collected, while they are shown, or
+after they are removed:
+
+- Elements or iframes added, removed, reordered, or moved.
+- A frame whose content script starts after the session started. It does not
+  hear that the session started, so it gets no hints in that session.
+- A frame whose document is replaced, such as an iframe's initial
+  `about:blank` document replaced by the page it loads.
+
+Hints may then be misplaced, point at empty space, or be missing. This is the
+intended behavior; do not add code to handle it.
 
 Following DOM changes would mean tracking targets, hints, and frames as they
 change, which adds a lot of state to manage for little benefit: hinting

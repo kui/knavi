@@ -144,49 +144,6 @@ void describe("background AllRectsRequest routing", () => {
     assert.equal(sent[0].options?.frameId, 9);
   });
 
-  const ASK = {
-    tabId: TAB,
-    type: "RequestFramePath",
-    payload: { sessionId: 1 },
-    options: {},
-  };
-
-  void test("asks the frames for their paths every 50 ms until the frame reports", async (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
-    const request = call(
-      "AllRectsRequest",
-      { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
-      { tab: { id: TAB }, frameId: 0 },
-    );
-    /* WHY: not at once, so a frame that reports right after the session
-       starts causes none. */
-    t.mock.timers.tick(49);
-    assert.deepEqual(sent, []);
-    t.mock.timers.tick(1);
-    assert.deepEqual(sent, [ASK]);
-    t.mock.timers.tick(50);
-    assert.deepEqual(sent, [ASK, ASK]);
-
-    await report(["0"], 9);
-    await request;
-    sent.length = 0;
-    t.mock.timers.tick(500);
-    assert.deepEqual(sent, []);
-  });
-
-  void test("does not ask the frames for their paths for a session that is not live", async (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
-    framePaths.end(TAB, 1);
-    const request = call(
-      "AllRectsRequest",
-      { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
-      { tab: { id: TAB }, frameId: 0 },
-    );
-    t.mock.timers.tick(300);
-    await request;
-    assert.deepEqual(sent, []);
-  });
-
   void test("gives up when the path is never reported", async () => {
     assert.equal(await framePaths.lookup(TAB, 1, ["7"], 10), undefined);
   });

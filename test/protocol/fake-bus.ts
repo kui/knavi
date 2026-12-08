@@ -296,9 +296,9 @@ export class Frame {
       .add("SyncHintingState", (state) => {
         const { sessionId, active } = state;
         this.heard.push({ at: w.tick(), sessionId, active });
-        if (this.client.syncHinting(state) && state.active) this.reportPath();
+        if (this.client.syncHinting(state) && state.active)
+          this.send({ "@type": "ReportFramePath", path: this.path });
       })
-      .add("RequestFramePath", () => this.reportPath())
       .add("AllRectsRequest", (request) => {
         if (request.targetPath.join() !== this.path.join()) return;
         this.send({
@@ -322,10 +322,6 @@ export class Frame {
       .buildListener() as Listener;
     this.recordClientCalls();
     this.setHints(SETTINGS.hints);
-  }
-
-  private reportPath() {
-    this.send({ "@type": "ReportFramePath", path: this.path });
   }
 
   private recordClientCalls() {
