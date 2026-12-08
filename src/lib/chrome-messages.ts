@@ -204,7 +204,8 @@ function makeMessage<M, T extends keyof M>(
 export class Router<
   M,
   // WHY: message types already registered; void means none registered yet.
-  RegisteredTypes extends keyof M | void,
+  // WHY: only methods mention it, so without `out` TypeScript treats routers with different registered types as the same type and `merge` cannot reject duplicates.
+  out RegisteredTypes extends keyof M | void,
 > {
   private readonly handlers = new Map<keyof M, MHandler<M, keyof M>>();
 
@@ -226,7 +227,7 @@ export class Router<
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
     this.assertUnregistered(type);
     this.handlers.set(type, handler);
-    return this;
+    return this as Router<M, Exclude<RegisteredTypes | T, void>>;
   }
 
   // WHY: M is fixed on the router, so merge only accepts routers of the same channel.
@@ -240,7 +241,7 @@ export class Router<
     for (const [type, handler] of router.handlers) {
       this.handlers.set(type, handler);
     }
-    return this;
+    return this as Router<M, Exclude<RegisteredTypes | T, void>>;
   }
 
   private assertUnregistered(type: keyof M) {
