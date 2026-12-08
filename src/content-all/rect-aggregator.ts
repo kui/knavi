@@ -11,6 +11,7 @@ import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
 import { FramePath } from "./frame-path";
 import { dropDuplicateHints } from "./hint-dedupe";
+import { foldTargets } from "./container-fold";
 
 interface ElementProfile {
   id: ElementId;
@@ -18,7 +19,8 @@ interface ElementProfile {
   rects: Rect<"element-border", "root-viewport">[];
   descriptions: ActionDescriptions;
   handle: (options: ActionOptions) => Promise<void> | void;
-  actualTarget?: HTMLElement | SVGElement;
+  handleAt: (target: Element, options: ActionOptions) => Promise<void> | void;
+  actualTarget?: Element;
   heuristic: boolean;
 }
 
@@ -192,6 +194,11 @@ export class RectAggregatorContentAll {
 function bondByActualTarget(
   elementProfiles: ElementProfile[],
 ): ElementProfile[] {
+  for (const [profile, target] of foldTargets(elementProfiles)) {
+    if (target === (profile.actualTarget ?? profile.element)) continue;
+    profile.actualTarget = target;
+    profile.handle = (options) => profile.handleAt(target, options);
+  }
   const elementProfileMap = new Map(elementProfiles.map((e) => [e.element, e]));
   for (const profile of elementProfiles) {
     if (!profile.actualTarget) continue;

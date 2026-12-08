@@ -36,6 +36,8 @@ interface Action {
   descriptions: ActionDescriptions;
   heuristic: boolean;
   handle(options: MouseEventInit): Promise<void> | void;
+  /** Runs the same action on `target` in place of the element it was found for. */
+  handleAt(target: Element, options: MouseEventInit): Promise<void> | void;
   actualTarget?: HTMLElement | SVGElement;
 }
 
@@ -88,6 +90,7 @@ export class ActionFinder {
         descriptions: handler.getDescriptions(),
         heuristic,
         handle: (options) => handler.handle(target, options),
+        handleAt: (t, options) => handler.handle(t, options),
       };
     }
 
@@ -96,6 +99,7 @@ export class ActionFinder {
       descriptions: handler.getDescriptions(),
       heuristic,
       handle: (options) => handler.handle(actualTarget, options),
+      handleAt: (t, options) => handler.handle(t, options),
       actualTarget,
     };
   }
