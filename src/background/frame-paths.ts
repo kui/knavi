@@ -136,9 +136,8 @@ export function report(
 /**
  * Resolves as soon as the frame at `path` has reported in the table of
  * session `sessionId`, or to undefined after a timeout or once another
- * session's table starts. A request can overtake the path report of a frame
- * whose content script has only just started (#95, #109), and the start of
- * its own session's table.
+ * session's table starts. A request can overtake the path report a frame
+ * sends when the session starts, and the start of its own session's table.
  */
 export function lookup(
   tabId: number,

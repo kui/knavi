@@ -104,6 +104,7 @@ void describe("background AllRectsRequest routing", () => {
         targetPath: [],
         viewport: VIEWPORT,
         offsets: OFFSETS,
+        frameId: 0,
       },
       options: { frameId: 0 },
     });
@@ -124,6 +125,7 @@ void describe("background AllRectsRequest routing", () => {
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0].options?.frameId, 5);
+    assert.equal(sent[0].payload.frameId, 5);
   });
 
   void test("waits for a path that is reported after the request", async () => {
@@ -338,14 +340,6 @@ void describe("background BlurUp routing of a nested frame", () => {
 void describe("background frame routes", () => {
   beforeEach(() => {
     sent.length = 0;
-  });
-
-  void test("GetFrameId answers the sender's frame id", async () => {
-    assert.equal(
-      await call("GetFrameId", {}, { tab: { id: TAB }, frameId: 7 }),
-      7,
-    );
-    assert.equal(sent.length, 0);
   });
 
   void test("ResponseRectsFragment is forwarded to the top frame of the sender's tab", async () => {

@@ -449,35 +449,6 @@ void describe("FramePath.findChild", () => {
   });
 });
 
-void describe("FramePath.reportAtStartup", () => {
-  beforeEach(() => {
-    sentToRuntime.length = 0;
-  });
-
-  void test("reports a computable path", async () => {
-    const top = makeWindow();
-    const child = addChild(top);
-    setGlobals(child);
-    await new FramePath().reportAtStartup();
-    assert.deepEqual((sentToRuntime[0].payload as { path: string[] }).path, [
-      "0",
-    ]);
-  });
-
-  void test("reports nothing when the path is unknown", async () => {
-    const top = makeWindow();
-    const child = makeWindow(top);
-    Object.defineProperty(child, "frameElement", {
-      get() {
-        throw new Error("SecurityError");
-      },
-    });
-    setGlobals(child);
-    await new FramePath().reportAtStartup();
-    assert.equal(sentToRuntime.length, 0);
-  });
-});
-
 void describe("FramePath.announce", () => {
   beforeEach(() => {
     sentToRuntime.length = 0;

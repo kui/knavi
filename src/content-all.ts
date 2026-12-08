@@ -17,7 +17,6 @@ const framePath = new FramePath();
 window.addEventListener("message", (e) => {
   framePath.handleMessage(e);
 });
-framePath.reportAtStartup().catch(printError);
 
 const blurerClient = new BlurerClient(framePath);
 const hinterClient = new HinterClient();
@@ -52,17 +51,18 @@ chrome.runtime.onMessage.addListener(
     )
     .add(
       "AllRectsRequest",
-      async ({ sessionId, targetPath, viewport, offsets }) => {
+      async ({ sessionId, targetPath, viewport, offsets, frameId }) => {
         if (!framePath.matches(targetPath)) {
           // WHY: the frame tree changed after the path was reported.
           console.warn("AllRectsRequest for another frame:", targetPath);
           return;
         }
-        await rectAggregator.handleAllRectsRequest(
+        await rectAggregator.handleAllRectsRequest({
           sessionId,
-          new Rect(viewport),
-          new Coordinates(offsets),
-        );
+          frameId,
+          currentViewport: new Rect(viewport),
+          frameOffsets: new Coordinates(offsets),
+        });
       },
     )
     .add("BlurRelay", ({ targetPath, childSegment, rect }) => {

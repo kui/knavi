@@ -56,61 +56,78 @@ void describe("Router", () => {
   });
 
   void test("answers a synchronous handler before returning", async () => {
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => ["x"],
+    );
     const { isAsync, replies, repliesOnReturn } = await route(
       router,
-      "GetFrameId",
+      "MatchAdditionalSelectors",
     );
     assert.equal(isAsync, undefined);
     assert.equal(repliesOnReturn, 1);
-    assert.deepStrictEqual(replies, [{ response: 3 }]);
+    assert.deepStrictEqual(replies, [{ response: ["x"] }]);
   });
 
   void test("keeps the channel open for an asynchronous handler", async () => {
-    const router = Router.newRuntimeInstance().add("GetFrameId", () =>
-      Promise.resolve(3),
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => Promise.resolve(["x"]),
     );
-    const { isAsync, replies } = await route(router, "GetFrameId");
+    const { isAsync, replies } = await route(
+      router,
+      "MatchAdditionalSelectors",
+    );
     assert.equal(isAsync, true);
-    assert.deepStrictEqual(replies, [{ response: 3 }]);
+    assert.deepStrictEqual(replies, [{ response: ["x"] }]);
   });
 
   void test("does not answer a message without a handler", async () => {
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => ["x"],
+    );
     const { isAsync, replies } = await route(router, "CycleHint");
     assert.equal(isAsync, undefined);
     assert.deepStrictEqual(replies, []);
   });
 
   void test("rejects a second handler of the same type", () => {
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => ["x"],
+    );
     assert.throws(
       // WHY: the types forbid this, so only a cast can reach the check.
-      () => router.add("GetFrameId" as never, (() => 4) as never),
-      /Already registered: type=GetFrameId/,
+      () =>
+        router.add("MatchAdditionalSelectors" as never, (() => ["y"]) as never),
+      /Already registered: type=MatchAdditionalSelectors/,
     );
   });
 
   void test("routes the handlers of a merged router", async () => {
     const router = Router.newRuntimeInstance().merge(
-      Router.newRuntimeInstance().add("GetFrameId", () => 3),
+      Router.newRuntimeInstance().add("MatchAdditionalSelectors", () => ["x"]),
     );
-    const { replies } = await route(router, "GetFrameId");
-    assert.deepStrictEqual(replies, [{ response: 3 }]);
+    const { replies } = await route(router, "MatchAdditionalSelectors");
+    assert.deepStrictEqual(replies, [{ response: ["x"] }]);
   });
 
   void test("rejects merging a router that handles a registered type", async () => {
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => 3);
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => ["x"],
+    );
     // WHY: the new type comes first, so a merge that stops midway would keep it.
     const other = Router.newRuntimeInstance()
       .add("CycleHint", () => undefined)
-      .add("GetFrameId", () => 4);
+      .add("MatchAdditionalSelectors", () => ["y"]);
     assert.throws(
       () => router.merge(other),
-      /Already registered: type=GetFrameId/,
+      /Already registered: type=MatchAdditionalSelectors/,
     );
-    const registered = await route(router, "GetFrameId");
-    assert.deepStrictEqual(registered.replies, [{ response: 3 }]);
+    const registered = await route(router, "MatchAdditionalSelectors");
+    assert.deepStrictEqual(registered.replies, [{ response: ["x"] }]);
     const added = await route(router, "CycleHint");
     assert.deepStrictEqual(added.replies, []);
   });
@@ -130,10 +147,16 @@ void describe("Router", () => {
   ];
   for (const [name, value, message] of thrown) {
     void test(`answers a throw of ${name} as an error`, async () => {
-      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
-        throw value;
-      });
-      const { isAsync, replies } = await route(router, "GetFrameId");
+      const router = Router.newRuntimeInstance().add(
+        "MatchAdditionalSelectors",
+        () => {
+          throw value;
+        },
+      );
+      const { isAsync, replies } = await route(
+        router,
+        "MatchAdditionalSelectors",
+      );
       assert.equal(isAsync, undefined);
       const error = errorOf(replies);
       assert.equal(error.message, message);
@@ -142,10 +165,14 @@ void describe("Router", () => {
     });
 
     void test(`answers a rejection with ${name} as an error`, async () => {
-      const router = Router.newRuntimeInstance().add("GetFrameId", () =>
-        Promise.reject(value as Error),
+      const router = Router.newRuntimeInstance().add(
+        "MatchAdditionalSelectors",
+        () => Promise.reject(value as Error),
       );
-      const { isAsync, replies } = await route(router, "GetFrameId");
+      const { isAsync, replies } = await route(
+        router,
+        "MatchAdditionalSelectors",
+      );
       assert.equal(isAsync, true);
       const error = errorOf(replies);
       assert.equal(error.message, message);
@@ -155,10 +182,13 @@ void describe("Router", () => {
 
   void test("answers an error with its cause chain", async () => {
     const middle = new RangeError("middle", { cause: { code: 1 } });
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => {
-      throw new Error("outer", { cause: middle });
-    });
-    const { replies } = await route(router, "GetFrameId");
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => {
+        throw new Error("outer", { cause: middle });
+      },
+    );
+    const { replies } = await route(router, "MatchAdditionalSelectors");
     assert.deepStrictEqual((errorOf(replies) as { cause?: unknown }).cause, {
       name: "RangeError",
       message: "middle",
@@ -170,10 +200,13 @@ void describe("Router", () => {
   void test("answers an error whose cause chain loops", async () => {
     const loop = new Error("loop");
     loop.cause = loop;
-    const router = Router.newRuntimeInstance().add("GetFrameId", () => {
-      throw loop;
-    });
-    const { replies } = await route(router, "GetFrameId");
+    const router = Router.newRuntimeInstance().add(
+      "MatchAdditionalSelectors",
+      () => {
+        throw loop;
+      },
+    );
+    const { replies } = await route(router, "MatchAdditionalSelectors");
     let depth = 0;
     for (let c: unknown = errorOf(replies); c; depth++)
       c = (c as { cause?: unknown }).cause;
@@ -223,10 +256,13 @@ void describe("sendToRuntime and sendToTab", () => {
 
     void test(`${name} throws an error naming the message and target, caused by the handler's error`, async () => {
       const thrown = new TypeError("boom");
-      const router = Router.newRuntimeInstance().add("GetFrameId", () => {
-        throw thrown;
-      });
-      const { replies } = await route(router, "GetFrameId");
+      const router = Router.newRuntimeInstance().add(
+        "MatchAdditionalSelectors",
+        () => {
+          throw thrown;
+        },
+      );
+      const { replies } = await route(router, "MatchAdditionalSelectors");
       fakeChrome(replies[0]);
       await assert.rejects(send, (e) => {
         assert.ok(e instanceof Error);

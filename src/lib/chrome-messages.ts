@@ -51,10 +51,6 @@ export interface RuntimeMessages {
     response: void;
   };
 
-  GetFrameId: {
-    payload: void;
-    response: number;
-  };
   ExecuteAction: {
     payload: { id: ElementId; options: ActionOptions };
     response: void;
@@ -147,11 +143,9 @@ export interface TabMessages {
     response: void;
   };
   AllRectsRequest: {
-    payload: {
-      sessionId: SessionId;
-      targetPath: string[];
-      viewport: RectJSON<"actual-viewport", "root-viewport">;
-      offsets: CoordinatesJSON<"layout-viewport", "root-viewport">;
+    /** `frameId` is the receiving frame's, looked up by the background. */
+    payload: RuntimeMessages["AllRectsRequest"]["payload"] & {
+      frameId: number;
     };
     response: void;
   };

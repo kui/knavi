@@ -3,8 +3,6 @@ import * as framePaths from "./frame-paths";
 import { requireFrameId, requireTabId } from "./sender-guards";
 
 export const router = Router.newRuntimeInstance()
-  .add("GetFrameId", (_, sender) => requireFrameId(sender))
-
   .add("ResponseRectsFragment", async (message, sender) => {
     await sendToTab(requireTabId(sender), "ResponseRectsFragment", message, {
       frameId: 0,
@@ -36,7 +34,7 @@ export const router = Router.newRuntimeInstance()
       await sendToTab(
         tabId,
         "AllRectsRequest",
-        { sessionId, targetPath, viewport, offsets },
+        { sessionId, targetPath, viewport, offsets, frameId },
         { frameId },
       );
     },

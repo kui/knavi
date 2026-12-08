@@ -306,7 +306,7 @@ export class Frame {
           sessionId: request.sessionId,
           rects: [
             {
-              id: { frameId: this.frameId, index: 0 },
+              id: { frameId: request.frameId, index: 0 },
               rects: [],
               descriptions: { short: "link" },
             },

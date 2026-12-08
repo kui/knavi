@@ -107,7 +107,7 @@ async function waitForSettingsReload(
 }
 
 test.describe("settings read directly from storage", () => {
-  test("a page load sends only frame messages, and hinting sends no settings message", async ({
+  test("a page load sends no runtime message, and hinting sends no settings message", async ({
     context,
     page,
   }) => {
@@ -138,25 +138,30 @@ test.describe("settings read directly from storage", () => {
       return seen;
     };
 
-    await gotoTest(page, "input.html");
-    // WHY: positive control: proves the spy receives messages from the content scripts. GetFrameId can arrive after `knaviReady`, so poll.
-    await expect.poll(readSeen).toContain("GetFrameId");
-    /* WHY: every frame still sends GetFrameId and ReportFramePath on startup
-       (#172), which is outside the settings reads this test covers. */
-    const startupFrameMessages = ["GetFrameId", "ReportFramePath"];
-    expect(
-      (await readSeen()).filter((t) => !startupFrameMessages.includes(t)),
-    ).toEqual([]);
+    // WHY: a page with nested iframes, so that the child frames' startup is covered too.
+    await gotoTest(page, "iframe.html");
+    const frames = page.frames();
+    expect(frames).toHaveLength(3);
+    for (const frame of frames) {
+      await frame.waitForFunction(
+        () => document.documentElement.dataset.knaviReady === "1",
+      );
+    }
 
     /* WHY: showing hints needs content-root's settings, which load
        independently of content-all's `knaviReady`, so a settings message from
-       content-root would have been sent by now. */
+       content-root would have been sent by now. All 8 hints, as in
+       iframe-hint.spec.ts, prove the child frames heard the session and
+       reported their paths. */
     await attachHints(page);
+    await expect(page.locator(".hint")).toHaveCount(8, { timeout: 5_000 });
     await page.keyboard.up("Space");
+    const seen = await readSeen();
+    // WHY: positive control: proves the spy receives the content scripts' messages.
+    expect(seen).toContain("AttachHints");
+    expect(seen.slice(0, seen.indexOf("AttachHints"))).toEqual([]);
     expect(
-      (await readSeen()).filter((t) =>
-        ["GetSettings", "MatchBlacklist"].includes(t),
-      ),
+      seen.filter((t) => ["GetSettings", "MatchBlacklist"].includes(t)),
     ).toEqual([]);
   });
 

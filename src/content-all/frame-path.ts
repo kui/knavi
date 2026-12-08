@@ -64,15 +64,6 @@ export class FramePath {
     return undefined;
   }
 
-  /**
-   * Reports the path of a frame whose content script starts after the hint
-   * session did, so it missed the SyncHintingState broadcast (#95, #109).
-   * The background ignores the report when no session is running.
-   */
-  async reportAtStartup(): Promise<void> {
-    await this.reportPath(computeOwnPath());
-  }
-
   handleHintingState(active: boolean): void {
     this.hinting = active;
     if (active) this.announce().catch(printError);
