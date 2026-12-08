@@ -40,6 +40,15 @@ const { default: HinterClient, TabSession } =
   await import("../../src/lib/hinter-client.js");
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The token of the latest AttachHints sent. */
+const ownToken = () => {
+  const attach = messages.findLast(
+    (m): m is { "@type": "AttachHints"; token: string } =>
+      (m as { "@type": string })["@type"] === "AttachHints",
+  );
+  assert.ok(attach);
+  return attach.token;
+};
 const options = {
   shiftKey: false,
   altKey: false,
@@ -106,7 +115,12 @@ void describe("HinterClient", () => {
   void test("keys typed while the previous RemoveHints is pending are sent in order after attach", async () => {
     nextSessionId = 2;
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     const removing = client.removeHints(options, true);
     await flush();
 
@@ -163,7 +177,12 @@ void describe("HinterClient", () => {
   void test("cycleHint typed while the previous RemoveHints is pending is sent after attach", async () => {
     nextSessionId = 2;
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     const removing = client.removeHints(options, true);
     await flush();
 
@@ -223,7 +242,12 @@ void describe("HinterClient", () => {
 
   void test("a removeHints typed while attach waits for the previous RemoveHints is sent after AttachHints", async () => {
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     const first = client.removeHints(options, true);
     await flush();
     const attaching = client.attachHints();
@@ -247,7 +271,12 @@ void describe("HinterClient", () => {
   void test("a late false of the previous session while attach is pending keeps hinting", async () => {
     nextSessionId = 2;
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     const removing = client.removeHints(options, true);
     const attaching = client.attachHints();
 
@@ -276,7 +305,12 @@ void describe("HinterClient", () => {
     releaseAttach();
     await attaching;
     assert.equal(client.ownsSession, true);
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     assert.equal(client.ownsSession, true);
   });
 
@@ -288,7 +322,12 @@ void describe("HinterClient", () => {
     const removing = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
 
-    client.syncHinting({ active: true, sessionId: 5, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 5,
+      hintLetters: null,
+      token: "other",
+    });
     assert.equal(client.isHinting, true);
     assert.equal(client.ownsSession, false);
     const hit = client.hitHint("a" as SingleLetter);
@@ -324,6 +363,77 @@ void describe("HinterClient", () => {
     await removing;
   });
 
+  void test("#229: the true broadcast of a removed pending attach does not revive it", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    const removing = client.removeHints(options, false);
+    assert.equal(client.isHinting, false);
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: ownToken(),
+    });
+    assert.equal(client.isHinting, false);
+    await assert.rejects(client.hitHint("a" as SingleLetter));
+
+    releaseAttach();
+    await attaching;
+    assert.equal(client.isHinting, false);
+    await flush();
+    releaseRemove();
+    await removing;
+    assert.deepEqual(sent, ["AttachHints", "RemoveHints"]);
+  });
+
+  void test("#229: removing a pending attach after its true broadcast ends it", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: ownToken(),
+    });
+    const removing = client.removeHints(options, false);
+    assert.equal(client.isHinting, false);
+
+    releaseAttach();
+    await attaching;
+    assert.equal(client.isHinting, false);
+    await flush();
+    releaseRemove();
+    await removing;
+    assert.deepEqual(messages.at(-1), {
+      "@type": "RemoveHints",
+      sessionId: 1,
+      options,
+      execute: false,
+    });
+  });
+
+  void test("the true broadcast of a pending attach starts it before the reply", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: ownToken(),
+    });
+    assert.equal(client.ownsSession, true);
+    assert.equal(client.hintLetters, "asdf");
+    const hit = client.hitHint("a" as SingleLetter);
+
+    releaseAttach();
+    await Promise.all([attaching, hit]);
+    assert.equal(client.ownsSession, true);
+    assert.deepEqual(sent, ["AttachHints", "HitHint:a@1"]);
+  });
+
   void test("letters and cycles queued behind a failed attach are not sent", async () => {
     failAttach = true;
     const client = new HinterClient();
@@ -344,7 +454,12 @@ void describe("HinterClient", () => {
     releaseAttach();
     await attaching;
     client.syncHinting({ active: false, sessionId: 1 });
-    client.syncHinting({ active: true, sessionId: 2, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 2,
+      hintLetters: null,
+      token: "other",
+    });
     assert.equal(client.isHinting, true);
     assert.equal(client.ownsSession, false);
   });
@@ -357,7 +472,12 @@ void describe("HinterClient", () => {
     releaseAttach();
     await assert.rejects(attaching, /attach failed/);
 
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     assert.equal(client.ownsSession, false);
   });
 
@@ -374,7 +494,12 @@ void describe("HinterClient", () => {
 
   void test("rejects attachHints while a session is live", async () => {
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 1, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: null,
+      token: "other",
+    });
     const rejected = assert.rejects(client.attachHints(), /Illegal state/);
     await flush();
     // WHY: an AttachHints sent anyway is never answered unless released.
@@ -386,7 +511,12 @@ void describe("HinterClient", () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
     await flush();
-    client.syncHinting({ active: true, sessionId: 5, hintLetters: "jk" });
+    client.syncHinting({
+      active: true,
+      sessionId: 5,
+      hintLetters: "jk",
+      token: "other",
+    });
     assert.equal(client.hintLetters, null);
     releaseAttach();
     await attaching;
@@ -394,10 +524,20 @@ void describe("HinterClient", () => {
 
   void test("a late true of a removed session does not revive it", async () => {
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 4, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 4,
+      hintLetters: null,
+      token: "other",
+    });
     const removing = client.removeHints(options, false);
     assert.equal(
-      client.syncHinting({ active: true, sessionId: 4, hintLetters: null }),
+      client.syncHinting({
+        active: true,
+        sessionId: 4,
+        hintLetters: null,
+        token: "other",
+      }),
       false,
     );
     assert.equal(client.isHinting, false);
@@ -408,7 +548,12 @@ void describe("HinterClient", () => {
 
   void test("sends the live session's id with each message", async () => {
     const client = new HinterClient();
-    client.syncHinting({ active: true, sessionId: 4, hintLetters: null });
+    client.syncHinting({
+      active: true,
+      sessionId: 4,
+      hintLetters: null,
+      token: "other",
+    });
     await client.hitHint("a" as SingleLetter);
     await client.cycleHint();
     const removeOptions = { ...options, shiftKey: true };

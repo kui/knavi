@@ -412,7 +412,12 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
 
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
     await flush();
-    hinter.syncHinting({ active: true, sessionId: first, hintLetters: null });
+    hinter.syncHinting({
+      active: true,
+      sessionId: first,
+      hintLetters: null,
+      token: "old",
+    });
     sent.length = 0;
     assert.equal(handler.handleKeyup(keyEvent("keyup", " ", "Space")), true);
     await flush();
@@ -559,7 +564,12 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
   void test("a frame that did not start the session takes its letters from the broadcast", () => {
     const { hinter, handler, load } = setUp();
     load("asdf");
-    hinter.syncHinting({ active: true, sessionId: 1, hintLetters: "jkl;" });
+    hinter.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "jkl;",
+      token: "other",
+    });
 
     assert.equal(typeLetter(handler, "j"), true);
     assert.equal(typeLetter(handler, "a"), false);

@@ -7,6 +7,7 @@ interface Sent {
   sessionId?: number;
   hintLetters?: string;
   key?: string;
+  token?: string;
   frameId?: number;
 }
 const sent: Sent[] = [];
@@ -25,6 +26,7 @@ let liveSessionId: number | null = null;
         sessionId?: number;
         hintLetters?: string;
         key?: string;
+        token?: string;
       },
       options?: { frameId?: number },
     ) => {
@@ -34,6 +36,7 @@ let liveSessionId: number | null = null;
         sessionId: message.sessionId,
         hintLetters: message.hintLetters,
         key: message.key,
+        ...(message.token === undefined ? {} : { token: message.token }),
         frameId: options?.frameId,
       });
       if (message["@type"] === "AttachHintsInTab") {
@@ -106,7 +109,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("AttachHints answers and broadcasts the id and hint letters content-root assigned, after content-root accepts", async () => {
-    const reply = await call("AttachHints");
+    const reply = await call("AttachHints", { token: "t1" });
     assert.deepEqual(
       sent.map((m) => m.type),
       ["AttachHintsInTab", "SyncHintingState"],
@@ -115,6 +118,7 @@ void describe("hint session and the frame path table", () => {
     assert.deepEqual(reply, { sessionId: liveSessionId, hintLetters: "asdf" });
     assert.equal(sync?.sessionId, liveSessionId);
     assert.equal(sync?.hintLetters, "asdf");
+    assert.equal(sync?.token, "t1");
   });
 
   void test("a second AttachHints drops what the first session reported", async () => {

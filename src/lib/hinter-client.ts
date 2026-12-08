@@ -1,12 +1,26 @@
 import { sendToRuntime } from "./chrome-messages";
-import type { HintSession, SessionId, TabMessages } from "./chrome-messages";
+import type {
+  AttachToken,
+  HintSession,
+  SessionId,
+  TabMessages,
+} from "./chrome-messages";
 import type { SingleLetter } from "./strings";
 
 function noop() {
   /* WHY: intentionally empty — settled callback that keeps the queue from rejecting. */
 }
 
-type HintingState = TabMessages["SyncHintingState"]["payload"];
+type HintingState =
+  | ({ active: true } & HintSession)
+  | { active: false; sessionId: SessionId };
+
+/* WHY: not crypto.randomUUID(), which is missing outside secure contexts,
+   such as a content script on an http page. */
+function newAttachToken(): AttachToken {
+  const words = crypto.getRandomValues(new Uint32Array(4));
+  return Array.from(words, (w) => w.toString(36)).join("-");
+}
 
 /**
  * This frame's view of the tab's live session, built from SyncHintingState
@@ -42,6 +56,7 @@ export class TabSession {
 
 /** An AttachHints this frame sent. */
 interface OwnAttach {
+  token: AttachToken;
   state:
     | { kind: "pending"; removed: boolean }
     | { kind: "started"; id: SessionId }
@@ -92,23 +107,43 @@ export default class HinterClient {
   }
 
   /** Returns false when the message was stale and ignored. */
-  syncHinting(state: HintingState): boolean {
+  syncHinting(state: TabMessages["SyncHintingState"]["payload"]): boolean {
+    const own = this.own;
+    if (
+      state.active &&
+      own?.state.kind === "pending" &&
+      state.token === own.token
+    ) {
+      /* WHY: the true broadcast of this frame's own session can arrive
+         before the reply, and the frame may have removed the attach
+         meanwhile; learn the id here so that the removal holds (#229). */
+      const removed = own.state.removed;
+      own.state = { kind: "started", id: state.sessionId };
+      return this.tab.apply(
+        removed ? { active: false, sessionId: state.sessionId } : state,
+      );
+    }
     return this.tab.apply(state);
   }
 
   /** Resolves once content-root has accepted the session. */
   async attachHints(): Promise<void> {
     if (this.isHinting) throw Error("Illegal state");
-    const own: OwnAttach = { state: { kind: "pending", removed: false } };
+    const own: OwnAttach = {
+      token: newAttachToken(),
+      state: { kind: "pending", removed: false },
+    };
     this.own = own;
     await this.enqueue(async () => {
       let session: HintSession;
       try {
-        session = await sendToRuntime("AttachHints", undefined);
+        session = await sendToRuntime("AttachHints", { token: own.token });
       } catch (e) {
-        own.state = { kind: "failed" };
+        if (own.state.kind === "pending") own.state = { kind: "failed" };
         throw e;
       }
+      /* WHY: the true broadcast came first and already applied it. */
+      if (own.state.kind === "started") return;
       const removed = own.state.kind === "pending" && own.state.removed;
       own.state = { kind: "started", id: session.sessionId };
       /* WHY: the reply can arrive before the true broadcast of the session. */

@@ -17,7 +17,7 @@ function syncHintingState(
    service worker can be stopped in the middle of a session. Content-root
    ignores a message whose sessionId is not the live session. */
 export const router = Router.newRuntimeInstance()
-  .add("AttachHints", async (_msg, sender) => {
+  .add("AttachHints", async ({ token }, sender) => {
     const tabId = requireTabId(sender);
     /* WHY: a rejected attach (e.g. "already started hinting" while another
        frame's session is live) announced nothing, so it broadcasts nothing;
@@ -32,7 +32,7 @@ export const router = Router.newRuntimeInstance()
        keeps the live session's table. Frames report their paths on the true
        broadcast, which follows. */
     framePaths.reset(tabId, sessionId);
-    syncHintingState(tabId, { active: true, sessionId, hintLetters });
+    syncHintingState(tabId, { active: true, sessionId, hintLetters, token });
     return { sessionId, hintLetters };
   })
   .add("HitHint", async ({ sessionId, key }, sender) => {
