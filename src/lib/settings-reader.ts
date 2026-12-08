@@ -18,6 +18,7 @@ export const READABLE_DEFAULTS: Pick<Settings, ReadableSettingName> = {
   actionKey: "",
   cancelKey: "",
   cycleKey: "Tab",
+  disabledActions: "",
   blackList: `# Example (Start with # if you want comments)
 http://k-ui.jp/*
 `,

@@ -10,6 +10,7 @@ import { FramePath } from "./content-all/frame-path";
 import { SettingsWatcher } from "./content-all/settings-watcher";
 import { readActiveArea } from "./lib/settings-change";
 import { readSettings } from "./lib/settings-reader";
+import { setDisabledActions } from "./content-all/action-handlers";
 
 globalThis.KNAVI_FILE = "content-all";
 
@@ -30,6 +31,7 @@ const settingsWatcher = new SettingsWatcher({
   readSettings,
   url: () => location.href,
   activeArea: readActiveArea,
+  setDisabledActions,
   onLoaded: () => {
     document.documentElement.dataset.knaviReady = "1";
   },

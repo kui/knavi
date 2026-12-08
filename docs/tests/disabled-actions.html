@@ -1,0 +1,17 @@
+<style>
+  #tabindexed {
+    width: 120px;
+    height: 40px;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  Disabling an action in the options page removes the hints it would give: the
+  link and the button are clicked, the box is focused by its tabindex, and the
+  button also has a tabindex to fall back on.
+</p>
+
+<p><a id="link" href="#">link</a></p>
+<p><button id="button" tabindex="0">button with tabindex</button></p>
+<div id="tabindexed" tabindex="0">box with tabindex</div>

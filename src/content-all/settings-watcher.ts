@@ -5,6 +5,7 @@ import { SettingsLoader } from "../lib/settings-loader";
 import { isRelevantChange, type SettingsArea } from "../lib/settings-change";
 import { printError } from "../lib/errors";
 import { wait } from "../lib/promises";
+import { parseDisabledActions, type ActionId } from "../lib/actions";
 
 const KEY_SETTINGS = [
   "magicKey",
@@ -15,8 +16,9 @@ const KEY_SETTINGS = [
   "cancelKey",
   "cycleKey",
 ] as const;
+const APPLIED_SETTINGS = [...KEY_SETTINGS, "disabledActions"] as const;
 const RELEVANT_KEYS: readonly (keyof Settings)[] = [
-  ...KEY_SETTINGS,
+  ...APPLIED_SETTINGS,
   "blackList",
 ];
 const DEBOUNCE_MS = 200;
@@ -31,14 +33,15 @@ export interface SettingsWatcherDeps {
     names: K[],
   ) => Promise<Pick<Settings, K>>;
   url: () => string;
+  setDisabledActions: (ids: ReadonlySet<ActionId>) => void;
   onLoaded: () => void;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
   activeArea: () => Promise<SettingsArea>;
 }
 
-type KeySettingName = (typeof KEY_SETTINGS)[number];
+type AppliedSettingName = (typeof APPLIED_SETTINGS)[number];
 
-interface LoadedSettings<K extends KeySettingName> {
+interface LoadedSettings<K extends AppliedSettingName> {
   settings: Pick<Settings, K>;
   matchedBlacklist: string[];
   ticket: number;
@@ -47,16 +50,18 @@ interface LoadedSettings<K extends KeySettingName> {
 export class SettingsWatcher {
   private readonly deps: SettingsWatcherDeps;
   private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
-  private readonly loader: SettingsLoader<LoadedSettings<KeySettingName>>;
+  private readonly loader: SettingsLoader<LoadedSettings<AppliedSettingName>>;
   private debounceController: AbortController | null = null;
 
   constructor(deps: SettingsWatcherDeps) {
     this.deps = deps;
     this.wait = deps.wait ?? wait;
     this.loader = new SettingsLoader(
-      () => this.read([...KEY_SETTINGS]),
+      () => this.read([...APPLIED_SETTINGS]),
       ({ settings, matchedBlacklist, ticket }) => {
-        deps.keyboardHandler.setup(settings, matchedBlacklist, ticket);
+        const { disabledActions, ...keySettings } = settings;
+        deps.setDisabledActions(parseDisabledActions(disabledActions));
+        deps.keyboardHandler.setup(keySettings, matchedBlacklist, ticket);
         console.debug("settings loaded");
         deps.onLoaded();
       },
@@ -68,7 +73,7 @@ export class SettingsWatcher {
   }
 
   /** Reads `names` with the blacklist and matches it against the page URL. */
-  private async read<K extends KeySettingName>(
+  private async read<K extends AppliedSettingName>(
     names: K[],
   ): Promise<LoadedSettings<K>> {
     const { keyboardHandler, readSettings, url } = this.deps;
@@ -124,7 +129,7 @@ export class SettingsWatcher {
       /* WHY: a session may be running, or have started while storage was
          being read (a check before the read is not enough). Blacklisting
          the site, or switching to a storage area whose blacklist matches (no
-         `blackList` key changes then), must end it now, while the other key
+         `blackList` key changes then), must end it now, while the other
          settings wait for it to end so they do not change mid-session: a new
          Magic Key matcher would not know the key is held. */
       if (!hinterClient.isHinting) return;

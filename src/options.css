@@ -42,6 +42,10 @@ details {
   padding: 6px;
   background-color: #eee;
 }
+#action-toggles {
+  list-style: none;
+  padding-left: 0;
+}
 summary {
   padding: 9px 3px;
   cursor: pointer;

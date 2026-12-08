@@ -254,6 +254,15 @@
       <details name="advanced-configs">
         <summary>Advanced settings</summary>
 
+        <h2>Actions</h2>
+        <p>
+          Each element gets the hint of the first action in this list that can
+          act on it. Uncheck an action to skip it: its elements get the hint of
+          a later action, or no hint if none can act on them.
+        </p>
+        <output id="disabled-actions" name="disabledActions" hidden></output>
+        <ul id="action-toggles"></ul>
+
         <h2>Settings Storage</h2>
         <p>
           Choose where these settings are stored. <code>sync</code> shares your

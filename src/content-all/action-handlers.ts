@@ -6,6 +6,7 @@ import {
   traverseParent,
 } from "../dom/elements";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
+import { ACTIONS, type ActionId } from "../lib/actions";
 
 /** Type guard that narrows `o` to having a callable method `name`. */
 function hasMethod<K extends string>(
@@ -27,6 +28,10 @@ interface ActionHandler {
   handle(target: Element, options: MouseEventInit): Promise<void> | void;
 }
 
+interface BuiltinActionHandler extends Omit<ActionHandler, "getDescriptions"> {
+  id: ActionId;
+}
+
 interface Action {
   descriptions: ActionDescriptions;
   heuristic: boolean;
@@ -34,11 +39,23 @@ interface Action {
   actualTarget?: HTMLElement | SVGElement;
 }
 
+let disabledActions: ReadonlySet<ActionId> = new Set();
+
+/** Leaves `ids` out of the {@link ActionFinder}s created after this call. */
+export function setDisabledActions(ids: ReadonlySet<ActionId>) {
+  disabledActions = ids;
+}
+
 export class ActionFinder {
   private readonly handlers: ActionHandler[];
 
   constructor(additionalSelectors: string[]) {
-    this.handlers = [...HANDLERS];
+    this.handlers = HANDLERS.filter(({ id }) => !disabledActions.has(id)).map(
+      (handler) => ({
+        ...handler,
+        getDescriptions: () => ACTIONS[handler.id],
+      }),
+    );
     if (additionalSelectors.length > 0) {
       this.handlers.unshift({
         getDescriptions() {
@@ -84,15 +101,10 @@ export class ActionFinder {
   }
 }
 
-const HANDLERS: ActionHandler[] = [];
+const HANDLERS: BuiltinActionHandler[] = [];
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Blur",
-      long: "Blur the active element",
-    };
-  },
+  id: "blur",
   isSupported(target) {
     if (target === document.body) return false;
     // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
@@ -109,11 +121,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Focus iframe",
-    };
-  },
+  id: "focus-iframe",
   isSupported(target) {
     return target instanceof HTMLIFrameElement;
   },
@@ -132,12 +140,7 @@ const CLICKABLE_INPUT_TYPES = new Set([
 ]);
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Click",
-      long: "Click the <input> element",
-    };
-  },
+  id: "click-input",
   isSupported(target) {
     return (
       target instanceof HTMLInputElement &&
@@ -151,12 +154,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Focus",
-      long: "Focus the <input> element with picker",
-    };
-  },
+  id: "focus-input",
   isSupported(target) {
     return (
       target instanceof HTMLInputElement && !target.readOnly && !target.disabled
@@ -174,12 +172,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Open",
-      long: "Open the <details> element",
-    };
-  },
+  id: "open-details",
   isSupported(target) {
     return target instanceof HTMLDetailsElement && !target.open;
   },
@@ -189,12 +182,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Close",
-      long: "Close the <details> element",
-    };
-  },
+  id: "close-details",
   isSupported(target) {
     return target instanceof HTMLDetailsElement && target.open;
   },
@@ -204,12 +192,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Focus",
-      long: "Focus the <select> element",
-    };
-  },
+  id: "focus-select",
   isSupported(target) {
     return target instanceof HTMLSelectElement && !target.disabled;
   },
@@ -248,12 +231,7 @@ const CLICKABLE_SELECTORS = [
 ].join(",");
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Click",
-      long: "Click anchor, button or other clickable elements",
-    };
-  },
+  id: "click",
   isSupported(target) {
     // WHY: a real click on an editable element starts editing it instead of activating a clickable ancestor.
     // WHY: an element inside a shadow tree hosted within a link targets the link, as it would in light DOM (#129).
@@ -296,12 +274,7 @@ const CLICKABLE_CURSOR_TYPES = new Set([
 ]);
 HANDLERS.push({
   heuristic: true,
-  getDescriptions() {
-    return {
-      short: "Click?",
-      long: "Click some elements which are not clickable but looks clickable (e.g. it is styled with 'cursor: pointer')",
-    };
-  },
+  id: "click-heuristic",
   isSupported(target) {
     // WHY: an editable element inherits `cursor: pointer` from a link around it, which says nothing about clicking it.
     if (startsEditing(target)) return false;
@@ -326,12 +299,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Edit",
-      long: "Focus the editable element",
-    };
-  },
+  id: "edit",
   isSupported(target) {
     return isEditable(target);
   },
@@ -345,12 +313,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Focus",
-      long: "Focus the 'tabindex'-ed element",
-    };
-  },
+  id: "focus-tabindex",
   isSupported(target) {
     return target.hasAttribute("tabindex");
   },
@@ -364,12 +327,7 @@ HANDLERS.push({
 });
 
 HANDLERS.push({
-  getDescriptions() {
-    return {
-      short: "Scroll",
-      long: "Focus the scrollable element",
-    };
-  },
+  id: "scroll",
   isSupported(target) {
     return isScrollable(target, target.computedStyleMap());
   },
