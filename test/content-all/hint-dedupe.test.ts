@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 class FakeNode {
   readonly parent: FakeNode | null;
   assignedSlot?: FakeNode | null;
+  labels?: FakeNode[];
   constructor(parent: FakeNode | null = null) {
     this.parent = parent;
   }
@@ -123,6 +124,54 @@ void describe("dropNestedHeuristicDuplicates", () => {
       survivors(candidate(wrapper, false), candidate(button, false)),
       [wrapper, button],
     ));
+
+  void test("drops a heuristic label of a real control", () => {
+    const label = new FakeNode();
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(label, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("drops a heuristic node inside a label of a real control", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("keeps a heuristic wrapper around a label of a real control", () => {
+    const row = new FakeNode();
+    const label = new FakeNode(row);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(row, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [row, input],
+    );
+  });
+
+  void test("keeps a heuristic label of a control that is not hinted", () => {
+    const label = new FakeNode();
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(survivors(candidate(label, true)), [label]);
+  });
 
   void test("compares the actual click targets", () => {
     const link = new FakeNode();

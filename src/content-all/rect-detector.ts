@@ -352,10 +352,9 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
     .some((v) => PAINT_CONTAINMENTS.has(v));
 }
 
-function labelsOf(element: Element): HTMLLabelElement[] {
-  if (!("labels" in element) || !(element.labels instanceof NodeList))
-    return [];
-  return [...(element.labels as NodeListOf<HTMLLabelElement>)];
+export function labelsOf(element: Element): HTMLLabelElement[] {
+  const { labels } = element as Partial<HTMLInputElement>;
+  return labels ? [...labels] : [];
 }
 
 function isSmallRect({ width, height }: Sizes) {

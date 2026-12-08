@@ -1,0 +1,79 @@
+<style>
+  label {
+    cursor: pointer;
+  }
+  .row {
+    position: relative;
+    margin: 30px 0 30px 40px;
+    height: 24px;
+  }
+  label {
+    display: inline-block;
+    padding: 2px 8px;
+    background-color: lightgray;
+  }
+  .box {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: middle;
+    background-color: salmon;
+  }
+  .transparent {
+    position: absolute;
+    opacity: 0;
+  }
+  .cover {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 24px;
+    padding: 0;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  Custom checkboxes keep a real <code>&lt;input&gt;</code> and draw the control
+  with its <code>&lt;label&gt;</code>, which has <code>cursor: pointer</code>.
+  Each control gets exactly one hint, and hitting it toggles the input.
+</p>
+
+<p>The input is transparent, so its hint is at its label.</p>
+
+<div class="row">
+  <label id="transparent-wrapped-label">
+    <input id="transparent-wrapped" class="transparent" type="checkbox" />
+    <span class="box"></span>Wrapped in its label
+  </label>
+</div>
+
+<div class="row">
+  <input id="transparent-for" class="transparent" type="checkbox" />
+  <label id="transparent-for-label" for="transparent-for">
+    <span class="box"></span>Label with a for attribute
+  </label>
+</div>
+
+<p>The input is covered by its label, so its hint is at the input.</p>
+
+<div class="row">
+  <label>
+    <input id="covered-wrapped" type="checkbox" />
+    <span class="cover"></span>Covered by a span in its label
+  </label>
+</div>
+
+<div class="row">
+  <input id="covered-for" type="checkbox" />
+  <label class="cover" for="covered-for"></label>
+</div>
+
+<p>A plain checkbox with a separate label gets its hint at the input.</p>
+
+<div class="row">
+  <input id="plain" type="checkbox" />
+  <label for="plain">Plain</label>
+</div>
