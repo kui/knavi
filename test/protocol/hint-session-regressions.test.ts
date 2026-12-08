@@ -348,6 +348,35 @@ void describe("hint session ordering across frames", () => {
     assertLettersReachTheirSession(w);
   });
 
+  void test("#229: the true broadcast of an earlier removed attach does not take letters after the frame attached and removed again", async () => {
+    let letter: ReturnType<typeof typeLetterInB> | undefined;
+    onNextAttachReply(() => {
+      B.deliverInbox();
+      w.stroke(B.frameId, () => {
+        B.client.removeHints(OPTIONS, false).catch(() => undefined);
+      });
+      assert.equal(B.client.isHinting, false);
+      letter = typeLetterInB();
+    });
+    w.stroke(B.frameId, () => {
+      B.client.attachHints().catch(() => undefined);
+    });
+    w.stroke(B.frameId, () => {
+      B.client.removeHints(OPTIONS, false).catch(() => undefined);
+    });
+    w.stroke(B.frameId, () => {
+      B.client.attachHints().catch(() => undefined);
+    });
+    await settle();
+    B.deliverInbox();
+    await settle();
+
+    assert.equal(letter?.hit, undefined);
+    assert.deepEqual(letter?.arrivals, []);
+    assert.equal(B.client.isHinting, false);
+    assertLettersReachTheirSession(w);
+  });
+
   void test("letters typed before content-root's settings load are filtered by the letters it loads", async () => {
     w.startRoot();
     A.setHints("asdfg");

@@ -74,6 +74,12 @@ export default class HinterClient {
   /** The latest attach this frame made. */
   private own: OwnAttach | null = null;
   /**
+   * WHY: this frame's attaches still waiting for both the reply and their
+   * true broadcast, not only the latest: the frame can remove one and
+   * attach again before the first is answered (#229).
+   */
+  private readonly unanswered = new Map<AttachToken, OwnAttach>();
+  /**
    * WHY: every hint message goes through this queue, so content-root receives
    * them in the order they were typed: a RemoveHints before the next
    * AttachHints, letters after the AttachHints they belong to. Never rejects.
@@ -108,15 +114,12 @@ export default class HinterClient {
 
   /** Returns false when the message was stale and ignored. */
   syncHinting(state: TabMessages["SyncHintingState"]["payload"]): boolean {
-    const own = this.own;
-    if (
-      state.active &&
-      own?.state.kind === "pending" &&
-      state.token === own.token
-    ) {
+    const own = state.active ? this.unanswered.get(state.token) : undefined;
+    if (state.active && own?.state.kind === "pending") {
       /* WHY: the true broadcast of this frame's own session can arrive
          before the reply, and the frame may have removed the attach
          meanwhile; learn the id here so that the removal holds (#229). */
+      this.unanswered.delete(state.token);
       const removed = own.state.removed;
       own.state = { kind: "started", id: state.sessionId };
       return this.tab.apply(
@@ -134,6 +137,7 @@ export default class HinterClient {
       state: { kind: "pending", removed: false },
     };
     this.own = own;
+    this.unanswered.set(own.token, own);
     await this.enqueue(async () => {
       let session: HintSession;
       try {
@@ -141,6 +145,8 @@ export default class HinterClient {
       } catch (e) {
         if (own.state.kind === "pending") own.state = { kind: "failed" };
         throw e;
+      } finally {
+        this.unanswered.delete(own.token);
       }
       /* WHY: the true broadcast came first and already applied it. */
       if (own.state.kind === "started") return;

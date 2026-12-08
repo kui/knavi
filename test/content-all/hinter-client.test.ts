@@ -414,6 +414,49 @@ void describe("HinterClient", () => {
     });
   });
 
+  void test("#229: the true broadcast of an earlier removed attach does not revive it after the frame attached again", async () => {
+    const client = new HinterClient();
+    const first = client.attachHints();
+    await flush();
+    const firstToken = ownToken();
+    const removeFirst = client.removeHints(options, false);
+    const second = client.attachHints();
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: firstToken,
+    });
+    const removeSecond = client.removeHints(options, false);
+    assert.equal(client.isHinting, false);
+    await assert.rejects(client.hitHint("a" as SingleLetter));
+
+    releaseAttach();
+    await first;
+    await flush();
+    releaseRemove();
+    await removeFirst;
+    await flush();
+    releaseAttach();
+    await second;
+    await flush();
+    releaseRemove();
+    await removeSecond;
+    assert.equal(client.isHinting, false);
+    assert.deepEqual(sent, [
+      "AttachHints",
+      "RemoveHints",
+      "AttachHints",
+      "RemoveHints",
+    ]);
+    assert.deepEqual(
+      messages
+        .filter((m) => (m as { "@type": string })["@type"] === "RemoveHints")
+        .map((m) => (m as { sessionId: number }).sessionId),
+      [1, 2],
+    );
+  });
+
   void test("the true broadcast of a pending attach starts it before the reply", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
