@@ -1,5 +1,4 @@
-import { containsComposed } from "../dom/elements";
-import { labelsOf } from "./rect-detector";
+import { containsComposed, labelsOf } from "../dom/elements";
 
 export interface DedupeCandidate {
   element: Element;

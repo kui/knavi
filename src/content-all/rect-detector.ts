@@ -3,6 +3,7 @@ import {
   containsComposed,
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
+  labelsOf,
   traverseParent,
 } from "../dom/elements";
 import { filter, first, flatMap } from "../lib/iters";
@@ -350,11 +351,6 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
     .toString()
     .split(/\s+/)
     .some((v) => PAINT_CONTAINMENTS.has(v));
-}
-
-export function labelsOf(element: Element): HTMLLabelElement[] {
-  const { labels } = element as Partial<HTMLInputElement>;
-  return labels ? [...labels] : [];
 }
 
 function isSmallRect({ width, height }: Sizes) {
