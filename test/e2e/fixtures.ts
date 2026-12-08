@@ -116,21 +116,26 @@ export async function getSettings(
 }
 
 /**
- * Navigate to a test page and wait until the root frame's content script is
- * ready.  "Ready" means the keyboard handler has finished loading settings
- * (signalled by dataset.knaviReady on the root &lt;html&gt; element).  Waiting here eliminates the race
- * between Space and async content-script setup that caused flakiness in the
- * iframe-hint test.  Child frames do not need their keyboard handlers ready —
- * hint detection only requires them to respond to AllRectsRequest, which does
- * not depend on setupKeyboardHandler completing.
+ * Navigate to a test page and wait until the content script is ready in every
+ * frame of the page. "Ready" means the keyboard handler has finished loading
+ * settings (signalled by dataset.knaviReady on the frame's <html> element).
+ * Waiting here eliminates the race between Space and async content-script
+ * setup that caused flakiness in the iframe-hint test.
+ *
+ * INVARIANT: every frame of every page in docs/tests/ gets the content script
+ * (`all_frames` and `match_origin_as_fallback` in the manifest), so a frame
+ * that never becomes ready is a bug, not a page to skip.
  */
 export async function gotoTest(page: Page, name: string): Promise<void> {
   await page.goto(name);
   await page.waitForLoadState("load");
-  await page.waitForFunction(
-    () => document.documentElement.dataset.knaviReady === "1",
-    { timeout: 10_000 },
-  );
+  for (const frame of page.frames()) {
+    await frame.waitForFunction(
+      () => document.documentElement.dataset.knaviReady === "1",
+      undefined,
+      { timeout: 10_000 },
+    );
+  }
   // WHY: click the body to ensure keyboard focus is on the page.
   await page.locator("body").click({ position: { x: 1, y: 1 } });
 }

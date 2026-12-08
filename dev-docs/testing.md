@@ -111,9 +111,10 @@ runner (flaky). Wait for something the extension does:
 - a locator assertion (`toBeVisible`, `toHaveCount`), which retries;
 - `expect.poll` or `expect(...).toPass` for a value read through
   `evaluate`;
-- a DOM signal from the content scripts, such as `knaviReady` on the root
-  `<html>`, which content-all sets each time it finishes loading settings.
-  It is not set again when an in-page navigation re-matches the blacklist.
+- a DOM signal from the content scripts, such as `knaviReady` on `<html>`,
+  which content-all sets in each frame each time it finishes loading settings.
+  `gotoTest` waits for it in every frame of the page. It is not set again when
+  an in-page navigation re-matches the blacklist.
 
 To check that something does not happen, first wait for a positive signal
 that the extension has finished deciding, then assert the absence once. For
