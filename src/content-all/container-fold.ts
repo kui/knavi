@@ -19,10 +19,9 @@ export function foldTargets<C extends FoldCandidate>(
   const containers = new Set<Element>();
   for (const candidate of candidates) {
     const t = target(candidate);
+    /* WHY: no stop at an already marked ancestor, since a label skipped
+       above it may still need marking for this target. */
     for (const ancestor of traverseComposedParent(t)) {
-      /* INVARIANT: every ancestor of a marked element is marked, so the walk
-         can stop at the first one already marked. */
-      if (containers.has(ancestor)) break;
       /* WHY: clicking anywhere in a label activates its control, so the
          label's parts are one control with it, not independent ones. */
       if (ancestor instanceof HTMLLabelElement && ancestor.control === t)

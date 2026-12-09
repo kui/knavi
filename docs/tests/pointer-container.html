@@ -78,6 +78,21 @@
       >
     </section>
 
+    <section>
+      <p>
+        A <code>cursor: pointer</code> label whose checkbox shares a wrapper
+        with a link. The link makes the label a container, so the box gets its
+        own hint.
+      </p>
+      <label id="wrapped-label" style="cursor: pointer"
+        ><div>
+          <input id="wrapped-label-input" type="checkbox" />
+          <a id="wrapped-label-link" href="#wrapped-link-clicked">link</a>
+        </div>
+        <span id="wrapped-label-box">box part</span> Label text</label
+      >
+    </section>
+
     <script>
       function fill(root, prefix) {
         root.append(

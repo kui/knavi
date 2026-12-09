@@ -154,4 +154,21 @@ void describe("foldTargets", () => {
       [box, input, link],
     );
   });
+
+  void test("keeps the parts of a label apart when another control shares a wrapper with its own", () => {
+    const label = new FakeLabel();
+    const wrapper = new FakeNode(label);
+    const input = new FakeNode(wrapper);
+    const link = new FakeNode(wrapper);
+    const box = new FakeNode(label);
+    label.control = input;
+    assert.deepEqual(
+      targets(
+        candidate(input, input),
+        candidate(link, link),
+        candidate(box, label),
+      ),
+      [input, link, box],
+    );
+  });
 });

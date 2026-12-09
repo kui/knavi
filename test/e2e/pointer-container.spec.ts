@@ -5,6 +5,7 @@ import {
   attachHints,
   countHintsFor,
   expectNoHintOn,
+  findHintFor,
   hit,
 } from "./fixtures";
 
@@ -49,7 +50,20 @@ test("the parts of a label that holds only its own control fold into its hint", 
   page,
 }) => {
   await gotoTest(page, "pointer-container.html");
+  await page.locator("#label").scrollIntoViewIfNeeded();
   await attachHints(page);
 
+  // WHY: the checkbox's hint proves that hints for the label are rendered before checking for absence.
+  await findHintFor(page, "#label-input");
   await expectNoHintOn(page, "#label-box");
+});
+
+test("a label whose control shares a wrapper with a link keeps its parts apart", async ({
+  page,
+}) => {
+  await gotoTest(page, "pointer-container.html");
+  await page.locator("#wrapped-label").scrollIntoViewIfNeeded();
+  await attachHints(page);
+
+  expect(await countHintsFor(page, "#wrapped-label-box")).toBe(1);
 });
