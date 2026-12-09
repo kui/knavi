@@ -457,6 +457,52 @@ void describe("HinterClient", () => {
     );
   });
 
+  void test("after the true broadcast of a removed attach, an older true is ignored", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    const removing = client.removeHints(options, false);
+    client.syncHinting({
+      active: true,
+      sessionId: 5,
+      hintLetters: "asdf",
+      token: ownToken(),
+    });
+    assert.equal(
+      client.syncHinting({
+        active: true,
+        sessionId: 4,
+        hintLetters: "asdf",
+        token: "other",
+      }),
+      false,
+    );
+    assert.equal(client.isHinting, false);
+
+    releaseAttach();
+    await attaching;
+    await flush();
+    releaseRemove();
+    await removing;
+  });
+
+  void test("an attach started by its true broadcast stays owned when the reply then fails", async () => {
+    failAttach = true;
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    client.syncHinting({
+      active: true,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: ownToken(),
+    });
+    releaseAttach();
+    await assert.rejects(attaching);
+    assert.equal(client.isHinting, true);
+    assert.equal(client.ownsSession, true);
+  });
+
   void test("the true broadcast of a pending attach starts it before the reply", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
