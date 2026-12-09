@@ -11,7 +11,7 @@ class FakeLabel {
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 (globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 
-const { isLabelOf, isToggledByLabel, labelsOf } =
+const { isLabelOf, labelsForHiddenControl, labelsOf } =
   await import("../../src/dom/labels.js");
 
 function el(value: object): Element {
@@ -49,17 +49,21 @@ void describe("isLabelOf", () => {
   });
 });
 
-void describe("isToggledByLabel", () => {
+void describe("labelsForHiddenControl", () => {
+  const label = new FakeLabel();
+  const control = (overrides: object) =>
+    el(Object.assign(new FakeInput(), { labels: [label] }, overrides));
+
   for (const type of ["checkbox", "radio"])
-    void test(`is true for an input of type ${type}`, () =>
-      assert.equal(
-        isToggledByLabel(el(Object.assign(new FakeInput(), { type }))),
-        true,
-      ));
+    void test(`returns the labels of an input of type ${type}`, () =>
+      assert.deepEqual(labelsForHiddenControl(control({ type })), [label]));
 
-  void test("is false for a text input", () =>
-    assert.equal(isToggledByLabel(el(new FakeInput())), false));
+  void test("returns no labels for a text input", () =>
+    assert.deepEqual(labelsForHiddenControl(control({})), []));
 
-  void test("is false for a non-input element", () =>
-    assert.equal(isToggledByLabel(el({ type: "checkbox" })), false));
+  void test("returns no labels for a non-input element", () =>
+    assert.deepEqual(
+      labelsForHiddenControl(el({ type: "checkbox", labels: [label] })),
+      [],
+    ));
 });

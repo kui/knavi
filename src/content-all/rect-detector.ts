@@ -5,7 +5,7 @@ import {
   getPaddingRectFromBorderArea,
   traverseParent,
 } from "../dom/elements";
-import { isToggledByLabel, labelsOf } from "../dom/labels";
+import { labelsForHiddenControl, labelsOf } from "../dom/labels";
 import { filter, first, flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
@@ -73,8 +73,7 @@ export class RectDetector {
     return this.cache.getOr(e, (e) => {
       const rects = this.detectVisibles(e);
       if (rects.length > 0) return rects;
-      if (!isToggledByLabel(e)) return [];
-      return labelsOf(e).flatMap((label) => this.detect(label));
+      return labelsForHiddenControl(e).flatMap((label) => this.detect(label));
     });
   }
 
