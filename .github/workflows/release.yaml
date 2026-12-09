@@ -6,6 +6,9 @@ on:
   # WHY: allows tag-for-release.yaml to dispatch this workflow; its GITHUB_TOKEN tag push cannot fire the `push: tags` trigger.
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   release:
     # WHY: a manual dispatch from a branch ref would fail at `gh release create` with a confusing error; skip early instead.
