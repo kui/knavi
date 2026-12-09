@@ -1,0 +1,34 @@
+name: Dependabot auto-merge
+
+# WHY: pull_request_target has a writable token for Dependabot PRs; the
+# pull_request event token is read-only for them. This workflow never checks
+# out PR code, so the pull_request_target checkout risk does not apply.
+on:
+  pull_request_target:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  dependabot:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'kui/knavi'
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # WHY: storage-form and key-input-elements are devDependencies that ship
+      # in the extension bundle, so their updates stay manual.
+      - name: Enable auto-merge for patch and minor updates
+        if: >-
+          ${{
+            (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+            steps.metadata.outputs.update-type == 'version-update:semver-minor') &&
+            !contains(steps.metadata.outputs.dependency-names, 'storage-form') &&
+            !contains(steps.metadata.outputs.dependency-names, 'key-input-elements')
+          }}
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
