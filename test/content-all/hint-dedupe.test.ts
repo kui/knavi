@@ -138,7 +138,7 @@ void describe("dropNestedHeuristicDuplicates", () => {
     );
   });
 
-  void test("drops a heuristic node inside a label of a real control", () => {
+  void test("drops a heuristic node inside a label of a real control that covers the control's hint", () => {
     const label = new FakeNode();
     const span = new FakeNode(label);
     const input = new FakeNode();
@@ -146,9 +146,37 @@ void describe("dropNestedHeuristicDuplicates", () => {
     assert.deepEqual(
       survivors(
         candidate(span, true, [rect(0)]),
-        candidate(input, false, [rect(0, 1)]),
+        candidate(input, false, [rect(10, 5)]),
       ),
       [input],
+    );
+  });
+
+  void test("keeps a heuristic node inside a label of a real control away from the control's hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(200)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [span, input],
+    );
+  });
+
+  void test("keeps a heuristic node inside a label of a real control that covers the control but not its hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(50)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [span, input],
     );
   });
 

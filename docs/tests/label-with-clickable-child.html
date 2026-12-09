@@ -1,0 +1,76 @@
+<style>
+  .row {
+    position: relative;
+    margin: 30px 0 30px 40px;
+  }
+  .terms {
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .transparent {
+    position: absolute;
+    opacity: 0;
+  }
+  .cover {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 28px;
+    height: 24px;
+    cursor: pointer;
+    background-color: salmon;
+  }
+  .box {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: middle;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  An element inside a checkbox's label that looks clickable and has its own
+  click handler gets its own hint, apart from the checkbox's.
+</p>
+
+<div class="row">
+  <label>
+    <input id="agree" type="checkbox" />
+    I agree
+    <span id="terms" class="terms">(details)</span>
+  </label>
+</div>
+
+<p>The same with a transparent checkbox, whose hint is at its label.</p>
+
+<div class="row">
+  <label id="transparent-agree-label">
+    <input id="transparent-agree" class="transparent" type="checkbox" />
+    <span class="box"></span>I agree
+    <span id="transparent-terms" class="terms">(details)</span>
+  </label>
+</div>
+
+<p>
+  A clickable-looking element inside the label that covers the checkbox is the
+  drawn checkbox, so it gets no hint apart from the checkbox's.
+</p>
+
+<div class="row">
+  <label>
+    <input id="covered-agree" type="checkbox" />
+    <span class="cover"></span>
+    I agree
+  </label>
+</div>
+
+<script>
+  for (const terms of document.querySelectorAll(".terms")) {
+    terms.addEventListener("click", (event) => {
+      event.preventDefault();
+      terms.dataset.clicked = "1";
+    });
+  }
+</script>
