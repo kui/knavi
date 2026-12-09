@@ -1,0 +1,38 @@
+<style>
+  .row {
+    margin: 30px 0 30px 40px;
+  }
+  label {
+    display: inline-block;
+    padding: 2px 8px;
+    background-color: lightgray;
+  }
+</style>
+
+<p>
+  A hidden control whose label is visible gets no hint at the label unless
+  clicking the label toggles it: hitting such a hint would only focus the hidden
+  control.
+</p>
+
+<div class="row">
+  <select id="hidden-select" style="display: none">
+    <option>One</option>
+    <option>Two</option>
+  </select>
+  <label id="hidden-select-label" for="hidden-select"
+    >Select replaced by a widget</label
+  >
+</div>
+
+<div class="row">
+  <input id="hidden-text" type="text" style="display: none" />
+  <label id="hidden-text-label" for="hidden-text">Hidden text input</label>
+</div>
+
+<div class="row">
+  <input id="hidden-checkbox" type="checkbox" style="display: none" />
+  <label id="hidden-checkbox-label" for="hidden-checkbox"
+    >Hidden checkbox</label
+  >
+</div>
