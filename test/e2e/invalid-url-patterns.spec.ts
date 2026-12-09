@@ -65,7 +65,7 @@ test("options page keeps the invalid line list when an edit does not change it",
   await expect
     .poll(async () => (await getSettings(context)).blackList)
     .toBe("https://example.org/*\nfoo]");
-  expect(await before!.evaluate((li) => li.isConnected)).toBe(true);
+  expect(await before.evaluate((li) => li.isConnected)).toBe(true);
 });
 
 test("options page lists invalid Additional Selectors keys", async ({
