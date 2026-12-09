@@ -1,0 +1,65 @@
+<style>
+  .box {
+    margin: 40px 0 40px 120px;
+    width: 300px;
+    height: 40px;
+    background-color: lightgray;
+  }
+  .box a {
+    position: absolute;
+    top: 10px;
+    left: -50px;
+    width: 80px;
+    display: block;
+    height: 20px;
+    background-color: salmon;
+  }
+</style>
+
+<p>
+  Paint containment clips an element's content to its padding box, like
+  <code>overflow: clip</code>. Each link sticks out to the left of its box, and
+  its hint is at the box's left edge, where the painted part starts.
+</p>
+
+<div id="paint-box" class="box" style="position: relative; contain: paint">
+  <a id="paint-link" href="#"></a>
+</div>
+
+<div id="content-box" class="box" style="position: relative; contain: content">
+  <a id="content-link" href="#"></a>
+</div>
+
+<div id="strict-box" class="box" style="position: relative; contain: strict">
+  <a id="strict-link" href="#"></a>
+</div>
+
+<p>
+  A paint-contained box is the containing block of its absolutely positioned
+  descendants even when it is not positioned itself.
+</p>
+
+<div id="static-box" class="box" style="contain: paint">
+  <a id="static-link" href="#"></a>
+</div>
+
+<p>
+  <code>overflow-clip-margin</code> also applies to paint containment, so this
+  link is painted from 20px left of its box.
+</p>
+
+<div
+  id="margin-box"
+  class="box"
+  style="position: relative; contain: paint; overflow-clip-margin: 20px"
+>
+  <a id="margin-link" href="#"></a>
+</div>
+
+<p>
+  Layout containment does not clip, so this link's hint is at its own corner.
+</p>
+
+<div id="layout-box" class="box" style="position: relative; contain: layout">
+  <a id="layout-link" href="#"></a>
+</div>

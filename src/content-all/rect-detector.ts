@@ -3,6 +3,7 @@ import {
   containsComposed,
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
+  labelsOf,
   traverseParent,
 } from "../dom/elements";
 import { filter, first, flatMap } from "../lib/iters";
@@ -32,6 +33,8 @@ const NON_CLIPPING_DISPLAYS = new Set([
   "ruby",
   "ruby-text",
 ]);
+
+const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
 
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
 type VisualBox = (typeof VISUAL_BOXES)[number];
@@ -67,7 +70,13 @@ export class RectDetector {
   ) {}
 
   detect(e: Element): Rect<"element-border", "actual-viewport">[] {
-    return this.cache.getOr(e, (e) => this.detectVisibles(e));
+    return this.cache.getOr(e, (e) => {
+      const rects = this.detectVisibles(e);
+      if (rects.length > 0) return rects;
+      if (!isToggledByLabel(e)) return [];
+      // WHY: custom checkboxes hide the <input> (e.g. opacity: 0) and draw the control in its <label>, which clicks the input.
+      return labelsOf(e).flatMap((label) => this.detect(label));
+    });
   }
 
   private detectVisibles(
@@ -172,8 +181,9 @@ export class RectDetector {
 
   private clipAxesOf(element: Element): ClipAxes | null {
     const style = this.styleFetcher.get(element);
-    const x = style.get("overflow-x")!.toString() !== "visible";
-    const y = style.get("overflow-y")!.toString() !== "visible";
+    const paint = hasPaintContainment(style);
+    const x = paint || style.get("overflow-x")!.toString() !== "visible";
+    const y = paint || style.get("overflow-y")!.toString() !== "visible";
     if (!x && !y) return null;
     if (!(element instanceof HTMLElement)) return { x, y };
     const display = style.get("display")!.toString();
@@ -239,12 +249,15 @@ export class RectDetector {
   ): Rect<"element-padding", "element-border"> {
     const padding = getPaddingRectFromBorderArea(element);
     const style = this.styleFetcher.get(element);
-    // WHY: Chromium applies overflow-clip-margin only when both axes are clip (https://crbug.com/40235584).
-    if (
-      style.get("overflow-x")!.toString() !== "clip" ||
-      style.get("overflow-y")!.toString() !== "clip"
-    )
-      return padding;
+    const overflows = [
+      style.get("overflow-x")!.toString(),
+      style.get("overflow-y")!.toString(),
+    ];
+    // WHY: Chromium ignores overflow-clip-margin on a scroll container, and without paint containment also unless both axes are clip (https://crbug.com/40235584).
+    const appliesMargin = hasPaintContainment(style)
+      ? overflows.every((o) => o === "visible" || o === "clip")
+      : overflows.every((o) => o === "clip");
+    if (!appliesMargin) return padding;
     const { box, length } = parseOverflowClipMargin(
       style.get("overflow-clip-margin")!.toString(),
     );
@@ -285,8 +298,9 @@ export class RectDetector {
     element: Element,
     rect: Rect<"element-border", "layout-viewport">,
   ) {
+    const targets = [element, ...labelsOf(element)];
     for (const e of this.pointerCrawler.crawl(rect)) {
-      if (containsComposed(element, e)) return true;
+      if (targets.some((t) => containsComposed(t, e))) return true;
     }
     return false;
   }
@@ -330,6 +344,27 @@ export function parseOverflowClipMargin(value: string): {
     }
   }
   return { box, length };
+}
+
+function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
+  return style
+    .get("contain")!
+    .toString()
+    .split(/\s+/)
+    .some((v) => PAINT_CONTAINMENTS.has(v));
+}
+
+/**
+ * Whether clicking the element's label changes its state, so a hint drawn at
+ * the label does something even when the element itself is hidden. Other
+ * controls only take focus, which does nothing visible while they are hidden
+ * (e.g. a <select> replaced by a custom widget).
+ */
+function isToggledByLabel(element: Element): boolean {
+  return (
+    element instanceof HTMLInputElement &&
+    (element.type === "checkbox" || element.type === "radio")
+  );
 }
 
 function isSmallRect({ width, height }: Sizes) {

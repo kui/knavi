@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 class FakeNode {
   readonly parent: FakeNode | null;
   assignedSlot?: FakeNode | null;
+  labels?: FakeNode[];
   constructor(parent: FakeNode | null = null) {
     this.parent = parent;
   }
@@ -28,10 +29,10 @@ class FakeShadowRoot extends FakeNode {
 // WHY: containsComposed checks `instanceof ShadowRoot`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
 
-const { dropNestedHeuristicDuplicates } =
+const { dropDuplicateHints } =
   await import("../../src/content-all/hint-dedupe.js");
 
-type Candidate = Parameters<typeof dropNestedHeuristicDuplicates>[0][number];
+type Candidate = Parameters<typeof dropDuplicateHints>[0][number];
 
 function rect(x: number, y = 0): RectJSON<"element-border", "root-viewport"> {
   return {
@@ -53,10 +54,10 @@ function candidate(
 }
 
 function survivors(...candidates: Candidate[]): unknown[] {
-  return dropNestedHeuristicDuplicates(candidates).map((c) => c.element);
+  return dropDuplicateHints(candidates).map((c) => c.element);
 }
 
-void describe("dropNestedHeuristicDuplicates", () => {
+void describe("dropDuplicateHints: nested candidates with the same rects", () => {
   const wrapper = new FakeNode();
   const button = new FakeNode(wrapper);
   const host = new FakeNode();
@@ -134,5 +135,125 @@ void describe("dropNestedHeuristicDuplicates", () => {
     assert.deepEqual(survivors(viaLink, candidate(linkChild, false)), [
       linkChild,
     ]);
+  });
+});
+
+void describe("dropDuplicateHints: labels of real controls", () => {
+  void test("drops a heuristic label of a real control", () => {
+    const label = new FakeNode();
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(label, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("drops a heuristic node inside a label of a real control that covers the control's hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(0)]),
+        candidate(input, false, [rect(10, 5)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("keeps a heuristic node inside a label of a real control away from the control's hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(200)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [span, input],
+    );
+  });
+
+  void test("keeps a heuristic node inside a label of a real control that covers the control but not its hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(50)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [span, input],
+    );
+  });
+
+  void test("keeps a heuristic wrapper around a label of a real control", () => {
+    const row = new FakeNode();
+    const label = new FakeNode(row);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(row, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [row, input],
+    );
+  });
+
+  void test("drops a heuristic wrapper with the same rects as a dropped label", () => {
+    const row = new FakeNode();
+    const label = new FakeNode(row);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(row, true, [rect(0)]),
+        candidate(label, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("keeps a heuristic label of a control that is not hinted", () => {
+    const label = new FakeNode();
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(survivors(candidate(label, true)), [label]);
+  });
+
+  void test("keeps a real control inside a label of another real control", () => {
+    const label = new FakeNode();
+    const link = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(link, false, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [link, input],
+    );
+  });
+
+  void test("keeps a heuristic label of a heuristic control", () => {
+    const label = new FakeNode();
+    const control = new FakeNode();
+    control.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(label, true, [rect(0)]),
+        candidate(control, true, [rect(0, 1)]),
+      ),
+      [label, control],
+    );
   });
 });
