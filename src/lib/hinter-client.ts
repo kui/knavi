@@ -112,7 +112,10 @@ export default class HinterClient {
     return "own" in this.inputTarget() ? null : this.tab.hintLetters;
   }
 
-  /** Returns false when the message was stale and ignored. */
+  /**
+   * Returns false when the caller must not act on the message: it was stale,
+   * or it is the true of a session this frame has already removed.
+   */
   syncHinting(state: TabMessages["SyncHintingState"]["payload"]): boolean {
     const own = state.active ? this.unanswered.get(state.token) : undefined;
     if (state.active && own?.state.kind === "pending") {
@@ -122,9 +125,9 @@ export default class HinterClient {
       this.unanswered.delete(state.token);
       const removed = own.state.removed;
       own.state = { kind: "started", id: state.sessionId };
-      return this.tab.apply(
-        removed ? { active: false, sessionId: state.sessionId } : state,
-      );
+      if (!removed) return this.tab.apply(state);
+      this.tab.apply({ active: false, sessionId: state.sessionId });
+      return false;
     }
     return this.tab.apply(state);
   }

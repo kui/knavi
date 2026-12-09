@@ -363,6 +363,43 @@ void describe("HinterClient", () => {
     await removing;
   });
 
+  void test("the true broadcast of a removed pending attach is not reported as live, before or after its false", async () => {
+    const client = new HinterClient();
+    const attaching = client.attachHints();
+    await flush();
+    const removing = client.removeHints(options, false);
+    const own = {
+      active: true as const,
+      sessionId: 1,
+      hintLetters: "asdf",
+      token: ownToken(),
+    };
+    assert.equal(client.syncHinting({ active: false, sessionId: 1 }), true);
+    assert.equal(client.syncHinting(own), false);
+    assert.equal(client.isHinting, false);
+
+    releaseAttach();
+    await attaching;
+    await flush();
+    releaseRemove();
+    await removing;
+
+    const second = new HinterClient();
+    const secondAttaching = second.attachHints();
+    await flush();
+    const secondRemoving = second.removeHints(options, false);
+    assert.equal(
+      second.syncHinting({ ...own, sessionId: 2, token: ownToken() }),
+      false,
+    );
+    assert.equal(second.isHinting, false);
+    releaseAttach();
+    await secondAttaching;
+    await flush();
+    releaseRemove();
+    await secondRemoving;
+  });
+
   void test("#229: the true broadcast of a removed pending attach does not revive it", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
