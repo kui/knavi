@@ -81,10 +81,13 @@ export class RectDetector {
     element: Element,
   ): Rect<"element-border", "actual-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
-    const isVisible = element.checkVisibility({
-      checkOpacity: true,
-      checkVisibilityCSS: true,
-    });
+    // WHY: an <area> has no box of its own (Chromium renders it display:none, so checkVisibility is always false); its clickable rect comes from the associated <img>, which the rect checks below still size and clip.
+    const isVisible =
+      element instanceof HTMLAreaElement ||
+      element.checkVisibility({
+        checkOpacity: true,
+        checkVisibilityCSS: true,
+      });
     timerEnd();
     if (!isVisible) return [];
 
