@@ -10,7 +10,7 @@ import { Coordinates, Rect } from "../dom/rects";
 import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
 import { FramePath } from "./frame-path";
-import { dropNestedHeuristicDuplicates } from "./hint-dedupe";
+import { dropDuplicateHints } from "./hint-dedupe";
 
 interface ElementProfile {
   id: ElementId;
@@ -128,7 +128,7 @@ export class RectAggregatorContentAll {
     ];
     timers.print();
     detector.printMetrics();
-    return dropNestedHeuristicDuplicates(bondByActualTarget(elementProfiles));
+    return dropDuplicateHints(bondByActualTarget(elementProfiles));
   }
 
   private propagateMessage(

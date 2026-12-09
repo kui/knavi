@@ -29,10 +29,10 @@ class FakeShadowRoot extends FakeNode {
 // WHY: containsComposed checks `instanceof ShadowRoot`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
 
-const { dropNestedHeuristicDuplicates } =
+const { dropDuplicateHints } =
   await import("../../src/content-all/hint-dedupe.js");
 
-type Candidate = Parameters<typeof dropNestedHeuristicDuplicates>[0][number];
+type Candidate = Parameters<typeof dropDuplicateHints>[0][number];
 
 function rect(x: number, y = 0): RectJSON<"element-border", "root-viewport"> {
   return {
@@ -54,10 +54,10 @@ function candidate(
 }
 
 function survivors(...candidates: Candidate[]): unknown[] {
-  return dropNestedHeuristicDuplicates(candidates).map((c) => c.element);
+  return dropDuplicateHints(candidates).map((c) => c.element);
 }
 
-void describe("dropNestedHeuristicDuplicates", () => {
+void describe("dropDuplicateHints: nested candidates with the same rects", () => {
   const wrapper = new FakeNode();
   const button = new FakeNode(wrapper);
   const host = new FakeNode();
@@ -125,6 +125,20 @@ void describe("dropNestedHeuristicDuplicates", () => {
       [wrapper, button],
     ));
 
+  void test("compares the actual click targets", () => {
+    const link = new FakeNode();
+    const linkChild = new FakeNode(link);
+    const viaLink: Candidate = {
+      ...candidate(new FakeNode(), true),
+      actualTarget: link as unknown as Element,
+    };
+    assert.deepEqual(survivors(viaLink, candidate(linkChild, false)), [
+      linkChild,
+    ]);
+  });
+});
+
+void describe("dropDuplicateHints: labels of real controls", () => {
   void test("drops a heuristic label of a real control", () => {
     const label = new FakeNode();
     const input = new FakeNode();
@@ -194,6 +208,21 @@ void describe("dropNestedHeuristicDuplicates", () => {
     );
   });
 
+  void test("drops a heuristic wrapper with the same rects as a dropped label", () => {
+    const row = new FakeNode();
+    const label = new FakeNode(row);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(row, true, [rect(0)]),
+        candidate(label, true, [rect(0)]),
+        candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
   void test("keeps a heuristic label of a control that is not hinted", () => {
     const label = new FakeNode();
     const input = new FakeNode();
@@ -226,17 +255,5 @@ void describe("dropNestedHeuristicDuplicates", () => {
       ),
       [label, control],
     );
-  });
-
-  void test("compares the actual click targets", () => {
-    const link = new FakeNode();
-    const linkChild = new FakeNode(link);
-    const viaLink: Candidate = {
-      ...candidate(new FakeNode(), true),
-      actualTarget: link as unknown as Element,
-    };
-    assert.deepEqual(survivors(viaLink, candidate(linkChild, false)), [
-      linkChild,
-    ]);
   });
 });
