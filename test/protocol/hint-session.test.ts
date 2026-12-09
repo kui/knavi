@@ -61,11 +61,7 @@ interface RootHintsAction {
 }
 
 type Action =
-  | KeyAction
-  | LetterAction
-  | BlacklistAction
-  | HintsAction
-  | RootHintsAction;
+  KeyAction | LetterAction | BlacklistAction | HintsAction | RootHintsAction;
 
 const keyAction: fc.Arbitrary<KeyAction> = fc.record({
   frame: fc.integer({ min: 0, max: FRAME_COUNT - 1 }),

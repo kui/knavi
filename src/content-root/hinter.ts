@@ -108,10 +108,11 @@ export class HinterContentRoot {
       const hintTexts = take(hintTextGenerator, elementRects.length);
       hintTexts.sort(compareByHintLettersOrder(letters));
       const targets: HintedElement[] = [
-        ...map(
-          zip(elementRects, hintTexts),
-          ([er, hint]): HintedElement => ({ state: "init", hint, ...er }),
-        ),
+        ...map(zip(elementRects, hintTexts), ([er, hint]): HintedElement => ({
+          state: "init",
+          hint,
+          ...er,
+        })),
       ];
       context.targets.push(...targets);
       /* WHY: letters typed before these targets existed are only in
