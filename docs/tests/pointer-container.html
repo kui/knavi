@@ -66,6 +66,18 @@
       >
     </section>
 
+    <section>
+      <p>
+        A <code>cursor: pointer</code> label holds its own checkbox and a drawn
+        box. Clicking anywhere in it toggles the checkbox, so the box folds into
+        the label's hint.
+      </p>
+      <label id="label" style="cursor: pointer"
+        ><input id="label-input" type="checkbox" />
+        <span id="label-box">drawn box</span> Label text</label
+      >
+    </section>
+
     <script>
       function fill(root, prefix) {
         root.append(

@@ -18,9 +18,13 @@ class FakeShadowRoot extends FakeNode {
     this.host = host;
   }
 }
-// WHY: traverseComposedParent checks `instanceof ShadowRoot` and `instanceof Element`, which Node.js lacks.
+class FakeLabel extends FakeNode {
+  control: FakeNode | null = null;
+}
+// WHY: the code checks `instanceof ShadowRoot`, `Element` and `HTMLLabelElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
 (globalThis as Record<string, unknown>).Element = FakeNode;
+(globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 
 const { foldTargets } = await import("../../src/content-all/container-fold.js");
 
@@ -117,6 +121,37 @@ void describe("foldTargets", () => {
     assert.deepEqual(
       targets(candidate(inner, control), candidate(slotted, slotted)),
       [inner, slotted],
+    );
+  });
+
+  void test("folds the parts of a label into it when it holds only its own control", () => {
+    const label = new FakeLabel();
+    const input = new FakeNode(label);
+    const box = new FakeNode(label);
+    label.control = input;
+    assert.deepEqual(
+      targets(
+        candidate(label, label),
+        candidate(box, label),
+        candidate(input, input),
+      ),
+      [label, label, input],
+    );
+  });
+
+  void test("keeps the parts of a label apart when it holds another control", () => {
+    const label = new FakeLabel();
+    const input = new FakeNode(label);
+    const box = new FakeNode(label);
+    const link = new FakeNode(label);
+    label.control = input;
+    assert.deepEqual(
+      targets(
+        candidate(box, label),
+        candidate(input, input),
+        candidate(link, link),
+      ),
+      [box, input, link],
     );
   });
 });

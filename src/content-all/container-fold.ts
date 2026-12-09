@@ -10,17 +10,23 @@ export interface FoldCandidate {
  * `actualTarget`, unless that target contains another candidate's target.
  * Such a target is a container of independent controls rather than one
  * control, so the candidate instead takes the outermost of its own composed
- * ancestors that contains no other target (or itself, when none does).
+ * ancestors that contains no other target (or itself, when none does). A
+ * label is not a container for holding its own control.
  */
 export function foldTargets<C extends FoldCandidate>(
   candidates: C[],
 ): Map<C, Element> {
   const containers = new Set<Element>();
   for (const candidate of candidates) {
-    for (const ancestor of traverseComposedParent(target(candidate))) {
+    const t = target(candidate);
+    for (const ancestor of traverseComposedParent(t)) {
       /* INVARIANT: every ancestor of a marked element is marked, so the walk
          can stop at the first one already marked. */
       if (containers.has(ancestor)) break;
+      /* WHY: clicking anywhere in a label activates its control, so the
+         label's parts are one control with it, not independent ones. */
+      if (ancestor instanceof HTMLLabelElement && ancestor.control === t)
+        continue;
       containers.add(ancestor);
     }
   }

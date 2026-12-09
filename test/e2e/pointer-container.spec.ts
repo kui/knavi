@@ -44,3 +44,12 @@ test("the parts of a link with no other control fold into one hint", async ({
   expect(await countHintsFor(page, "#link")).toBe(1);
   await expectNoHintOn(page, "#link-b");
 });
+
+test("the parts of a label that holds only its own control fold into its hint", async ({
+  page,
+}) => {
+  await gotoTest(page, "pointer-container.html");
+  await attachHints(page);
+
+  await expectNoHintOn(page, "#label-box");
+});
