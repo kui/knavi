@@ -1,0 +1,65 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+
+class FakeInput {
+  type = "text";
+}
+class FakeLabel {
+  control: unknown = null;
+}
+// WHY: patch globals before importing the module so instanceof checks work in Node.js.
+(globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
+(globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
+
+const { isLabelOf, isToggledByLabel, labelsOf } =
+  await import("../../src/dom/labels.js");
+
+function el(value: object): Element {
+  return value as unknown as Element;
+}
+
+void describe("labelsOf", () => {
+  void test("returns no labels for an element without a labels property", () =>
+    assert.deepEqual(labelsOf(el({})), []));
+
+  void test("returns no labels for a control whose labels is null", () =>
+    assert.deepEqual(labelsOf(el({ labels: null })), []));
+
+  void test("returns the labels of a labelable control", () => {
+    const label = new FakeLabel();
+    assert.deepEqual(labelsOf(el({ labels: [label] })), [label]);
+  });
+});
+
+void describe("isLabelOf", () => {
+  void test("is true for a label of the control", () => {
+    const input = new FakeInput();
+    const label = Object.assign(new FakeLabel(), { control: input });
+    assert.equal(isLabelOf(el(label), el(input)), true);
+  });
+
+  void test("is false for a label of another control", () => {
+    const label = Object.assign(new FakeLabel(), { control: new FakeInput() });
+    assert.equal(isLabelOf(el(label), el(new FakeInput())), false);
+  });
+
+  void test("is false for a non-label with a matching control property", () => {
+    const input = new FakeInput();
+    assert.equal(isLabelOf(el({ control: input }), el(input)), false);
+  });
+});
+
+void describe("isToggledByLabel", () => {
+  for (const type of ["checkbox", "radio"])
+    void test(`is true for an input of type ${type}`, () =>
+      assert.equal(
+        isToggledByLabel(el(Object.assign(new FakeInput(), { type }))),
+        true,
+      ));
+
+  void test("is false for a text input", () =>
+    assert.equal(isToggledByLabel(el(new FakeInput())), false));
+
+  void test("is false for a non-input element", () =>
+    assert.equal(isToggledByLabel(el({ type: "checkbox" })), false));
+});

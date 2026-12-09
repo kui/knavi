@@ -114,11 +114,6 @@ function flatParent(node: Node): Node | null {
   return node.parentNode;
 }
 
-export function labelsOf(element: Element): HTMLLabelElement[] {
-  const { labels } = element as Partial<HTMLInputElement>;
-  return labels ? [...labels] : [];
-}
-
 export function* traverseFirstChild(
   element: Element,
   includeSelf?: boolean,

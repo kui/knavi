@@ -1,4 +1,5 @@
 import { traverseComposedParent } from "../dom/elements";
+import { isLabelOf } from "../dom/labels";
 
 export interface FoldCandidate {
   element: Element;
@@ -22,10 +23,7 @@ export function foldTargets<C extends FoldCandidate>(
     /* WHY: no stop at an already marked ancestor, since a label skipped
        above it may still need marking for this target. */
     for (const ancestor of traverseComposedParent(t)) {
-      /* WHY: clicking anywhere in a label activates its control, so the
-         label's parts are one control with it, not independent ones. */
-      if (ancestor instanceof HTMLLabelElement && ancestor.control === t)
-        continue;
+      if (isLabelOf(ancestor, t)) continue;
       containers.add(ancestor);
     }
   }

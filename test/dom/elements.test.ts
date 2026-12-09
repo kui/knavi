@@ -57,7 +57,7 @@ class FakeShadowRoot extends FakeNode {
 // WHY: no FakeNode belongs to this document, so shadowRootOf() never looks for a closed shadow root.
 (globalThis as Record<string, unknown>).document = {};
 
-const { containsComposed, isEditable, labelsOf, traverseComposedParent } =
+const { containsComposed, isEditable, traverseComposedParent } =
   await import("../../src/dom/elements.js");
 
 function input(overrides: Partial<FakeInput> = {}): EventTarget {
@@ -339,20 +339,5 @@ void describe("traverseComposedParent with slots", () => {
     const unassigned = new FakeNode(closedHost);
     unassigned.assignedSlot = null;
     assert.deepEqual(parents(unassigned), [closedHost]);
-  });
-});
-
-void describe("labelsOf", () => {
-  void test("returns no labels for an element without a labels property", () =>
-    assert.deepEqual(labelsOf(new FakeNode() as unknown as Element), []));
-
-  void test("returns no labels for a control whose labels is null", () =>
-    assert.deepEqual(labelsOf({ labels: null } as unknown as Element), []));
-
-  void test("returns the labels of a labelable control", () => {
-    const label = new FakeNode();
-    assert.deepEqual(labelsOf({ labels: [label] } as unknown as Element), [
-      label,
-    ]);
   });
 });

@@ -3,9 +3,9 @@ import {
   containsComposed,
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
-  labelsOf,
   traverseParent,
 } from "../dom/elements";
+import { isToggledByLabel, labelsOf } from "../dom/labels";
 import { filter, first, flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
@@ -74,7 +74,6 @@ export class RectDetector {
       const rects = this.detectVisibles(e);
       if (rects.length > 0) return rects;
       if (!isToggledByLabel(e)) return [];
-      // WHY: custom checkboxes hide the <input> (e.g. opacity: 0) and draw the control in its <label>, which clicks the input.
       return labelsOf(e).flatMap((label) => this.detect(label));
     });
   }
@@ -352,19 +351,6 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
     .toString()
     .split(/\s+/)
     .some((v) => PAINT_CONTAINMENTS.has(v));
-}
-
-/**
- * Whether clicking the element's label changes its state, so a hint drawn at
- * the label does something even when the element itself is hidden. Other
- * controls only take focus, which does nothing visible while they are hidden
- * (e.g. a <select> replaced by a custom widget).
- */
-function isToggledByLabel(element: Element): boolean {
-  return (
-    element instanceof HTMLInputElement &&
-    (element.type === "checkbox" || element.type === "radio")
-  );
 }
 
 function isSmallRect({ width, height }: Sizes) {
