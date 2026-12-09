@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Pointer containers with independent controls</title>
+    <style>
+      body {
+        margin: 40px;
+        font-family: sans-serif;
+      }
+      section {
+        margin-bottom: 32px;
+      }
+    </style>
+  </head>
+  <body>
+    <template id="card-template">
+      <style>
+        .card {
+          width: 320px;
+          padding: 16px;
+          background: #f4f4f4;
+          cursor: pointer;
+        }
+        .title {
+          width: 200px;
+          height: 24px;
+          background: #ddd;
+        }
+        .media {
+          width: 200px;
+          height: 60px;
+          margin-top: 12px;
+          background: #ccc;
+        }
+        button {
+          margin-top: 12px;
+        }
+      </style>
+      <div class="card" data-part="card">
+        <div class="title" data-part="title">Title</div>
+        <div class="media" data-part="media"></div>
+        <button data-part="button">Like</button>
+      </div>
+    </template>
+
+    <section>
+      <p>
+        A <code>cursor: pointer</code> card holds a real button and non-button
+        pointer parts. The button makes the card a container, so each part gets
+        its own hint and clicks itself, not the card.
+      </p>
+      <div id="light"></div>
+    </section>
+
+    <section>
+      <p>The same card inside a shadow tree.</p>
+      <div id="shadow-host"></div>
+    </section>
+
+    <section>
+      <p>A link whose parts hold no other control still folds into one hint.</p>
+      <a id="link" href="#link-clicked"
+        ><span id="link-a">first part</span>
+        <span id="link-b">second part</span></a
+      >
+    </section>
+
+    <section>
+      <p>
+        A <code>cursor: pointer</code> label holds its own checkbox and a drawn
+        box. Clicking anywhere in it toggles the checkbox, so the box folds into
+        the label's hint.
+      </p>
+      <label id="label" style="cursor: pointer"
+        ><input id="label-input" type="checkbox" />
+        <span id="label-box">drawn box</span> Label text</label
+      >
+    </section>
+
+    <section>
+      <p>
+        A <code>cursor: pointer</code> label whose checkbox shares a wrapper
+        with a link. The link makes the label a container, so the box gets its
+        own hint.
+      </p>
+      <label id="wrapped-label" style="cursor: pointer"
+        ><div>
+          <input id="wrapped-label-input" type="checkbox" />
+          <a id="wrapped-label-link" href="#wrapped-link-clicked">link</a>
+        </div>
+        <span id="wrapped-label-box">box part</span> Label text</label
+      >
+    </section>
+
+    <script>
+      function fill(root, prefix) {
+        root.append(
+          document.getElementById("card-template").content.cloneNode(true),
+        );
+        for (const part of root.querySelectorAll("[data-part]"))
+          part.id = `${prefix}-${part.dataset.part}`;
+      }
+      fill(document.getElementById("light"), "light");
+      fill(
+        document.getElementById("shadow-host").attachShadow({ mode: "open" }),
+        "shadow",
+      );
+      document.addEventListener("click", (e) => {
+        document.body.dataset.clicked = e.composedPath()[0].id;
+      });
+    </script>
+  </body>
+</html>
