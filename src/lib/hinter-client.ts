@@ -12,8 +12,7 @@ function noop() {
 }
 
 type HintingState =
-  | ({ active: true } & HintSession)
-  | { active: false; sessionId: SessionId };
+  ({ active: true } & HintSession) | { active: false; sessionId: SessionId };
 
 /* WHY: not crypto.randomUUID(), which is missing outside secure contexts,
    such as a content script on an http page. */

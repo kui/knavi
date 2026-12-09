@@ -197,8 +197,7 @@ interface SerializedError {
 }
 
 type MSendResponseArg<M, T extends keyof M> =
-  | { response: MResponse<M, T> }
-  | { error: SerializedError };
+  { response: MResponse<M, T> } | { error: SerializedError };
 
 // WHY: Object.assign avoids TypeScript's spread-of-void complaint.
 function makeMessage<M, T extends keyof M>(

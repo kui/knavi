@@ -8,12 +8,7 @@ import { isSingleLetter } from "../lib/strings";
 import { printError } from "../lib/errors";
 
 type KeySettingName =
-  | "magicKey"
-  | "blurKey"
-  | "stickyKey"
-  | "actionKey"
-  | "cancelKey"
-  | "cycleKey";
+  "magicKey" | "blurKey" | "stickyKey" | "actionKey" | "cancelKey" | "cycleKey";
 type SessionMode = "hold" | "sticky";
 type KeySettings = Pick<Settings, KeySettingName | "hints">;
 

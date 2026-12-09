@@ -7,8 +7,7 @@ import { printError } from "../lib/errors";
 export class RectAggregatorClient {
   private sessionId: SessionId | null = null;
   private callback:
-    | ((elementRects: ElementRects[] | "Complete") => void)
-    | null = null;
+    ((elementRects: ElementRects[] | "Complete") => void) | null = null;
 
   constructor() {
     if (window !== window.parent) {

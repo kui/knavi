@@ -284,8 +284,7 @@ class Hints {
   get({
     id,
   }: HintedElement):
-    | { hinted: HintedElement; hints: HTMLElement[] }
-    | undefined {
+    { hinted: HintedElement; hints: HTMLElement[] } | undefined {
     return this.map.get(Hints.key(id));
   }
 
