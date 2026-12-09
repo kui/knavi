@@ -8,6 +8,13 @@ import type { SingleLetter } from "./strings";
  */
 export type SessionId = number;
 
+/**
+ * Picked by the frame that sends AttachHints and echoed on the true
+ * broadcast of the session it started, so that frame can tell its own
+ * session's broadcast apart before the reply arrives (#229).
+ */
+export type AttachToken = string;
+
 /** A hint session as content-root accepted it. */
 export interface HintSession {
   sessionId: SessionId;
@@ -34,7 +41,7 @@ export interface RuntimeMessages {
   };
 
   AttachHints: {
-    payload: void;
+    payload: { token: AttachToken };
     /** Answered as soon as content-root accepts the session, not when it ends. */
     response: HintSession;
   };
@@ -126,7 +133,7 @@ export interface TabMessages {
    */
   SyncHintingState: {
     payload:
-      | ({ active: true } & HintSession)
+      | ({ active: true; token: AttachToken } & HintSession)
       | { active: false; sessionId: SessionId };
     response: void;
   };
