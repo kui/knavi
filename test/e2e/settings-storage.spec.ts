@@ -140,13 +140,7 @@ test.describe("settings read directly from storage", () => {
 
     // WHY: a page with nested iframes, so that the child frames' startup is covered too.
     await gotoTest(page, "iframe.html");
-    const frames = page.frames();
-    expect(frames).toHaveLength(3);
-    for (const frame of frames) {
-      await frame.waitForFunction(
-        () => document.documentElement.dataset.knaviReady === "1",
-      );
-    }
+    expect(page.frames()).toHaveLength(3);
 
     /* WHY: showing hints needs content-root's settings, which load
        independently of content-all's `knaviReady`, so a settings message from
