@@ -6,6 +6,12 @@ import { printError } from "./lib/errors";
 import { KEY_LABELS, computeKeyConflicts } from "./lib/key-conflicts";
 import { invalidPatterns } from "./lib/blacklist";
 import { ignoredParts } from "./lib/additional-selectors";
+import {
+  ACTIONS,
+  ACTION_IDS,
+  formatDisabledActions,
+  parseDisabledActions,
+} from "./lib/actions";
 
 async function init() {
   await waitUntil(() => Boolean(document.body));
@@ -21,6 +27,41 @@ async function init() {
   initValuesetButton(body);
   initKeyConflictValidation(body);
   initPatternValidation(body);
+  initActionToggles(body);
+}
+
+/* WHY: storage-form stores one string per control name, so the checkboxes
+   have no name and keep the hidden `disabledActions` output in sync instead. */
+function initActionToggles(body: HTMLElement) {
+  const output = body.querySelector<HTMLOutputElement>("#disabled-actions");
+  const list = body.querySelector<HTMLUListElement>("#action-toggles");
+  if (!output || !list) return;
+
+  const checkboxes = ACTION_IDS.map((id) => {
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = id;
+    const label = document.createElement("label");
+    label.append(checkbox, ` ${ACTIONS[id].long}`);
+    const li = document.createElement("li");
+    li.append(label);
+    list.append(li);
+    return { id, checkbox };
+  });
+
+  const render = () => {
+    const disabled = parseDisabledActions(output.value);
+    for (const { id, checkbox } of checkboxes)
+      checkbox.checked = !disabled.has(id);
+  };
+  output.addEventListener("change", render);
+  list.addEventListener("change", () => {
+    output.value = formatDisabledActions(
+      new Set(checkboxes.filter((c) => !c.checkbox.checked).map((c) => c.id)),
+    );
+    dispatchChangeEvent(output);
+  });
+  render();
 }
 
 /* WHY: invalid patterns are only reported, not kept out of storage: each

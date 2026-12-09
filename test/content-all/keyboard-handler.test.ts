@@ -458,10 +458,16 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
       readSettings: () =>
         new Promise((resolve) => {
           reads.push((changed) =>
-            resolve({ ...settings, blackList: "", ...changed } as never),
+            resolve({
+              ...settings,
+              blackList: "",
+              disabledActions: "",
+              ...changed,
+            } as never),
           );
         }),
       url: () => "https://example.com/",
+      setDisabledActions: () => undefined,
       onLoaded: () => undefined,
       wait: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
       activeArea: () => Promise.resolve("sync"),

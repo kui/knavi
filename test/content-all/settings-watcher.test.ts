@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { SettingsWatcher } from "../../src/content-all/settings-watcher";
+import type { ActionId } from "../../src/lib/actions";
 
 const SETTINGS: Omit<Settings, "css"> = {
   magicKey: "Space",
@@ -12,6 +13,7 @@ const SETTINGS: Omit<Settings, "css"> = {
   cycleKey: "Tab",
   blackList: "",
   additionalSelectors: "{}",
+  disabledActions: "",
 };
 
 interface Deferred<T> {
@@ -61,7 +63,10 @@ class ManualWait {
   }
 }
 
-type KeySettings = Omit<Settings, "css" | "additionalSelectors" | "blackList">;
+type KeySettings = Omit<
+  Settings,
+  "css" | "additionalSelectors" | "blackList" | "disabledActions"
+>;
 
 const PAGE_PATTERN = "https://example.com/*";
 
@@ -72,6 +77,7 @@ let readResult: () => Promise<Partial<Settings>>;
 let reads: (keyof Settings)[][];
 let setups: { settings: KeySettings; matched: string[]; ticket: number }[];
 let updates: { matched: string[]; ticket: number }[];
+let disabledActions: ReadonlySet<ActionId>[];
 let lastTicket: number;
 let timers: ManualWait;
 let watcher: SettingsWatcher;
@@ -83,6 +89,7 @@ beforeEach(() => {
   reads = [];
   setups = [];
   updates = [];
+  disabledActions = [];
   lastTicket = 0;
   timers = new ManualWait();
   watcher = new SettingsWatcher({
@@ -112,6 +119,10 @@ beforeEach(() => {
       >;
     },
     url: () => "https://example.com/",
+    setDisabledActions: (ids) => {
+      calls.push("setDisabledActions");
+      disabledActions.push(ids);
+    },
     onLoaded: () => calls.push("onLoaded"),
     wait: timers.wait,
     activeArea: () => Promise.resolve("sync"),
@@ -136,6 +147,13 @@ void describe("SettingsWatcher.load", () => {
         ticket: 1,
       },
     ]);
+  });
+
+  void test("applies the disabled actions", async () => {
+    readResult = () =>
+      Promise.resolve({ disabledActions: "scroll unknown focus-tabindex" });
+    await watcher.load();
+    assert.deepEqual(disabledActions, [new Set(["scroll", "focus-tabindex"])]);
   });
 
   void test("matches the blacklist against the page URL", async () => {
@@ -169,7 +187,20 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     const done = watcher.handleStorageChange({ blackList: {} }, "sync");
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["read", "setup", "onLoaded"]);
+    assert.deepEqual(calls, [
+      "read",
+      "setDisabledActions",
+      "setup",
+      "onLoaded",
+    ]);
+  });
+
+  void test("reloads the disabled actions when they change", async () => {
+    readResult = () => Promise.resolve({ disabledActions: "scroll" });
+    const done = watcher.handleStorageChange({ disabledActions: {} }, "sync");
+    await timers.fire();
+    await done;
+    assert.deepEqual(disabledActions, [new Set(["scroll"])]);
   });
 
   void test("ignores a change in the inactive area", async () => {
@@ -182,7 +213,12 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     const done = watcher.handleStorageChange({ _area: {} }, "local");
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["read", "setup", "onLoaded"]);
+    assert.deepEqual(calls, [
+      "read",
+      "setDisabledActions",
+      "setup",
+      "onLoaded",
+    ]);
   });
 
   void test("reloads only once for changes within the debounce", async () => {
@@ -191,7 +227,12 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     const second = watcher.handleStorageChange({ magicKey: {} }, "sync");
     await timers.fire();
     await Promise.all([first, second]);
-    assert.deepEqual(calls, ["read", "setup", "onLoaded"]);
+    assert.deepEqual(calls, [
+      "read",
+      "setDisabledActions",
+      "setup",
+      "onLoaded",
+    ]);
   });
 
   void test("applies the blacklist now and waits for the session to end before applying the other settings", async () => {
@@ -208,7 +249,13 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     hinting = false;
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["read", "updateBlacklist", "setup", "onLoaded"]);
+    assert.deepEqual(calls, [
+      "read",
+      "updateBlacklist",
+      "setDisabledActions",
+      "setup",
+      "onLoaded",
+    ]);
     assert.deepEqual(
       setups.map(({ matched, ticket }) => ({ matched, ticket })),
       [{ matched: [PAGE_PATTERN], ticket: 1 }],
@@ -230,7 +277,13 @@ void describe("SettingsWatcher.handleStorageChange", () => {
     hinting = false;
     await timers.fire();
     await done;
-    assert.deepEqual(calls, ["read", "updateBlacklist", "setup", "onLoaded"]);
+    assert.deepEqual(calls, [
+      "read",
+      "updateBlacklist",
+      "setDisabledActions",
+      "setup",
+      "onLoaded",
+    ]);
   });
 
   for (const session of [false, true]) {
@@ -251,7 +304,13 @@ void describe("SettingsWatcher.handleStorageChange", () => {
       readResult = () => Promise.resolve({});
       await timers.fire();
       await second;
-      assert.deepEqual(calls, ["read", "read", "setup", "onLoaded"]);
+      assert.deepEqual(calls, [
+        "read",
+        "read",
+        "setDisabledActions",
+        "setup",
+        "onLoaded",
+      ]);
       assert.deepEqual(
         setups.map(({ matched, ticket }) => ({ matched, ticket })),
         [{ matched: [], ticket: 2 }],
@@ -304,6 +363,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
       "read",
       "updateBlacklist",
       "read",
+      "setDisabledActions",
       "setup",
       "onLoaded",
     ]);

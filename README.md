@@ -20,7 +20,7 @@ Click links and buttons with the keyboard only. Hold the Peek Key (Space by defa
 
 Prefer not to hold a key down? Bind a Sticky Key in options to show hints with a single press, and an Action Key to click.
 
-The Peek Key, Sticky Key, hint letters, and per-site selectors are all configurable in options.
+The Peek Key, Sticky Key, hint letters, per-site selectors, and which actions get hints are all configurable in options.
 
 ## Build from source
 

@@ -14,4 +14,6 @@ declare interface Settings {
   css: string;
   blackList: string;
   additionalSelectors: string;
+  /** Ids from `ACTIONS` in src/lib/actions.ts, separated by spaces. */
+  disabledActions: string;
 }
