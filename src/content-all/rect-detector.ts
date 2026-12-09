@@ -81,13 +81,14 @@ export class RectDetector {
     element: Element,
   ): Rect<"element-border", "actual-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
-    // WHY: an <area> has no box of its own (Chromium renders it display:none, so checkVisibility is always false); its clickable rect comes from the associated <img>, which the rect checks below still size and clip.
+    // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
+    const visibilityTarget =
+      element instanceof HTMLAreaElement ? imageOfArea(element) : element;
     const isVisible =
-      element instanceof HTMLAreaElement ||
-      element.checkVisibility({
+      visibilityTarget?.checkVisibility({
         checkOpacity: true,
         checkVisibilityCSS: true,
-      });
+      }) ?? false;
     timerEnd();
     if (!isVisible) return [];
 
@@ -359,15 +360,18 @@ function isSmallRect({ width, height }: Sizes) {
   return width <= MIN_RECT_SIZE_PX || height <= MIN_RECT_SIZE_PX;
 }
 
-function getAreaRects(
-  element: HTMLAreaElement,
-): Rect<"element-border", "layout-viewport">[] {
+function imageOfArea(element: HTMLAreaElement): Element | null {
   const map = first(
     filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
   );
-  if (!(map instanceof HTMLMapElement)) return [];
+  if (!(map instanceof HTMLMapElement)) return null;
+  return document.querySelector(`img[usemap="#${map.name}"]`);
+}
 
-  const img = document.querySelector(`img[usemap="#${map.name}"]`);
+function getAreaRects(
+  element: HTMLAreaElement,
+): Rect<"element-border", "layout-viewport">[] {
+  const img = imageOfArea(element);
   if (!img) return [];
 
   const imgRect = getBoundingClientRect(img);
