@@ -5,6 +5,7 @@ import {
   attachHints,
   findHintFor,
   countHintsFor,
+  expectNoHintOn,
   hit,
 } from "./fixtures";
 
@@ -72,6 +73,20 @@ test.describe("hint placement", () => {
 
     await page.keyboard.up("Space");
   });
+
+  for (const img of ["#transparent-img", "#hidden-img"]) {
+    test(`area-hidden-image: an area on an invisible image (${img}) gets no hint`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "area-hidden-image.html");
+      await attachHints(page);
+
+      await findHintFor(page, "#visible-link");
+      await expectNoHintOn(page, img);
+
+      await page.keyboard.up("Space");
+    });
+  }
 
   test("shadow-in-overflow-hidden: shadow controls get hints", async ({
     page,

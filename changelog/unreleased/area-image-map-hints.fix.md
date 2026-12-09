@@ -1,0 +1,1 @@
+- Restore hints for the clickable areas of image maps (`<area>` elements), which recent Chromium versions no longer showed hints for.
