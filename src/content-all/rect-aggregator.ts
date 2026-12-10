@@ -6,7 +6,7 @@ import { getClientRects, getContentRects, listAll } from "../dom/elements";
 import { flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { RectDetector } from "./rect-detector";
-import { Coordinates, Rect } from "../dom/rects";
+import { bondIfIntersect, intersection, offsets, reverse } from "../dom/rects";
 import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
 import { FramePath } from "./frame-path";
@@ -16,7 +16,7 @@ import { foldTargets } from "./container-fold";
 interface ElementProfile {
   id: ElementId;
   element: Element;
-  rects: Rect<"element-border", "root-viewport">[];
+  rects: RectJSON<"element-border", "root-viewport">[];
   descriptions: ActionDescriptions;
   handle: (options: ActionOptions) => Promise<void> | void;
   handleAt: (target: Element, options: ActionOptions) => Promise<void> | void;
@@ -27,11 +27,11 @@ interface ElementProfile {
 interface AggregationContext {
   sessionId: SessionId;
   frameId: number;
-  currentViewport: Rect<"actual-viewport", "root-viewport">;
-  frameOffsets: Coordinates<"layout-viewport", "root-viewport">;
+  currentViewport: RectJSON<"actual-viewport", "root-viewport">;
+  frameOffsets: CoordinatesJSON<"layout-viewport", "root-viewport">;
   clientRectsFetcher: CachedFetcher<
     Element,
-    Rect<"element-border", "layout-viewport">[]
+    RectJSON<"element-border", "layout-viewport">[]
   >;
   styleFetcher: CachedFetcher<Element, StylePropertyMapReadOnly>;
 }
@@ -94,8 +94,8 @@ export class RectAggregatorContentAll {
     clientRectsFetcher,
     styleFetcher,
   }: AggregationContext): Promise<ElementProfile[]> {
-    const actualViewport: Rect<"actual-viewport", "layout-viewport"> =
-      currentViewport.offsets(frameOffsets);
+    const actualViewport: RectJSON<"actual-viewport", "layout-viewport"> =
+      offsets(currentViewport, frameOffsets);
     const additionalSelectors = await settingsClient.matchAdditionalSelectors(
       location.href,
     );
@@ -122,7 +122,7 @@ export class RectAggregatorContentAll {
           {
             id: { index, frameId },
             element,
-            rects: rects.map((r) => r.offsets(currentViewport.reverse())),
+            rects: rects.map((r) => offsets(r, reverse(currentViewport))),
             ...action,
           },
         ];
@@ -135,7 +135,7 @@ export class RectAggregatorContentAll {
 
   private propagateMessage(
     frame: HTMLIFrameElement,
-    rect: Rect<"element-border", "root-viewport"> | null,
+    rect: RectJSON<"element-border", "root-viewport"> | null,
     childPath: string[] | undefined,
     {
       sessionId,
@@ -160,16 +160,12 @@ export class RectAggregatorContentAll {
       frame,
       clientRectsFetcher.get(frame),
       styleFetcher.get(frame),
-    ).map((r) => r.offsets(frameOffsets.reverse()));
+    ).map((r) => offsets(r, reverse(frameOffsets)));
     if (!contentRect) {
       console.warn("No content rects", frame);
       return;
     }
-    const iframeViewport = Rect.intersection(
-      "actual-viewport",
-      rect,
-      contentRect,
-    );
+    const iframeViewport = intersection("actual-viewport", rect, contentRect);
     if (!iframeViewport) {
       console.debug("No viewport", rect, contentRect);
       return;
@@ -179,7 +175,7 @@ export class RectAggregatorContentAll {
       sessionId,
       targetPath: childPath,
       viewport: iframeViewport,
-      offsets: contentRect.withType("layout-viewport"),
+      offsets: { ...contentRect, type: "layout-viewport" },
     }).catch(printError);
   }
 
@@ -207,7 +203,7 @@ function bondByActualTarget(
     const actualTargetProfile = elementProfileMap.get(profile.actualTarget);
     if (actualTargetProfile) {
       actualTargetProfile.rects = profile.rects.reduce(
-        (acc, r) => r.bondIfIntersect(acc),
+        (acc, r) => bondIfIntersect(r, acc),
         actualTargetProfile.rects,
       );
     } else {

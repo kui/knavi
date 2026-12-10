@@ -54,6 +54,12 @@ a test belongs in, what may be faked, and how to wait in E2E tests.
   (e.g. what `match_origin_as_fallback` covers): that belongs to its
   documentation. Comment only on project-specific reasons the code and the
   docs cannot convey; otherwise write no comment.
+- Model values (data that is copied, spread, compared, or sent in messages or
+  storage, such as `RectJSON` and the helpers in `src/dom/rects.ts`) as plain
+  objects typed by interfaces, with helper functions, not classes. Use a class
+  for a component that owns mutable state, DOM nodes, listeners, or timers, or
+  takes its dependencies in its constructor, and where the platform requires
+  one (`extends Error`, `extends HTMLElement`).
 - Build and release scripts are TypeScript files in `scripts/`, run with
   `tsx` from `package.json`, so they also work on Windows, where npm runs
   scripts through `cmd`; do not add shell scripts. A script that exports

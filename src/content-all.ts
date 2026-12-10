@@ -5,7 +5,6 @@ import { printError } from "./lib/errors";
 import BlurerClient from "./content-all/blurer-client";
 import HinterClient from "./lib/hinter-client";
 import { Router as ChromeMessageRouter } from "./lib/chrome-messages";
-import { Coordinates, Rect } from "./dom/rects";
 import { FramePath } from "./content-all/frame-path";
 import { SettingsWatcher } from "./content-all/settings-watcher";
 import { readActiveArea } from "./lib/settings-change";
@@ -62,8 +61,8 @@ chrome.runtime.onMessage.addListener(
         await rectAggregator.handleAllRectsRequest({
           sessionId,
           frameId,
-          currentViewport: new Rect(viewport),
-          frameOffsets: new Coordinates(offsets),
+          currentViewport: viewport,
+          frameOffsets: offsets,
         });
       },
     )

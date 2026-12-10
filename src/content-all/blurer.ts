@@ -1,6 +1,6 @@
 import { sendToRuntime } from "../lib/chrome-messages";
 import { getContentRects } from "../dom/elements";
-import { Rect } from "../dom/rects";
+import { offsets, reverse } from "../dom/rects";
 import { printError } from "../lib/errors";
 import { FramePath } from "./frame-path";
 
@@ -35,12 +35,14 @@ export class BlurerContentAll {
 function buildBlurRect(
   sourceIframe: HTMLIFrameElement,
   originRectJson: RectJSON<"element-border", "layout-viewport"> | null,
-): Rect<"element-border", "layout-viewport"> | null {
+): RectJSON<"element-border", "layout-viewport"> | null {
   if (!originRectJson) return null;
 
   const sourceViewport = getContentRects(sourceIframe)[0];
   if (!sourceViewport) return null;
 
-  const originRect = new Rect({ ...originRectJson, origin: "element-content" });
-  return originRect.offsets(sourceViewport.reverse());
+  return offsets(
+    { ...originRectJson, origin: "element-content" },
+    reverse(sourceViewport),
+  );
 }

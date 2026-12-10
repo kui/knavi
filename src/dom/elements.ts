@@ -1,5 +1,5 @@
 import { map } from "../lib/iters";
-import { Coordinates, Rect } from "./rects";
+import { offsets, resize, reverse } from "./rects";
 import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
@@ -136,7 +136,7 @@ export function applyStyle<E extends HTMLElement>(
 export function applyRect(
   element: HTMLElement,
   // INVARIANT: Origin element(-padding) should be offsetParent.
-  rect: Rect<"element-border", "element-padding">,
+  rect: RectJSON<"element-border", "element-padding">,
 ): HTMLElement {
   applyStyle(element, styleByRect(rect));
   return element;
@@ -144,7 +144,7 @@ export function applyRect(
 
 export function styleByRect(
   // INVARIANT: Origin element(-padding) should be offsetParent.
-  rect: Rect<"element-border", "element-padding">,
+  rect: RectJSON<"element-border", "element-padding">,
 ): Pick<CSSStyleDeclaration, "top" | "left" | "width" | "height"> {
   return {
     top: `${Math.round(rect.y)}px`,
@@ -156,96 +156,102 @@ export function styleByRect(
 
 export function getClientCoordinates(
   element: Element,
-): Coordinates<"element-border", "layout-viewport"> {
-  return new Coordinates({
+): CoordinatesJSON<"element-border", "layout-viewport"> {
+  return {
     type: "element-border",
     origin: "layout-viewport",
     x: element.clientLeft,
     y: element.clientTop,
-  });
+  };
 }
 
 export function getBoundingClientRect(
   element: Element,
-): Rect<"element-border", "layout-viewport"> {
+): RectJSON<"element-border", "layout-viewport"> {
   const { x, y, width, height } = element.getBoundingClientRect();
-  return new Rect({
+  return {
     type: "element-border",
     origin: "layout-viewport",
     x,
     y,
     width,
     height,
-  });
+  };
 }
 
 export function getBoundingClientRectInRootFrame(
   element: Element,
-): Rect<"element-border", "root-viewport"> {
+): RectJSON<"element-border", "root-viewport"> {
   if (window !== window.parent) throw new Error("Not in root frame");
-  return getBoundingClientRect(element).withOrigin("root-viewport");
+  return { ...getBoundingClientRect(element), origin: "root-viewport" };
 }
 
 export function getOffsetsByBorder(
   element: Element,
-): Coordinates<"element-padding", "element-border"> {
-  return new Coordinates({
+): CoordinatesJSON<"element-padding", "element-border"> {
+  return {
     type: "element-padding",
     origin: "element-border",
     x: element.clientLeft,
     y: element.clientTop,
-  });
+  };
 }
 
 export function getClientRects(
   element: Element,
-): Rect<"element-border", "layout-viewport">[] {
+): RectJSON<"element-border", "layout-viewport">[] {
   return [
     ...map(
       element.getClientRects(),
-      ({ x, y, width, height }: DOMRectReadOnly) =>
-        new Rect({
-          type: "element-border",
-          origin: "layout-viewport",
-          x,
-          y,
-          width,
-          height,
-        }),
+      ({
+        x,
+        y,
+        width,
+        height,
+      }: DOMRectReadOnly): RectJSON<"element-border", "layout-viewport"> => ({
+        type: "element-border",
+        origin: "layout-viewport",
+        x,
+        y,
+        width,
+        height,
+      }),
     ),
   ];
 }
 
 export function getPaddingRectFromBorderArea(
   element: Element,
-): Rect<"element-padding", "element-border"> {
-  return new Rect({
+): RectJSON<"element-padding", "element-border"> {
+  return {
     type: "element-padding",
     origin: "element-border",
     x: element.clientLeft,
     y: element.clientTop,
     width: element.clientWidth,
     height: element.clientHeight,
-  });
+  };
 }
 
 export function getPaddingRects(
   element: Element,
-  clientRects: Rect<"element-border", "layout-viewport">[] = getClientRects(
+  clientRects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
     element,
   ),
-): Rect<"element-padding", "layout-viewport">[] {
+): RectJSON<"element-padding", "layout-viewport">[] {
   const paddingRect = getPaddingRectFromBorderArea(element);
-  return clientRects.map((r) => paddingRect.offsets(r.reverse()));
+  return clientRects.map((r) => offsets(paddingRect, reverse(r)));
 }
 
 /* WHY: See this playground for the padding/content-rect edge cases this
  * function accounts for: https://developer.mozilla.org/ja/play?id=DHsQtf%2Bkx53WFGR2KG1novl1TT5ML%2F0VHABLcyh94WFJ5QGkScrEmjxke24Zi62Kjv%2FHXvZWdWHqC7yP */
 export function getContentRects(
   element: HTMLElement,
-  rects: Rect<"element-border", "layout-viewport">[] = getClientRects(element),
+  rects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
+    element,
+  ),
   style: StylePropertyMapReadOnly = element.computedStyleMap(),
-): Rect<"element-content", "layout-viewport">[] {
+): RectJSON<"element-content", "layout-viewport">[] {
   if (rects.length === 0) return [];
 
   const paddingCss = getCSSValuesForEachEdges(style, (s) => `padding-${s}`);
@@ -253,9 +259,10 @@ export function getContentRects(
    * padding to be specified in "em" units. */
   if (everyZeroOrPxUnit(paddingCss)) {
     const resizePx = toResizePx(paddingCss);
-    return getPaddingRects(element, rects).map((r) =>
-      r.resize(resizePx).withType("element-content"),
-    );
+    return getPaddingRects(element, rects).map((r) => ({
+      ...resize(r, resizePx),
+      type: "element-content",
+    }));
   }
 
   console.warn(
@@ -277,9 +284,10 @@ export function getContentRects(
   /* WHY: Computing the exact content-box/border-box rect would require
    * toggling padding to 0, remeasuring, then restoring the element's style;
    * approximate with the padding rect instead. */
-  return getPaddingRects(element, rects).map((rect) =>
-    rect.withType("element-content"),
-  );
+  return getPaddingRects(element, rects).map((rect) => ({
+    ...rect,
+    type: "element-content",
+  }));
 }
 
 const EDGES = ["top", "left", "bottom", "right"] as const;

@@ -1,5 +1,4 @@
 import BlurView from "./blurer-view";
-import { Rect } from "../dom/rects";
 
 if (parent !== window)
   throw Error("This script must be loaded in the root frame.");
@@ -14,6 +13,6 @@ export class BlurerContentRoot {
 
     if (!rect) return;
     // INVARIANT: In the root frame, layout-viewport coordinates equal root-viewport coordinates.
-    this.view.blur(new Rect({ ...rect, origin: "root-viewport" }));
+    this.view.blur({ ...rect, origin: "root-viewport" });
   }
 }

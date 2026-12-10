@@ -1,19 +1,18 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { PointerCrawler } from "../../src/content-all/rect-detector-pointer-crawler.js";
-import { Rect } from "../../src/dom/rects.js";
 
-type R = ReturnType<typeof rect>;
+type R = RectJSON<"element-border", "layout-viewport">;
 
-function rect(x: number, y: number, width: number, height: number) {
-  return new Rect({
+function rect(x: number, y: number, width: number, height: number): R {
+  return {
     type: "element-border",
     origin: "layout-viewport",
     x,
     y,
     width,
     height,
-  });
+  };
 }
 
 function sampledPoints(r: R): [number, number][] {
