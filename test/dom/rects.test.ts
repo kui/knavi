@@ -4,6 +4,7 @@ import {
   bondIfIntersect,
   boundRects,
   intersection,
+  intersectionWithSameType,
   offsets,
   resize,
   reverse,
@@ -131,20 +132,50 @@ void describe("intersection", () => {
     );
   });
 
-  void test("returns null for rects that only touch", () => {
+  void test("returns null for rects that only touch side by side", () => {
     assert.equal(
       intersection("element-border", box(0, 0, 10, 10), box(10, 0, 10, 10)),
       null,
     );
+  });
+
+  void test("returns null for rects that only touch top to bottom", () => {
+    assert.equal(
+      intersection("element-border", box(0, 0, 10, 10), box(0, 10, 10, 10)),
+      null,
+    );
+  });
+
+  void test("returns null for no rects", () => {
+    assert.equal(intersection("element-border"), null);
+  });
+});
+
+void describe("intersectionWithSameType", () => {
+  void test("keeps the type of the first rect", () => {
+    assert.deepEqual(
+      intersectionWithSameType(box(0, 0, 10, 10), box(5, 6, 10, 10)),
+      box(5, 6, 5, 4),
+    );
+  });
+
+  void test("returns null for no rects", () => {
+    assert.equal(intersectionWithSameType(), null);
   });
 });
 
 void describe("boundRects", () => {
   void test("returns the smallest rect containing all rects", () => {
     assert.deepEqual(
-      boundRects(box(0, 0, 10, 10), box(20, 5, 10, 10)),
-      box(0, 0, 30, 15),
+      boundRects(box(3, 4, 10, 10), box(20, 8, 10, 10)),
+      box(3, 4, 27, 14),
     );
+  });
+
+  void test("throws for no rects", () => {
+    assert.throws(() => boundRects(), {
+      message: "rects must not be empty",
+    });
   });
 });
 
