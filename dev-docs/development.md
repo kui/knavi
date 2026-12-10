@@ -3,7 +3,8 @@
 ## Setup
 
 Tool versions are managed by [mise](https://mise.jdx.dev/). Run `mise install`
-and `npm ci` first.
+and `npm ci` first. Also point Git at the hooks in `.githooks/` so the
+pre-commit hook runs: `git config core.hooksPath .githooks`.
 
 ## Build
 
