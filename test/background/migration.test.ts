@@ -72,14 +72,6 @@ void describe("onInstalled", () => {
     assert.equal(getStored(), ".hint {}");
   });
 
-  void test("backfills but skips migration when previousVersion is absent", async () => {
-    const { settings, getStored, wasBackfilled } = makeSettings(".hint {}");
-    await onInstalled({ reason: "update" }, settings);
-
-    assert.ok(wasBackfilled());
-    assert.equal(getStored(), ".hint {}");
-  });
-
   void test("4.2.0 migration is idempotent (skips when data-cycle-key already present)", async () => {
     const original = ".hint::before { content: attr(data-cycle-key); }";
     const { settings, getStored } = makeSettings(original);

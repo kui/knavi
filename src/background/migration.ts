@@ -92,10 +92,9 @@ async function handleInstall(settings: MigrationSettings) {
 
 async function handleUpdate(
   settings: MigrationSettings,
-  previousVersion?: string,
+  previousVersion: string,
 ) {
   await settings.backfillDefaults();
-  if (!previousVersion) return;
   const storage = await settings.getStorage();
   if (isOlderThan400(previousVersion)) await migrate400(storage);
   if (isOlderThan420(previousVersion)) await migrate420(storage);
