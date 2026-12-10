@@ -12,7 +12,7 @@
  * handler only accepts keys whose `key` has a UTF-16 length of 1.
  */
 export function validateHintLetters(hints: string): string | null {
-  const chars = [...hints];
+  const chars = Array.from(hints);
   if (chars.length === 0) return "Hint Letters must not be empty.";
   if (chars.some((c) => /\s/u.test(c)))
     return "Hint Letters must not contain whitespace.";

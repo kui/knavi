@@ -46,7 +46,7 @@ async function hintBatches(
 const hintLetters = fc
   .uniqueArray(
     fc.oneof(
-      fc.constantFrom(..."asdfjkl;ASDF1."),
+      fc.constantFrom(...Array.from("asdfjkl;ASDF1.")),
       fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }),
     ),
     { minLength: 2, maxLength: 30, selector: (c) => c.toLowerCase() },
@@ -56,7 +56,7 @@ const hintLetters = fc
   /* WHY: validateHintLetters accepts letters that look the same in uppercase,
      which the default CSS shows (https://github.com/kui/knavi/issues/239). */
   .filter((letters) => {
-    const shown = [...letters].map((c) => c.toUpperCase());
+    const shown = Array.from(letters).map((c) => c.toUpperCase());
     return (
       shown.every((c) => c.length === 1) && new Set(shown).size === shown.length
     );
@@ -86,7 +86,9 @@ function shortestLengths(base: number, count: number): number[] {
 /** Orders strings by the position of their letters in `letters`. */
 function byLetterOrder(letters: string) {
   const rank = (s: string) =>
-    [...s].map((c) => String.fromCharCode(letters.indexOf(c) + 1)).join("");
+    Array.from(s)
+      .map((c) => String.fromCharCode(letters.indexOf(c) + 1))
+      .join("");
   return (a: string, b: string) =>
     rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0;
 }
@@ -109,7 +111,7 @@ void describe("hint text properties", () => {
         );
         for (const hint of hints) {
           assert.ok(hint.length > 0);
-          assert.ok([...hint].every((c) => letters.includes(c)));
+          assert.ok(Array.from(hint).every((c) => letters.includes(c)));
         }
       }),
     );
@@ -130,7 +132,7 @@ void describe("hint text properties", () => {
   void test("every single letter and doubled letter is used before other hints of two letters", async () => {
     await fc.assert(
       fc.asyncProperty(hintLetters, async (letters) => {
-        const chars = [...letters];
+        const chars = Array.from(letters);
         const hints = (await hintBatches(letters, [chars.length * 2])).flat();
         assert.deepEqual(
           new Set(hints),

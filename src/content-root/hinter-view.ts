@@ -77,15 +77,11 @@ export class HintView {
      * top-layer element resolves `position: absolute` against the initial
      * containing block (the viewport) regardless of the CSS position of the
      * <body> element, so we don't need to compensate for a positioned <body>. */
-    const overlayRect = new Rect({
-      ...vpRect,
-
+    const overlayRect = vpRect
       /* WHY: The "overlay" element overlays the viewport, so "layout-viewport"
        * is treated as an "element-border". */
-      type: "element-border",
-
-      origin: "element-padding",
-    });
+      .withType("element-border")
+      .withOrigin("element-padding");
 
     applyStyle(this.container, {
       position: "absolute",
@@ -236,10 +232,7 @@ export class HintView {
       styleByRect(
         /* WHY: Force set origin because the offsetParent of `this.overlay` is
          * `this.root`, which has no padding. */
-        new Rect({
-          ...newRect,
-          origin: "element-padding",
-        }),
+        newRect.withOrigin("element-padding"),
       ),
     );
   }
@@ -254,7 +247,7 @@ export class HintView {
     applyStyle(
       this.activeOverlay,
       { display: "block" },
-      styleByRect(new Rect({ ...newRect, origin: "element-padding" })),
+      styleByRect(newRect.withOrigin("element-padding")),
     );
   }
 

@@ -22,7 +22,7 @@ function sampledPoints(r: R): [number, number][] {
     points.push([x, y]);
     return {} as Element;
   });
-  void [...crawler.crawl(r)];
+  for (const _ of crawler.crawl(r));
   return points;
 }
 

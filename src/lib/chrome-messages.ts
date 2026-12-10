@@ -216,7 +216,6 @@ export class Router<
   private readonly handlers = new Map<keyof M, MHandler<M, keyof M>>();
 
   // WHY: use the static factories instead of `new Router`.
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
   private constructor() {}
 
   static newRuntimeInstance(): Router<RuntimeMessages, void> {

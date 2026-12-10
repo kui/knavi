@@ -516,7 +516,7 @@ export class World {
     const session = this.rootSession;
     if (session?.hints === null) {
       session.hints = hints;
-      session.input = [...session.input]
+      session.input = Array.from(session.input)
         .filter((l) => hints.includes(l))
         .join("");
     }

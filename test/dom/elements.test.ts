@@ -1,7 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-/* eslint-disable @typescript-eslint/no-empty-function */
 class FakeInput implements EventTarget {
   type = "text";
   disabled = false;
@@ -21,7 +20,6 @@ class FakeTextarea implements EventTarget {
   }
   removeEventListener() {}
 }
-/* eslint-enable @typescript-eslint/no-empty-function */
 class FakeNode {
   readonly parent: FakeNode | null;
   declare assignedSlot?: FakeNode | null;
@@ -147,13 +145,11 @@ void describe("isEditable", () => {
         getAttribute(name: string) {
           return attrs.get(name) ?? null;
         },
-        /* eslint-disable @typescript-eslint/no-empty-function */
         addEventListener() {},
         dispatchEvent() {
           return true;
         },
         removeEventListener() {},
-        /* eslint-enable @typescript-eslint/no-empty-function */
       } as unknown as EventTarget;
     }
 

@@ -1,11 +1,12 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "allowJs": true,
     "erasableSyntaxOnly": true,
     "lib": ["ESNext"],
     "types": ["node"]
   },
-  "include": ["*.ts", "types"],
+  "include": ["*.ts", "*.mjs", "types"],
   "references": [
     { "path": "src/tsconfig.json" },
     { "path": "test/lib/tsconfig.json" },

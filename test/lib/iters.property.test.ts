@@ -66,16 +66,16 @@ void describe("iters", () => {
     fc.assert(
       fc.property(values, threshold, (a, t) => {
         assert.deepEqual(
-          [...iters.filter(a, (e) => e < t)],
+          Array.from(iters.filter(a, (e) => e < t)),
           a.filter((e) => e < t),
         );
         assert.deepEqual(
-          [...iters.map(a, (e) => e * 10)],
+          Array.from(iters.map(a, (e) => e * 10)),
           a.map((e) => e * 10),
         );
         const f = (e: number, index: number) =>
           Array.from({ length: e % 3 }, () => [e, index]);
-        assert.deepEqual([...iters.flatMap(a, f)], a.flatMap(f));
+        assert.deepEqual(Array.from(iters.flatMap(a, f)), a.flatMap(f));
       }),
     );
   });
