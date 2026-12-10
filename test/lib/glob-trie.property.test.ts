@@ -6,7 +6,7 @@ import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 /* WHY: few distinct characters, so that generated patterns often share trie
    nodes and often match. The punctuation is what the pattern syntax or a
    RegExp character class treats specially. */
-const CHARS = [..."ab01/.:()*?[]\\^-"];
+const CHARS = Array.from("ab01/.:()*?[]\\^-");
 const char = fc.constantFrom(...CHARS);
 const input = fc.string({ unit: char, maxLength: 8 });
 

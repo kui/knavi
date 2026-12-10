@@ -217,7 +217,7 @@ export class RectDetector {
       );
       if (!inViewport) return null;
       const clipped = this.cropByParent(element, inViewport);
-      return clipped && new Rect({ ...clipped, type: "element-padding" });
+      return clipped?.withType("element-padding") ?? null;
     });
   }
 
@@ -229,7 +229,7 @@ export class RectDetector {
     const border = Rect.boundRects(...rects);
     // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
     if (!(element instanceof HTMLElement) || element === document.body)
-      return new Rect({ ...border, type: "element-padding" });
+      return border.withType("element-padding");
     const { offsetWidth, offsetHeight } = element;
     if (offsetWidth === 0 || offsetHeight === 0) return null;
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.

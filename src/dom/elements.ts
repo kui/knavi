@@ -183,10 +183,7 @@ export function getBoundingClientRectInRootFrame(
   element: Element,
 ): Rect<"element-border", "root-viewport"> {
   if (window !== window.parent) throw new Error("Not in root frame");
-  return new Rect({
-    ...getBoundingClientRect(element),
-    origin: "root-viewport",
-  });
+  return getBoundingClientRect(element).withOrigin("root-viewport");
 }
 
 export function getOffsetsByBorder(
@@ -256,8 +253,8 @@ export function getContentRects(
    * padding to be specified in "em" units. */
   if (everyZeroOrPxUnit(paddingCss)) {
     const resizePx = toResizePx(paddingCss);
-    return getPaddingRects(element, rects).map(
-      (r) => new Rect({ ...r.resize(resizePx), type: "element-content" }),
+    return getPaddingRects(element, rects).map((r) =>
+      r.resize(resizePx).withType("element-content"),
     );
   }
 
@@ -280,8 +277,8 @@ export function getContentRects(
   /* WHY: Computing the exact content-box/border-box rect would require
    * toggling padding to 0, remeasuring, then restoring the element's style;
    * approximate with the padding rect instead. */
-  return getPaddingRects(element, rects).map(
-    (rect) => new Rect({ ...rect, type: "element-content" }),
+  return getPaddingRects(element, rects).map((rect) =>
+    rect.withType("element-content"),
   );
 }
 

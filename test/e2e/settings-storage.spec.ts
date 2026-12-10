@@ -25,7 +25,7 @@ async function expectHintLetters(page: Page, letters: string): Promise<void> {
       const first = page.locator(".hint").first();
       await expect(first).toBeVisible({ timeout: 500 });
       const label = (await first.getAttribute("data-hint")) ?? "";
-      expect([...label].every((c) => letters.includes(c))).toBe(true);
+      expect(Array.from(label).every((c) => letters.includes(c))).toBe(true);
       for (const c of label) await page.keyboard.press(c);
       await expect(page.locator(".hint[data-state='hit']")).toHaveCount(1, {
         timeout: 500,
@@ -54,7 +54,7 @@ async function expectHintsStyled(
       const first = page.locator(".hint").first();
       await expect(first).toBeVisible({ timeout: 500 });
       const label = (await first.getAttribute("data-hint")) ?? "";
-      expect([...label].every((c) => letters.includes(c))).toBe(true);
+      expect(Array.from(label).every((c) => letters.includes(c))).toBe(true);
       await expect(page.locator("#overlay").first()).toHaveCSS(
         "background-color",
         overlayColor,

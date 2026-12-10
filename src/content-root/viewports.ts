@@ -17,6 +17,7 @@ export const layout = {
     };
   },
   rect(): Rect<"layout-viewport", "initial-containing-block"> {
-    return new Rect({ ...this.offsets(), ...this.sizes() });
+    const { type, origin, x, y } = this.offsets();
+    return new Rect({ type, origin, x, y, ...this.sizes() });
   },
 };

@@ -385,7 +385,6 @@ function dispatchMouseEvent(
     ctrlKey: options.ctrlKey,
     shiftKey: options.shiftKey,
     altKey: options.altKey,
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
     metaKey: options.metaKey || options.ctrlKey,
   });
   if (!element.dispatchEvent(event)) console.debug("canceled", type);

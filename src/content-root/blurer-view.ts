@@ -39,18 +39,18 @@ export default class BlurView {
     /* WHY: The coordinates of the <body> element may need to be used as the offset of the
      * "container" depending on the CSS position of the <body> element. See
      * https://developer.mozilla.org/en-US/docs/Web/CSS/position#absolute_positioning */
-    const bodyOffsets: Coordinates<"element-padding", "root-viewport"> =
+    const bodyPadding: Rect<"element-padding", "layout-viewport"> | undefined =
       getComputedStyle(body).position === "static"
-        ? new Coordinates({
-            type: "element-padding",
-            origin: "root-viewport",
-            x: 0,
-            y: 0,
-          })
-        : new Coordinates({
-            ...getPaddingRects(body)[0],
-            origin: "root-viewport",
-          });
+        ? undefined
+        : getPaddingRects(body)[0];
+    const bodyOffsets: Coordinates<"element-padding", "root-viewport"> =
+      bodyPadding?.withOrigin("root-viewport") ??
+      new Coordinates({
+        type: "element-padding",
+        origin: "root-viewport",
+        x: 0,
+        y: 0,
+      });
 
     applyRect(this.overlay, rect.offsets(bodyOffsets));
     body.insertBefore(this.overlay, body.firstChild);

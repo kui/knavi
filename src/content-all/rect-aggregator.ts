@@ -179,7 +179,7 @@ export class RectAggregatorContentAll {
       sessionId,
       targetPath: childPath,
       viewport: iframeViewport,
-      offsets: { ...contentRect, type: "layout-viewport" as const },
+      offsets: contentRect.withType("layout-viewport"),
     }).catch(printError);
   }
 

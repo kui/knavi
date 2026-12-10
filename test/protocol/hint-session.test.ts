@@ -176,7 +176,9 @@ function assertSettled(w: World) {
   );
   if (w.view.started) {
     assert.deepEqual(
-      [...new Set(w.view.targets.map((t) => t.id.frameId))].sort(),
+      [...new Set(w.view.targets.map((t) => t.id.frameId))].sort(
+        (a, b) => a - b,
+      ),
       w.frames.map((f) => f.frameId),
       "every frame's rects reach content-root",
     );

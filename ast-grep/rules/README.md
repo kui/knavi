@@ -44,8 +44,8 @@ Enforces that every source-code comment either
 
 - prefixes its body with one of `WHY:` / `HACK:` / `SAFETY:` / `INVARIANT:`, or
 - is a JSDoc block (`/** ... */`, TypeScript only), or
-- is a tooling directive (`eslint-*`, `ts-*`, `@ts-*`, `biome-*`, `prettier-*`,
-  `deno-*`, `c8`, `istanbul`, `v8`, `shellcheck`), a region marker
+- is a tooling directive (`eslint-*`, `oxlint-*`, `ts-*`, `@ts-*`, `biome-*`,
+  `prettier-*`, `deno-*`, `c8`, `istanbul`, `v8`, `shellcheck`), a region marker
   (`#region` / `#endregion`), a shebang (`#!`, bash), or an IE conditional
   (`<!--[if ...]`, HTML).
 

@@ -35,6 +35,18 @@ export class Coordinates<
       y: -this.y,
     });
   }
+
+  withType<NewType extends CoordinateType>(
+    type: NewType,
+  ): Coordinates<NewType, Origin> {
+    return new Coordinates({ type, origin: this.origin, x: this.x, y: this.y });
+  }
+
+  withOrigin<NewOrigin extends CoordinateType>(
+    origin: NewOrigin,
+  ): Coordinates<Type, NewOrigin> {
+    return new Coordinates({ type: this.type, origin, x: this.x, y: this.y });
+  }
 }
 
 /**
@@ -132,6 +144,20 @@ export class Rect<Type extends CoordinateType, Origin extends CoordinateType>
       width: this.width,
       height: this.height,
     });
+  }
+
+  override withType<NewType extends CoordinateType>(
+    type: NewType,
+  ): Rect<NewType, Origin> {
+    const { origin, x, y, width, height } = this;
+    return new Rect({ type, origin, x, y, width, height });
+  }
+
+  override withOrigin<NewOrigin extends CoordinateType>(
+    origin: NewOrigin,
+  ): Rect<Type, NewOrigin> {
+    const { type, x, y, width, height } = this;
+    return new Rect({ type, origin, x, y, width, height });
   }
 
   /**

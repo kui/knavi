@@ -18,8 +18,9 @@ Load `build/` with "Load unpacked" on `chrome://extensions` (Developer mode).
 
 ## Checks
 
-- `npm run lint`: ESLint, Prettier, `tsc`, the changelog fragment check, and
-  ast-grep. `npm run fix` applies the ESLint and Prettier fixes.
+- `npm run lint`: oxlint (with type-aware rules), Prettier, `tsc`, the changelog
+  fragment check, and ast-grep. `npm run fix` applies the oxlint and Prettier
+  fixes.
 - `npm run test`: unit tests under `test/` (except `test/e2e/`), run with
   `node:test`.
 - `npm run check`: both of the above, as CI runs them.
