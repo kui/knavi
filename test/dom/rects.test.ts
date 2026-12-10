@@ -1,6 +1,39 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { offsets, resize, reverse } from "../../src/dom/rects.js";
+import {
+  bondIfIntersect,
+  boundRects,
+  intersection,
+  offsets,
+  resize,
+  reverse,
+} from "../../src/dom/rects.js";
+
+// WHY: Node has no DOMRectReadOnly; the helpers only use fromRect and its edges.
+globalThis.DOMRectReadOnly ??= {
+  fromRect: ({ x = 0, y = 0, width = 0, height = 0 } = {}) => ({
+    left: x,
+    top: y,
+    right: x + width,
+    bottom: y + height,
+  }),
+} as unknown as typeof DOMRectReadOnly;
+
+function box(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): RectJSON<"element-border", "layout-viewport"> {
+  return {
+    type: "element-border",
+    origin: "layout-viewport",
+    x,
+    y,
+    width,
+    height,
+  };
+}
 
 const rect: RectJSON<"element-border", "layout-viewport"> = {
   type: "element-border",
@@ -80,5 +113,56 @@ void describe("resize", () => {
         height: 36,
       },
     );
+  });
+});
+
+void describe("intersection", () => {
+  void test("returns the overlap with the given type", () => {
+    assert.deepEqual(
+      intersection("element-padding", box(0, 0, 10, 10), box(5, 6, 10, 10)),
+      {
+        type: "element-padding",
+        origin: "layout-viewport",
+        x: 5,
+        y: 6,
+        width: 5,
+        height: 4,
+      },
+    );
+  });
+
+  void test("returns null for rects that only touch", () => {
+    assert.equal(
+      intersection("element-border", box(0, 0, 10, 10), box(10, 0, 10, 10)),
+      null,
+    );
+  });
+});
+
+void describe("boundRects", () => {
+  void test("returns the smallest rect containing all rects", () => {
+    assert.deepEqual(
+      boundRects(box(0, 0, 10, 10), box(20, 5, 10, 10)),
+      box(0, 0, 30, 15),
+    );
+  });
+});
+
+void describe("bondIfIntersect", () => {
+  void test("merges into the first rect it intersects", () => {
+    const rects = [box(100, 0, 10, 10), box(0, 0, 10, 10), box(5, 5, 10, 10)];
+    assert.deepEqual(bondIfIntersect(box(8, 8, 4, 4), rects), [
+      box(100, 0, 10, 10),
+      box(0, 0, 12, 12),
+      box(5, 5, 10, 10),
+    ]);
+  });
+
+  void test("appends when it intersects none", () => {
+    const rects = [box(0, 0, 10, 10)];
+    assert.deepEqual(bondIfIntersect(box(20, 20, 5, 5), rects), [
+      box(0, 0, 10, 10),
+      box(20, 20, 5, 5),
+    ]);
   });
 });

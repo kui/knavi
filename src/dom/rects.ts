@@ -31,7 +31,6 @@ export function offsets<
   return { ...target, origin: c.type, x: target.x - c.x, y: target.y - c.y };
 }
 
-/** Swaps the type and the origin: the origin as seen from `target`. */
 export function reverse<
   Type extends CoordinateType,
   Origin extends CoordinateType,
