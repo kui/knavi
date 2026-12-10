@@ -1,211 +1,162 @@
 import { map } from "../lib/iters";
 
-export class Coordinates<
+/**
+ * Moves the origin of `target` to the type of `c`, where `c` is relative to
+ * the current origin of `target`.
+ */
+export function offsets<
   Type extends CoordinateType,
   Origin extends CoordinateType,
-> implements CoordinatesJSON<Type, Origin> {
-  readonly type: Type;
-  readonly origin: Origin;
-  readonly x: number;
-  readonly y: number;
+  NewOrigin extends CoordinateType,
+>(
+  target: RectJSON<Type, Origin>,
+  c: CoordinatesJSON<NewOrigin, Origin>,
+): RectJSON<Type, NewOrigin>;
+export function offsets<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+  NewOrigin extends CoordinateType,
+>(
+  target: CoordinatesJSON<Type, Origin>,
+  c: CoordinatesJSON<NewOrigin, Origin>,
+): CoordinatesJSON<Type, NewOrigin>;
+export function offsets<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+  NewOrigin extends CoordinateType,
+>(
+  target: CoordinatesJSON<Type, Origin>,
+  c: CoordinatesJSON<NewOrigin, Origin>,
+): CoordinatesJSON<Type, NewOrigin> {
+  return { ...target, origin: c.type, x: target.x - c.x, y: target.y - c.y };
+}
 
-  constructor(json: CoordinatesJSON<Type, Origin>) {
-    this.type = json.type;
-    this.origin = json.origin;
-    this.x = json.x;
-    this.y = json.y;
-  }
+export function reverse<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(target: RectJSON<Type, Origin>): RectJSON<Origin, Type>;
+export function reverse<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(target: CoordinatesJSON<Type, Origin>): CoordinatesJSON<Origin, Type>;
+export function reverse<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(target: CoordinatesJSON<Type, Origin>): CoordinatesJSON<Origin, Type> {
+  return {
+    ...target,
+    type: target.origin,
+    origin: target.type,
+    x: -target.x,
+    y: -target.y,
+  };
+}
 
-  offsets<NewOrigin extends CoordinateType>(
-    c: Coordinates<NewOrigin, Origin>,
-  ): Coordinates<Type, NewOrigin> {
-    return new Coordinates({
-      type: this.type,
-      origin: c.type,
-      x: this.x - c.x,
-      y: this.y - c.y,
-    });
-  }
+export function intersectionWithSameType<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(...rects: RectJSON<Type, Origin>[]): RectJSON<Type, Origin> | null {
+  if (rects.length === 0) return null;
+  return intersection(rects[0].type, ...rects);
+}
 
-  reverse(): Coordinates<Origin, Type> {
-    return new Coordinates({
-      type: this.origin,
-      origin: this.type,
-      x: -this.x,
-      y: -this.y,
-    });
-  }
+/** Returns null if the rects don't intersect. */
+export function intersection<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(
+  type: Type,
+  ...rects: RectJSON<CoordinateType, Origin>[]
+): RectJSON<Type, Origin> | null {
+  if (rects.length === 0) return null;
 
-  withType<NewType extends CoordinateType>(
-    type: NewType,
-  ): Coordinates<NewType, Origin> {
-    return new Coordinates({ type, origin: this.origin, x: this.x, y: this.y });
-  }
+  const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
+  const left = Math.max(...map(domRects, (r) => r.left));
+  const right = Math.min(...map(domRects, (r) => r.right));
+  const top = Math.max(...map(domRects, (r) => r.top));
+  const bottom = Math.min(...map(domRects, (r) => r.bottom));
 
-  withOrigin<NewOrigin extends CoordinateType>(
-    origin: NewOrigin,
-  ): Coordinates<Type, NewOrigin> {
-    return new Coordinates({ type: this.type, origin, x: this.x, y: this.y });
-  }
+  if (left >= right || top >= bottom) return null;
+  return {
+    type,
+    origin: rects[0].origin,
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  };
+}
+
+export function boundRects<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(...rects: RectJSON<Type, Origin>[]): RectJSON<Type, Origin> {
+  if (rects.length === 0) throw new Error("rects must not be empty");
+
+  const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
+  const left = Math.min(...map(domRects, (r) => r.left));
+  const right = Math.max(...map(domRects, (r) => r.right));
+  const top = Math.min(...map(domRects, (r) => r.top));
+  const bottom = Math.max(...map(domRects, (r) => r.bottom));
+
+  return {
+    type: rects[0].type,
+    origin: rects[0].origin,
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  };
 }
 
 /**
- * A Rect that is relative to the origin.
- * The coordinates (x, y) indicate the top-left corner of the rect.
+ * Resize the rect by the given sides.
+ * Positive value means expanding the rect, negative value means shrinking it.
  */
-export class Rect<Type extends CoordinateType, Origin extends CoordinateType>
-  extends Coordinates<Type, Origin>
-  implements RectJSON<Type, Origin>
-{
-  readonly width: number;
-  readonly height: number;
-
-  constructor(json: RectJSON<Type, Origin>) {
-    super(json);
-    this.width = json.width;
-    this.height = json.height;
-  }
-
-  static intersectionWithSameType<
-    Type extends CoordinateType,
-    Origin extends CoordinateType,
-  >(...rects: RectJSON<Type, Origin>[]): Rect<Type, Origin> | null {
-    if (rects.length === 0) return null;
-    return Rect.intersection(rects[0].type, ...rects);
-  }
-
-  /** Returns null if the rects don't intersect. */
-  static intersection<
-    Type extends CoordinateType,
-    Origin extends CoordinateType,
-  >(
-    type: Type,
-    ...rects: RectJSON<CoordinateType, Origin>[]
-  ): Rect<Type, Origin> | null {
-    if (rects.length === 0) return null;
-
-    const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
-    const left = Math.max(...map(domRects, (r) => r.left));
-    const right = Math.min(...map(domRects, (r) => r.right));
-    const top = Math.max(...map(domRects, (r) => r.top));
-    const bottom = Math.min(...map(domRects, (r) => r.bottom));
-
-    if (left >= right || top >= bottom) return null;
-    return new Rect({
-      type,
-      origin: rects[0].origin,
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-    });
-  }
-
-  static boundRects<Type extends CoordinateType, Origin extends CoordinateType>(
-    ...rects: RectJSON<Type, Origin>[]
-  ): Rect<Type, Origin> {
-    if (rects.length === 0) throw new Error("rects must not be empty");
-
-    const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
-    const left = Math.min(...map(domRects, (r) => r.left));
-    const right = Math.max(...map(domRects, (r) => r.right));
-    const top = Math.min(...map(domRects, (r) => r.top));
-    const bottom = Math.max(...map(domRects, (r) => r.bottom));
-
-    return new Rect({
-      type: rects[0].type,
-      origin: rects[0].origin,
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-    });
-  }
-
-  offsets<NewOrigin extends CoordinateType>(
-    c: CoordinatesJSON<NewOrigin, Origin>,
-  ): Rect<Type, NewOrigin> {
-    return new Rect({
-      type: this.type,
-      origin: c.type,
-      x: this.x - c.x,
-      y: this.y - c.y,
-      width: this.width,
-      height: this.height,
-    });
-  }
-
-  reverse(): Rect<Origin, Type> {
-    return new Rect({
-      type: this.origin,
-      origin: this.type,
-      x: -this.x,
-      y: -this.y,
-      width: this.width,
-      height: this.height,
-    });
-  }
-
-  override withType<NewType extends CoordinateType>(
-    type: NewType,
-  ): Rect<NewType, Origin> {
-    const { origin, x, y, width, height } = this;
-    return new Rect({ type, origin, x, y, width, height });
-  }
-
-  override withOrigin<NewOrigin extends CoordinateType>(
-    origin: NewOrigin,
-  ): Rect<Type, NewOrigin> {
-    const { type, x, y, width, height } = this;
-    return new Rect({ type, origin, x, y, width, height });
-  }
-
-  /**
-   * Resize the rect by the given sides.
-   * Positive value means expanding the rect, negative value means shrinking it.
-   */
-  resize(
-    arg:
-      | {
-          top: number;
-          right: number;
-          bottom: number;
-          left: number;
-        }
-      | number,
-  ): Rect<Type, Origin> {
-    let edges: { top: number; right: number; bottom: number; left: number };
-    if (typeof arg === "number") {
-      edges = { top: arg, right: arg, bottom: arg, left: arg };
-    } else {
-      edges = arg;
-    }
-    return new Rect({
-      type: this.type,
-      origin: this.origin,
-      x: this.x - edges.left,
-      y: this.y - edges.top,
-      width: this.width + edges.left + edges.right,
-      height: this.height + edges.top + edges.bottom,
-    });
-  }
-
-  /**
-   * Returns rects bonded with the receiver rect if it intersects one of them,
-   * otherwise the receiver rect is just appended to the given rects.
-   */
-  bondIfIntersect(rects: Rect<Type, Origin>[]): Rect<Type, Origin>[] {
-    const newRects: Rect<Type, Origin>[] = [...rects];
-    let isIntersected = false;
-    for (const rect of rects) {
-      const intersection = Rect.intersectionWithSameType(this, rect);
-      if (intersection) {
-        isIntersected = true;
-        newRects.splice(newRects.indexOf(rect), 1, Rect.boundRects(this, rect));
-        break;
+export function resize<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(
+  rect: RectJSON<Type, Origin>,
+  arg:
+    | {
+        top: number;
+        right: number;
+        bottom: number;
+        left: number;
       }
-    }
-    if (!isIntersected) newRects.push(this);
-    return newRects;
-  }
+    | number,
+): RectJSON<Type, Origin> {
+  const edges =
+    typeof arg === "number"
+      ? { top: arg, right: arg, bottom: arg, left: arg }
+      : arg;
+  return {
+    type: rect.type,
+    origin: rect.origin,
+    x: rect.x - edges.left,
+    y: rect.y - edges.top,
+    width: rect.width + edges.left + edges.right,
+    height: rect.height + edges.top + edges.bottom,
+  };
+}
+
+/**
+ * Returns `rects` with `rect` bonded to the first one it intersects,
+ * otherwise `rects` with `rect` appended.
+ */
+export function bondIfIntersect<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+>(
+  rect: RectJSON<Type, Origin>,
+  rects: RectJSON<Type, Origin>[],
+): RectJSON<Type, Origin>[] {
+  const newRects = [...rects];
+  const index = rects.findIndex(
+    (r) => intersectionWithSameType(rect, r) !== null,
+  );
+  if (index === -1) newRects.push(rect);
+  else newRects.splice(index, 1, boundRects(rect, rects[index]));
+  return newRects;
 }

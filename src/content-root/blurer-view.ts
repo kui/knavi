@@ -4,7 +4,7 @@ import {
   applyStyle,
   getPaddingRects,
 } from "../dom/elements";
-import { Coordinates, Rect } from "../dom/rects";
+import { offsets } from "../dom/rects";
 
 const ANIMATION_DURATION_MS = 400;
 
@@ -30,7 +30,7 @@ export default class BlurView {
     if (body.contains(this.overlay)) body.removeChild(this.overlay);
   }
 
-  blur(rect: Rect<"element-border", "root-viewport">) {
+  blur(rect: RectJSON<"element-border", "root-viewport">) {
     const body = document.body;
     if (!body) return;
 
@@ -39,20 +39,20 @@ export default class BlurView {
     /* WHY: The coordinates of the <body> element may need to be used as the offset of the
      * "container" depending on the CSS position of the <body> element. See
      * https://developer.mozilla.org/en-US/docs/Web/CSS/position#absolute_positioning */
-    const bodyPadding: Rect<"element-padding", "layout-viewport"> | undefined =
+    const bodyPadding:
+      RectJSON<"element-padding", "layout-viewport"> | undefined =
       getComputedStyle(body).position === "static"
         ? undefined
         : getPaddingRects(body)[0];
-    const bodyOffsets: Coordinates<"element-padding", "root-viewport"> =
-      bodyPadding?.withOrigin("root-viewport") ??
-      new Coordinates({
+    const bodyOffsets: CoordinatesJSON<"element-padding", "root-viewport"> =
+      (bodyPadding && { ...bodyPadding, origin: "root-viewport" }) ?? {
         type: "element-padding",
         origin: "root-viewport",
         x: 0,
         y: 0,
-      });
+      };
 
-    applyRect(this.overlay, rect.offsets(bodyOffsets));
+    applyRect(this.overlay, offsets(rect, bodyOffsets));
     body.insertBefore(this.overlay, body.firstChild);
 
     const animation = this.overlay.animate(

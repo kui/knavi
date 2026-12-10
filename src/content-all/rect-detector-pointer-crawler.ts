@@ -1,5 +1,4 @@
 import { Timers } from "../lib/metrics";
-import { Rect } from "../dom/rects";
 import { shadowRootOf } from "../dom/shadow-roots";
 
 const MIN_POINT_SPACING_PX = 4;
@@ -13,7 +12,7 @@ export class PointerCrawler {
   constructor(private readonly hitTest: HitTest = elementFromPointComposed) {}
 
   *crawl(
-    crawlArea: Rect<CoordinateType, "layout-viewport">,
+    crawlArea: RectJSON<CoordinateType, "layout-viewport">,
   ): Generator<Element | null> {
     const alreadyCrawled = new Set<Element | null>();
     for (const [x, y] of samplePoints(crawlArea)) {
@@ -42,7 +41,7 @@ function* samplePoints({
   y,
   width,
   height,
-}: Rect<CoordinateType, "layout-viewport">): Generator<[number, number]> {
+}: RectJSON<CoordinateType, "layout-viewport">): Generator<[number, number]> {
   const cx = x + width / 2;
   const cy = y + height / 2;
   yield [cx, cy];

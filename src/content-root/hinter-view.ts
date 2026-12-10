@@ -1,6 +1,6 @@
 import { Z_INDEX_OFFSET, applyStyle, styleByRect } from "../dom/elements";
 import { flatMap } from "../lib/iters";
-import { Rect } from "../dom/rects";
+import { boundRects } from "../dom/rects";
 import * as vp from "./viewports";
 
 const CONTAINER_ID = "com-github-kui-knavi-container";
@@ -77,11 +77,13 @@ export class HintView {
      * top-layer element resolves `position: absolute` against the initial
      * containing block (the viewport) regardless of the CSS position of the
      * <body> element, so we don't need to compensate for a positioned <body>. */
-    const overlayRect = vpRect
+    const overlayRect: RectJSON<"element-border", "element-padding"> = {
+      ...vpRect,
       /* WHY: The "overlay" element overlays the viewport, so "layout-viewport"
        * is treated as an "element-border". */
-      .withType("element-border")
-      .withOrigin("element-padding");
+      type: "element-border",
+      origin: "element-padding",
+    };
 
     applyStyle(this.container, {
       position: "absolute",
@@ -216,8 +218,7 @@ export class HintView {
   private moveOverlay() {
     const hintedRects = [
       ...flatMap(this.hints!.all(), ({ hinted }) => {
-        if (hinted.state === "disabled") return [];
-        return hinted.rects.map((r) => new Rect(r));
+        return hinted.state === "disabled" ? [] : hinted.rects;
       }),
     ];
     if (hintedRects.length === 0) {
@@ -225,14 +226,14 @@ export class HintView {
       return;
     }
 
-    const newRect = Rect.boundRects(...hintedRects);
+    const newRect = boundRects(...hintedRects);
     applyStyle(
       this.overlay,
       { display: "block" },
       styleByRect(
         /* WHY: Force set origin because the offsetParent of `this.overlay` is
          * `this.root`, which has no padding. */
-        newRect.withOrigin("element-padding"),
+        { ...newRect, origin: "element-padding" },
       ),
     );
   }
@@ -243,11 +244,11 @@ export class HintView {
       return;
     }
 
-    const newRect = Rect.boundRects(...hitTarget.rects);
+    const newRect = boundRects(...hitTarget.rects);
     applyStyle(
       this.activeOverlay,
       { display: "block" },
-      styleByRect(newRect.withOrigin("element-padding")),
+      styleByRect({ ...newRect, origin: "element-padding" }),
     );
   }
 

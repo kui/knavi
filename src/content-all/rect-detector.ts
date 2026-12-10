@@ -9,10 +9,10 @@ import { labelsForHiddenControl, labelsOf } from "../dom/labels";
 import { filter, first, flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
-import { Rect } from "../dom/rects";
+import { boundRects, intersection, offsets, resize } from "../dom/rects";
 
 interface ElementRect {
-  rect: Rect<"element-border", "layout-viewport">;
+  rect: RectJSON<"element-border", "layout-viewport">;
   /**
    * A phantom rect is not originally in the DOM tree (e.g. the clickable
    * area of an <area> element), so it should skip the isPointable check that
@@ -47,21 +47,21 @@ interface ClipAxes {
 export class RectDetector {
   private readonly cache = new Cache<
     Element,
-    Rect<"element-border", "actual-viewport">[]
+    RectJSON<"element-border", "actual-viewport">[]
   >();
   private readonly clipRectCache = new Cache<
     Element,
-    Rect<"element-padding", "layout-viewport"> | null
+    RectJSON<"element-padding", "layout-viewport"> | null
   >();
   private readonly pointerCrawler = new PointerCrawler();
 
   private readonly timers = new Timers("RectDetector");
 
   constructor(
-    private readonly viewport: Rect<"actual-viewport", "layout-viewport">,
+    private readonly viewport: RectJSON<"actual-viewport", "layout-viewport">,
     private readonly clientRectsFetcher: CachedFetcher<
       Element,
-      Rect<"element-border", "layout-viewport">[]
+      RectJSON<"element-border", "layout-viewport">[]
     >,
     private readonly styleFetcher: CachedFetcher<
       Element,
@@ -69,7 +69,7 @@ export class RectDetector {
     >,
   ) {}
 
-  detect(e: Element): Rect<"element-border", "actual-viewport">[] {
+  detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
     return this.cache.getOr(e, (e) => {
       const rects = this.detectVisibles(e);
       if (rects.length > 0) return rects;
@@ -79,7 +79,7 @@ export class RectDetector {
 
   private detectVisibles(
     element: Element,
-  ): Rect<"element-border", "actual-viewport">[] {
+  ): RectJSON<"element-border", "actual-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
     // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
     const visibilityTarget =
@@ -95,12 +95,17 @@ export class RectDetector {
     return [
       ...flatMap(
         this.getClientRects(element),
-        ({ rect, isPhantom }): Rect<"element-border", "actual-viewport">[] => {
+        ({
+          rect,
+          isPhantom,
+        }): RectJSON<"element-border", "actual-viewport">[] => {
           if (isSmallRect(rect)) return [];
 
           timerEnd = this.timers.start("viewport intersection");
-          let croppedRect: Rect<"element-border", "layout-viewport"> | null =
-            Rect.intersection("element-border", rect, this.viewport);
+          let croppedRect: RectJSON<
+            "element-border",
+            "layout-viewport"
+          > | null = intersection("element-border", rect, this.viewport);
           timerEnd();
           if (!croppedRect || isSmallRect(croppedRect)) return [];
 
@@ -115,7 +120,7 @@ export class RectDetector {
             Boolean(isPhantom) || this.isPointable(element, croppedRect);
           timerEnd();
           if (!isPointable) return [];
-          return [croppedRect.offsets(this.viewport)];
+          return [offsets(croppedRect, this.viewport)];
         },
       ),
     ];
@@ -130,8 +135,8 @@ export class RectDetector {
 
   private cropByParent(
     element: Element,
-    rect: Rect<"element-border", "layout-viewport">,
-  ): Rect<"element-border", "layout-viewport"> | null {
+    rect: RectJSON<"element-border", "layout-viewport">,
+  ): RectJSON<"element-border", "layout-viewport"> | null {
     if (element === document.body || element === document.documentElement)
       return rect;
 
@@ -176,7 +181,7 @@ export class RectDetector {
     const clipRect = this.clipRectOf(parent, clipAxes);
     if (!clipRect) return null;
 
-    const cropped = Rect.intersection("element-border", rect, clipRect);
+    const cropped = intersection("element-border", rect, clipRect);
     if (!cropped || isSmallRect(cropped)) return null;
     return cropped;
   }
@@ -206,49 +211,49 @@ export class RectDetector {
   private clipRectOf(
     element: Element,
     clipAxes: ClipAxes,
-  ): Rect<"element-padding", "layout-viewport"> | null {
+  ): RectJSON<"element-padding", "layout-viewport"> | null {
     return this.clipRectCache.getOr(element, (element) => {
       const clipEdge = this.clipEdgeOf(element);
       if (!clipEdge) return null;
-      const inViewport = Rect.intersection(
+      const inViewport = intersection(
         "element-border",
         extendToViewport(clipEdge, this.viewport, clipAxes),
         this.viewport,
       );
       if (!inViewport) return null;
       const clipped = this.cropByParent(element, inViewport);
-      return clipped?.withType("element-padding") ?? null;
+      return clipped && { ...clipped, type: "element-padding" };
     });
   }
 
   private clipEdgeOf(
     element: Element,
-  ): Rect<"element-padding", "layout-viewport"> | null {
+  ): RectJSON<"element-padding", "layout-viewport"> | null {
     const rects = this.clientRectsFetcher.get(element);
     if (rects.length === 0) return null;
-    const border = Rect.boundRects(...rects);
+    const border = boundRects(...rects);
     // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
     if (!(element instanceof HTMLElement) || element === document.body)
-      return border.withType("element-padding");
+      return { ...border, type: "element-padding" };
     const { offsetWidth, offsetHeight } = element;
     if (offsetWidth === 0 || offsetHeight === 0) return null;
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
     const sx = border.width / offsetWidth;
     const sy = border.height / offsetHeight;
     const edge = this.localClipEdgeOf(element);
-    return new Rect({
+    return {
       type: "element-padding",
       origin: "layout-viewport",
       x: border.x + edge.x * sx,
       y: border.y + edge.y * sy,
       width: edge.width * sx,
       height: edge.height * sy,
-    });
+    };
   }
 
   private localClipEdgeOf(
     element: HTMLElement,
-  ): Rect<"element-padding", "element-border"> {
+  ): RectJSON<"element-padding", "element-border"> {
     const padding = getPaddingRectFromBorderArea(element);
     const style = this.styleFetcher.get(element);
     const overflows = [
@@ -263,30 +268,30 @@ export class RectDetector {
     const { box, length } = parseOverflowClipMargin(
       style.get("overflow-clip-margin")!.toString(),
     );
-    return this.visualBoxOf(element, box, padding).resize(length);
+    return resize(this.visualBoxOf(element, box, padding), length);
   }
 
   private visualBoxOf(
     element: HTMLElement,
     box: VisualBox,
-    padding: Rect<"element-padding", "element-border">,
-  ): Rect<"element-padding", "element-border"> {
+    padding: RectJSON<"element-padding", "element-border">,
+  ): RectJSON<"element-padding", "element-border"> {
     switch (box) {
       case "padding-box":
         return padding;
       case "border-box":
-        return new Rect({
+        return {
           type: "element-padding",
           origin: "element-border",
           x: 0,
           y: 0,
           width: element.offsetWidth,
           height: element.offsetHeight,
-        });
+        };
       case "content-box": {
         // WHY: computedStyleMap() keeps percentage paddings unresolved; getComputedStyle() resolves them to px.
         const style = getComputedStyle(element);
-        return padding.resize({
+        return resize(padding, {
           top: -parseFloat(style.paddingTop),
           right: -parseFloat(style.paddingRight),
           bottom: -parseFloat(style.paddingBottom),
@@ -298,7 +303,7 @@ export class RectDetector {
 
   private isPointable(
     element: Element,
-    rect: Rect<"element-border", "layout-viewport">,
+    rect: RectJSON<"element-border", "layout-viewport">,
   ) {
     const targets = [element, ...labelsOf(element)];
     for (const e of this.pointerCrawler.crawl(rect)) {
@@ -314,18 +319,18 @@ export class RectDetector {
 }
 
 function extendToViewport(
-  rect: Rect<"element-padding", "layout-viewport">,
-  viewport: Rect<"actual-viewport", "layout-viewport">,
+  rect: RectJSON<"element-padding", "layout-viewport">,
+  viewport: RectJSON<"actual-viewport", "layout-viewport">,
   { x, y }: ClipAxes,
-): Rect<"element-padding", "layout-viewport"> {
-  return new Rect({
+): RectJSON<"element-padding", "layout-viewport"> {
+  return {
     type: rect.type,
     origin: rect.origin,
     x: x ? rect.x : viewport.x,
     y: y ? rect.y : viewport.y,
     width: x ? rect.width : viewport.width,
     height: y ? rect.height : viewport.height,
-  });
+  };
 }
 
 /**
@@ -370,7 +375,7 @@ function imageOfArea(element: HTMLAreaElement): Element | null {
 
 function getAreaRects(
   element: HTMLAreaElement,
-): Rect<"element-border", "layout-viewport">[] {
+): RectJSON<"element-border", "layout-viewport">[] {
   const img = imageOfArea(element);
   if (!img) return [];
 
@@ -389,27 +394,27 @@ function getAreaRects(
     const [x, y, r] = coords;
     const d = r / Math.sqrt(2);
     return [
-      new Rect({
+      {
         type: "element-border",
         origin: "layout-viewport",
         x: x - d + imgRect.x,
         y: y - d + imgRect.y,
         width: 2 * d,
         height: 2 * d,
-      }),
+      },
     ];
   }
   if (element.shape === "rect") {
     const [x1, y1, x2, y2] = coords;
     return [
-      new Rect({
+      {
         type: "element-border",
         origin: "layout-viewport",
         x: x1 + imgRect.x,
         y: y1 + imgRect.y,
         width: x2 - x1,
         height: y2 - y1,
-      }),
+      },
     ];
   }
   if (element.shape === "poly") {
@@ -422,14 +427,14 @@ function getAreaRects(
     const left = Math.min(...xs) + imgRect.x;
     const right = Math.max(...xs) + imgRect.x;
     return [
-      new Rect({
+      {
         type: "element-border",
         origin: "layout-viewport",
         x: left,
         y: top,
         width: right - left,
         height: bottom - top,
-      }),
+      },
     ];
   }
 
