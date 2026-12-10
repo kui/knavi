@@ -62,5 +62,9 @@
       "eslint --flag unstable_native_nodejs_ts_config --fix --no-warn-ignored",
       "prettier --write --ignore-unknown"
     ]
+  },
+  "allowScripts": {
+    "@ast-grep/cli@0.51.3": true,
+    "esbuild@0.28.2": true
   }
 }

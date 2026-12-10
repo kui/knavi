@@ -1,6 +1,6 @@
 #!/bin/bash
-# Install this script as a pre-commit hook:
-#   ln -s ../../scripts/pre-commit .git/hooks/pre-commit
+# Activate the hooks in this directory with:
+#   git config core.hooksPath .githooks
 
 set -euxo pipefail
 
