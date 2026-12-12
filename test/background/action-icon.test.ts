@@ -147,7 +147,7 @@ type IconDetails = (typeof icons)[number];
 
 /** Lets fire-and-forget handlers finish their promise chains. */
 async function settled() {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  for (let i = 0; i < 20; i++) await new Promise((r) => void setImmediate(r));
 }
 
 function installTabs(opts: {

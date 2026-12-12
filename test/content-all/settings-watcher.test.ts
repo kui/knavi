@@ -31,7 +31,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-const flush = () => new Promise<void>((r) => setImmediate(r));
+const flush = () => new Promise<void>((r) => void setImmediate(r));
 
 /** A `wait` whose timers fire only when the test calls `fire()`. */
 class ManualWait {

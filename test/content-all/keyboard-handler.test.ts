@@ -395,7 +395,7 @@ void describe("KeyboardHandlerContentAll", () => {
 });
 
 void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const flush = () => new Promise((resolve) => void setTimeout(resolve, 0));
 
   void test("a late SyncHintingState(true) of the previous session does not stop the magic key release from ending the new one", async () => {
     sent.length = 0;
@@ -474,7 +474,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
       url: () => "https://example.com/",
       setDisabledActions: () => undefined,
       onLoaded: () => undefined,
-      wait: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+      wait: () => new Promise<void>((resolve) => void setTimeout(resolve, 0)),
       activeArea: () => Promise.resolve("sync"),
     });
     return { watcher, reads };

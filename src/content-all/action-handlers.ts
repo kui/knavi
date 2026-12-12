@@ -385,7 +385,7 @@ function dispatchMouseEvent(
     ctrlKey: options.ctrlKey,
     shiftKey: options.shiftKey,
     altKey: options.altKey,
-    metaKey: options.metaKey || options.ctrlKey,
+    metaKey: options.metaKey === true || options.ctrlKey,
   });
   if (!element.dispatchEvent(event)) console.debug("canceled", type);
 }

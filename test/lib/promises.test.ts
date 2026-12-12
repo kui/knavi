@@ -5,11 +5,11 @@ import { wait } from "../../src/lib/promises";
 /** Settles to "resolved", the rejection reason, or "pending". */
 async function state(p: Promise<void>) {
   let result: unknown = "pending";
-  p.then(
+  void p.then(
     () => (result = "resolved"),
     (e: unknown) => (result = e),
   );
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => void setImmediate(resolve));
   return result;
 }
 

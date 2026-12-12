@@ -17,7 +17,7 @@ type Frame = World["frames"][number];
 
 async function settle() {
   for (let i = 0; i < 10; i++)
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => void setTimeout(resolve, 0));
 }
 
 const OPTIONS = {

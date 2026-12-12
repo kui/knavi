@@ -19,8 +19,8 @@ test.describe("visibility", () => {
 
   test.describe("crop-by-parent-dom", () => {
     async function scrollParent(page: Page, px: number) {
-      await page.evaluate((px) => {
-        document.getElementById("parent")!.scrollTop = px;
+      await page.evaluate((top) => {
+        document.getElementById("parent")!.scrollTop = top;
       }, px);
     }
 
@@ -98,8 +98,8 @@ test.describe("visibility", () => {
 
   test.describe("details", () => {
     async function setOpen(page: Page, open: boolean) {
-      await page.evaluate((open) => {
-        for (const d of document.querySelectorAll("details")) d.open = open;
+      await page.evaluate((value) => {
+        for (const d of document.querySelectorAll("details")) d.open = value;
       }, open);
     }
 
@@ -408,10 +408,10 @@ test.describe("visibility", () => {
       .locator("#wrapped")
       .evaluate((a) => {
         const rects = a.getClientRects();
-        const box = a.getBoundingClientRect();
+        const bounds = a.getBoundingClientRect();
         return {
           first: { x: rects[0].x, y: rects[0].y },
-          box: { x: box.x, y: box.y },
+          box: { x: bounds.x, y: bounds.y },
           lines: rects.length,
         };
       });

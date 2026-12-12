@@ -159,9 +159,9 @@ function initKeyConflictValidation(body: HTMLElement) {
     if (summary) renderSummary(summary, messages);
   };
 
-  const renderSummary = (summary: HTMLElement, messages: string[]) => {
-    summary.replaceChildren();
-    summary.hidden = messages.length === 0;
+  const renderSummary = (target: HTMLElement, messages: string[]) => {
+    target.replaceChildren();
+    target.hidden = messages.length === 0;
     if (messages.length === 0) return;
 
     const title = document.createElement("strong");
@@ -173,7 +173,7 @@ function initKeyConflictValidation(body: HTMLElement) {
       li.textContent = msg;
       ul.appendChild(li);
     }
-    summary.append(title, ul);
+    target.append(title, ul);
   };
 
   /* WHY: storage-form decides whether to store an edit after the event

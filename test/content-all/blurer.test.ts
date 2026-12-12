@@ -57,7 +57,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       null,
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
 
     assert.equal(sentToRuntime.length, 1);
     const sent = sentToRuntime[0];
@@ -84,7 +84,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       makeRectJson(),
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
 
     assert.equal(sentToRuntime.length, 1);
     assert.equal(sentToRuntime[0].type, "BlurUp");
@@ -105,7 +105,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       null,
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
 
     assert.equal(sentToRuntime.length, 0);
   });

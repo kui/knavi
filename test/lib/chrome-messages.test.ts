@@ -25,7 +25,7 @@ async function route(router: { buildListener(): unknown }, type: string) {
     (r) => replies.push(overTheWire(r)),
   );
   const repliesOnReturn = replies.length;
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => void setImmediate(resolve));
   return { isAsync, replies, repliesOnReturn };
 }
 

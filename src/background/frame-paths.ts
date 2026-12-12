@@ -83,7 +83,7 @@ export function reset(tabId: number, sessionId: SessionId): void {
 /** Drops the table if it belongs to session `sessionId`. */
 export function end(tabId: number, sessionId: SessionId): void {
   const tab = tabs.get(tabId);
-  if (tab?.live == null) return;
+  if (tab?.live === undefined || tab.live === null) return;
   if (tab.live !== sessionId) {
     console.debug(
       "Keep the frame paths of",
@@ -113,7 +113,10 @@ export function report(
   frameId: number,
 ): void {
   const tab = tabs.get(tabId);
-  const table = tab?.live == null ? undefined : tab.tables.get(tab.live);
+  const table =
+    tab?.live === undefined || tab.live === null
+      ? undefined
+      : tab.tables.get(tab.live);
   if (!table) return;
   if (path.length === 0) {
     if (frameId !== 0) {
@@ -123,7 +126,7 @@ export function report(
   }
   const k = key(path);
   const registered = table.frames.get(k);
-  if (registered != null && registered !== frameId) {
+  if (registered !== undefined && registered !== frameId) {
     console.debug("Frame", frameId, "reported", path, "held by", registered);
     return;
   }
@@ -155,7 +158,7 @@ export function lookup(
   const table = tableOf(tab, sessionId);
   const k = key(path);
   const known = table.frames.get(k);
-  if (known != null) return Promise.resolve(known);
+  if (known !== undefined) return Promise.resolve(known);
 
   const { promise, resolve } = Promise.withResolvers<number | undefined>();
   const waiters = table.waiters.get(k) ?? [];

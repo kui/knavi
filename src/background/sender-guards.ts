@@ -1,6 +1,6 @@
 export function requireTabId(sender: chrome.runtime.MessageSender): number {
   const id = sender.tab?.id;
-  if (id == null)
+  if (id === undefined)
     throw Error(
       "This message must be sent from a content script (no sender.tab.id)",
     );
@@ -9,7 +9,7 @@ export function requireTabId(sender: chrome.runtime.MessageSender): number {
 
 export function requireFrameId(sender: chrome.runtime.MessageSender): number {
   const id = sender.frameId;
-  if (id == null)
+  if (id === undefined)
     throw Error(
       "This message must be sent from a content script (no sender.frameId)",
     );

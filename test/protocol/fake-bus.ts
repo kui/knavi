@@ -132,7 +132,7 @@ const makeCurrent = (w: World) => {
     ) => {
       const w = currentWorld();
       if (options.frameId === 0) return w.deliver("root", message, 0);
-      if (options.frameId != null) {
+      if (options.frameId !== undefined) {
         return w.deliver(w.frames[options.frameId], message, 0);
       }
       if (message["@type"] === "SyncHintingState" && !message.active) {
@@ -196,10 +196,10 @@ function invoke(
 /** Every delivery and every reply is a task the scheduler orders. */
 export function schedulerBus(scheduler: fc.Scheduler): Bus {
   return {
-    async deliver(_to, message, invoke) {
+    async deliver(_to, message, call) {
       const type = message["@type"];
       await scheduler.schedule(Promise.resolve(), `deliver ${type}`);
-      const reply = await invoke();
+      const reply = await call();
       return scheduler.schedule(Promise.resolve(reply), `reply ${type}`);
     },
   };
@@ -228,7 +228,7 @@ export class ManualBus implements Bus {
   async deliver(
     to: Destination,
     message: Message,
-    invoke: () => Promise<unknown>,
+    call: () => Promise<unknown>,
   ) {
     if (to instanceof Frame && message["@type"] === "SyncHintingState") {
       to.inbox.push(message);
@@ -236,10 +236,10 @@ export class ManualBus implements Bus {
     }
     if (to === "root") {
       const gate = this.held.get(message["@type"]);
-      if (gate) await new Promise<void>((resolve) => gate.push(resolve));
+      if (gate) await new Promise<void>((resolve) => void gate.push(resolve));
       this.rootReceived.push(message);
     }
-    return invoke();
+    return call();
   }
 }
 
@@ -335,7 +335,7 @@ export class Frame {
       const settled = () => {
         attach.settledAt = this.w.tick();
       };
-      promise.then(settled, settled);
+      void promise.then(settled, settled);
       return promise;
     };
     const hitHint = client.hitHint.bind(client);

@@ -1,4 +1,4 @@
-import BlurView from "./blurer-view";
+import type BlurView from "./blurer-view";
 
 if (parent !== window)
   throw Error("This script must be loaded in the root frame.");

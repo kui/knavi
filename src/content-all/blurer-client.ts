@@ -2,7 +2,7 @@ import { sendToRuntime } from "../lib/chrome-messages";
 import { getBoundingClientRect } from "../dom/elements";
 import { printError } from "../lib/errors";
 import { deepActiveElement } from "../dom/shadow-roots";
-import { FramePath } from "./frame-path";
+import type { FramePath } from "./frame-path";
 
 /** Sends BlurUp to background, which relays it toward the root frame. */
 export default class Blur {

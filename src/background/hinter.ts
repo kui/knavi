@@ -36,7 +36,7 @@ export const router = Router.newRuntimeInstance()
     return { sessionId, hintLetters };
   })
   .add("HitHint", async ({ sessionId, key }, sender) => {
-    return await sendToTab(
+    return sendToTab(
       requireTabId(sender),
       "HitHintInTab",
       { sessionId, key },
@@ -44,7 +44,7 @@ export const router = Router.newRuntimeInstance()
     );
   })
   .add("CycleHint", async ({ sessionId }, sender) => {
-    return await sendToTab(
+    return sendToTab(
       requireTabId(sender),
       "CycleHintInTab",
       { sessionId },
@@ -76,7 +76,7 @@ export const router = Router.newRuntimeInstance()
     if (!live) return;
     syncHintingState(tabId, { active: false, sessionId });
     framePaths.end(tabId, sessionId);
-    return await sendToTab(
+    return sendToTab(
       tabId,
       "RemoveHintsInTab",
       { sessionId, options, execute },

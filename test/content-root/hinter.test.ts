@@ -76,7 +76,7 @@ const RECTS = [
 ] as unknown as ElementRects[];
 
 function tick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => void setTimeout(resolve, 0));
 }
 
 void describe("HinterContentRoot", () => {

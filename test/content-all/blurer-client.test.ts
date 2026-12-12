@@ -39,7 +39,7 @@ void describe("BlurerClient.blur", () => {
     } as unknown as FramePath);
 
     assert.equal(client.blur(), true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
 
     assert.equal(blurred, true);
     assert.equal(sentToRuntime.length, 0);

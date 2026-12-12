@@ -215,7 +215,7 @@ void describe("onStorageChanged", () => {
   void it("back-fills defaults into the area switched to", async () => {
     stores.local.hints = "kept";
     useArea("local");
-    const written = new Promise<void>((resolve) => (onWrite = resolve));
+    const written = new Promise<void>((resolve) => void (onWrite = resolve));
     onStorageChanged({ _area: { newValue: "chrome-local" } }, "local");
     await written;
     assert.equal(stores.local.hints, "kept");
@@ -235,7 +235,7 @@ void describe("onStorageChanged", () => {
     void it(`ignores ${label}`, async () => {
       useArea("local");
       onStorageChanged(changes, areaName);
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => void setImmediate(resolve));
       assert.deepEqual(writes, []);
     });
   }

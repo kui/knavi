@@ -21,11 +21,11 @@ let nextSessionId = 1;
       const id = msg.sessionId === undefined ? "" : `@${msg.sessionId}`;
       sent.push(msg.key ? `${msg["@type"]}:${msg.key}${id}` : msg["@type"]);
       if (msg["@type"] === "RemoveHints") {
-        await new Promise<void>((resolve) => (releaseRemove = resolve));
+        await new Promise<void>((resolve) => void (releaseRemove = resolve));
       }
       if (msg["@type"] === "AttachHints") {
         // WHY: the real AttachHints is answered once content-root starts the session.
-        await new Promise<void>((resolve) => (releaseAttach = resolve));
+        await new Promise<void>((resolve) => void (releaseAttach = resolve));
         if (fail) return { error: { name: "Error", message: "attach failed" } };
         return {
           response: { sessionId: nextSessionId++, hintLetters: "asdf" },
@@ -39,7 +39,7 @@ let nextSessionId = 1;
 const { default: HinterClient, TabSession } =
   await import("../../src/lib/hinter-client.js");
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const flush = () => new Promise((resolve) => void setTimeout(resolve, 0));
 /** The token of the latest AttachHints sent. */
 const ownToken = () => {
   const attach = messages.findLast(

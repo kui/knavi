@@ -283,7 +283,7 @@ export class Router<
     if (response instanceof Promise) {
       response
         .then((r) => sendResponse({ response: r }))
-        .catch((e) => sendResponse(buildErrorArg(e)));
+        .catch((e: unknown) => sendResponse(buildErrorArg(e)));
       return true;
     } else if (thrown) {
       sendResponse(buildErrorArg(thrown.error));
@@ -365,7 +365,7 @@ async function send<R>(
     const cause = e instanceof Error ? e : new Error(describeThrown(e));
     throw fail(cause.message, cause);
   }
-  if (reply == null)
+  if (reply === undefined || reply === null)
     throw fail("no response; receiver missing or handler not registered");
   if ("error" in reply) {
     const cause = deserializeError(reply.error);

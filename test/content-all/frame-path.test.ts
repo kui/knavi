@@ -209,10 +209,10 @@ void describe("FramePath.handleMessage", () => {
     assign(framePath);
     assert.equal(sentToRuntime.length, 0);
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
     assert.equal(sentToRuntime.length, 1);
     assign(framePath);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
     assert.deepEqual(
       sentToRuntime.map((m) => (m.payload as { path: string[] }).path),
       [["s0"], ["s0"]],
@@ -232,7 +232,7 @@ void describe("FramePath.handleMessage", () => {
     const framePath = new FramePath();
     assign(framePath);
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
     assert.equal(grandchild.posted.length, 1);
   });
 
@@ -240,7 +240,7 @@ void describe("FramePath.handleMessage", () => {
     const { assign, grandchild } = setupAssignedChild();
     const framePath = new FramePath();
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
     assign(framePath);
     assert.equal(grandchild.posted.length, 1);
   });
@@ -256,7 +256,7 @@ void describe("FramePath.handleMessage", () => {
     setGlobals(frame, documentWithShadowIframes([iframe]));
     const framePath = new FramePath();
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => void setImmediate(resolve));
     framePath.handleMessage({
       data: { "@type": ASSIGNMENT, path: ["s0", "0"] },
       source: top,

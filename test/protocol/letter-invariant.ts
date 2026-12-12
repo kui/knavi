@@ -111,7 +111,11 @@ function assertKnownSession(
   );
   const known = heard.map((h) => h.sessionId);
   for (const { attach } of earlier) {
-    if (attach?.sessionId != null && answeredBefore(attach, answered, typed))
+    if (
+      attach?.sessionId !== undefined &&
+      attach.sessionId !== null &&
+      answeredBefore(attach, answered, typed)
+    )
       known.push(attach.sessionId);
   }
   assert.ok(

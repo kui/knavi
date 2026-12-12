@@ -35,7 +35,7 @@ class Storage {
     const current = await this.storage.get<Partial<Settings>>(SETTINGS_KEYS);
     const defaults: Partial<Settings> = {};
     for (const name of SETTINGS_KEYS) {
-      if (current[name] != null) continue;
+      if (current[name] !== undefined && current[name] !== null) continue;
       if (name === "css") {
         defaults.css = await fetchCss();
       } else {
@@ -52,7 +52,8 @@ class Storage {
     const keys = Object.keys(defaults) as (keyof Settings)[];
     const recheck = await this.storage.get<Partial<Settings>>(keys);
     for (const key of keys) {
-      if (recheck[key] != null) delete defaults[key];
+      if (recheck[key] !== undefined && recheck[key] !== null)
+        Reflect.deleteProperty(defaults, key);
     }
 
     if (Object.keys(defaults).length > 0) {
@@ -79,7 +80,7 @@ class Storage {
     const result: Partial<Pick<Settings, K>> = {};
     for (const name of names) {
       const value = current[name];
-      if (value != null) {
+      if (value !== undefined && value !== null) {
         result[name] = value;
       } else if (name === "css") {
         result[name] = await fetchCss();
@@ -151,7 +152,7 @@ export default {
 
 async function fetchCss() {
   const r = await fetch(chrome.runtime.getURL("default-style.css"));
-  return await r.text();
+  return r.text();
 }
 
 async function isLocal() {
