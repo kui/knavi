@@ -1,6 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 interface Sent {
   "@type": string;
@@ -473,7 +473,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
       url: () => "https://example.com/",
       setDisabledActions: () => undefined,
       onLoaded: () => undefined,
-      wait: nextMacrotask,
+      wait: () => nextMacrotask(),
       activeArea: () => Promise.resolve("sync"),
     });
     return { watcher, reads };

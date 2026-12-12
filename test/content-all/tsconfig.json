@@ -6,8 +6,5 @@
     "types": ["node", "chrome"]
   },
   "include": ["./*.ts", "../../src/types", "../../types"],
-  "references": [
-    { "path": "../../src/tsconfig.content-all.json" },
-    { "path": "../helpers" }
-  ]
+  "references": [{ "path": "../../src/tsconfig.content-all.json" }]
 }

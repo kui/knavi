@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const g = globalThis as Record<string, unknown>;
 const stores = {

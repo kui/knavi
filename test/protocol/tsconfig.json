@@ -10,7 +10,6 @@
     { "path": "../../src/tsconfig.lib.json" },
     { "path": "../../src/tsconfig.background.json" },
     { "path": "../../src/tsconfig.content-all.json" },
-    { "path": "../../src/tsconfig.content-root.json" },
-    { "path": "../helpers" }
+    { "path": "../../src/tsconfig.content-root.json" }
   ]
 }

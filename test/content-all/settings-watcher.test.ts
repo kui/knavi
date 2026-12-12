@@ -2,7 +2,7 @@ import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { SettingsWatcher } from "../../src/content-all/settings-watcher";
 import type { ActionId } from "../../src/lib/actions";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const SETTINGS: Omit<Settings, "css"> = {
   magicKey: "Space",

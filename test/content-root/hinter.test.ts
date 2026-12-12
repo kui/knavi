@@ -1,6 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 // WHY: HinterContentRoot and RectAggregatorClient run in the root frame only, so parent === window here.
 (globalThis as Record<string, unknown>).window = globalThis;
@@ -204,7 +204,7 @@ void describe("HinterContentRoot", () => {
       cb: (t: number) => void,
     ) => {
       frames++;
-      return setTimeout(() => cb(0), 0);
+      return setImmediate(() => cb(0));
     };
     doc.body = null;
     try {
@@ -226,7 +226,7 @@ void describe("HinterContentRoot", () => {
     const body = doc.body;
     (globalThis as Record<string, unknown>).requestAnimationFrame = (
       cb: (t: number) => void,
-    ) => setTimeout(() => cb(0), 0);
+    ) => setImmediate(() => cb(0));
     doc.body = null;
     try {
       hinter.setup("asdf");

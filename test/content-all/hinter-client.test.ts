@@ -1,7 +1,7 @@
 import { beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SingleLetter } from "../../src/lib/strings.js";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 let sent: string[] = [];
 let messages: unknown[] = [];

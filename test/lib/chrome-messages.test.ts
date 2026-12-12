@@ -5,7 +5,7 @@ import {
   sendToRuntime,
   sendToTab,
 } from "../../src/lib/chrome-messages";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 type Listener = ReturnType<
   ReturnType<typeof Router.newRuntimeInstance>["buildListener"]

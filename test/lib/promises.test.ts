@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { wait } from "../../src/lib/promises";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 /** Settles to "resolved", the rejection reason, or "pending". */
 async function state(p: Promise<void>) {

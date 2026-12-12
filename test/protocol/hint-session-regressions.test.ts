@@ -1,7 +1,7 @@
 import { describe, test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SingleLetter } from "../../src/lib/strings.js";
-import { nextMacrotask } from "../helpers/ticks.js";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 /**
  * Delivery orders that broke, or could break, hint sessions (#169, #170,

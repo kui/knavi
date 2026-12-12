@@ -6,8 +6,5 @@
     "types": ["node"]
   },
   "include": ["./*.ts", "../../src/types", "../../types"],
-  "references": [
-    { "path": "../../src/tsconfig.lib.json" },
-    { "path": "../helpers" }
-  ]
+  "references": [{ "path": "../../src/tsconfig.lib.json" }]
 }
