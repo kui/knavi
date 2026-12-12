@@ -83,7 +83,7 @@ export function reset(tabId: number, sessionId: SessionId): void {
 /** Drops the table if it belongs to session `sessionId`. */
 export function end(tabId: number, sessionId: SessionId): void {
   const tab = tabs.get(tabId);
-  if (tab?.live === undefined || tab.live === null) return;
+  if (!tab || tab.live === null) return;
   if (tab.live !== sessionId) {
     console.debug(
       "Keep the frame paths of",
@@ -113,10 +113,7 @@ export function report(
   frameId: number,
 ): void {
   const tab = tabs.get(tabId);
-  const table =
-    tab?.live === undefined || tab.live === null
-      ? undefined
-      : tab.tables.get(tab.live);
+  const table = tab && tab.live !== null ? tab.tables.get(tab.live) : undefined;
   if (!table) return;
   if (path.length === 0) {
     if (frameId !== 0) {

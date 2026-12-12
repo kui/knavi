@@ -171,7 +171,7 @@ const backgroundListener = Router.newRuntimeInstance()
   .merge(backgroundRouter)
   .buildListener() as Listener;
 
-function invoke(
+function invokeListener(
   listener: Listener,
   message: Message,
   frameId: number,
@@ -196,10 +196,10 @@ function invoke(
 /** Every delivery and every reply is a task the scheduler orders. */
 export function schedulerBus(scheduler: fc.Scheduler): Bus {
   return {
-    async deliver(_to, message, call) {
+    async deliver(_to, message, invoke) {
       const type = message["@type"];
       await scheduler.schedule(Promise.resolve(), `deliver ${type}`);
-      const reply = await call();
+      const reply = await invoke();
       return scheduler.schedule(Promise.resolve(reply), `reply ${type}`);
     },
   };
@@ -228,7 +228,7 @@ export class ManualBus implements Bus {
   async deliver(
     to: Destination,
     message: Message,
-    call: () => Promise<unknown>,
+    invoke: () => Promise<unknown>,
   ) {
     if (to instanceof Frame && message["@type"] === "SyncHintingState") {
       to.inbox.push(message);
@@ -239,7 +239,7 @@ export class ManualBus implements Bus {
       if (gate) await new Promise<void>((resolve) => void gate.push(resolve));
       this.rootReceived.push(message);
     }
-    return call();
+    return invoke();
   }
 }
 
@@ -575,7 +575,7 @@ export class World {
       let listener = backgroundListener;
       if (to === "root") listener = this.topListener;
       else if (to instanceof Frame) listener = to.listener;
-      return invoke(listener, message, senderFrameId);
+      return invokeListener(listener, message, senderFrameId);
     });
   }
 }

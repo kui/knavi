@@ -25,6 +25,11 @@ const DEFAULT_SETTINGS: Settings = {
 
 const SETTINGS_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
 
+// WHY: storage can hold null for a key even though the types say it cannot.
+function isStored<T>(value: T | null | undefined): value is T {
+  return value !== undefined && value !== null;
+}
+
 class Storage {
   storage: chrome.storage.StorageArea;
   constructor(storage: chrome.storage.StorageArea) {
@@ -35,7 +40,7 @@ class Storage {
     const current = await this.storage.get<Partial<Settings>>(SETTINGS_KEYS);
     const defaults: Partial<Settings> = {};
     for (const name of SETTINGS_KEYS) {
-      if (current[name] !== undefined && current[name] !== null) continue;
+      if (isStored(current[name])) continue;
       if (name === "css") {
         defaults.css = await fetchCss();
       } else {
@@ -51,14 +56,14 @@ class Storage {
        after install would otherwise be clobbered by our default. */
     const keys = Object.keys(defaults) as (keyof Settings)[];
     const recheck = await this.storage.get<Partial<Settings>>(keys);
+    const unset: Partial<Settings> = {};
     for (const key of keys) {
-      if (recheck[key] !== undefined && recheck[key] !== null)
-        Reflect.deleteProperty(defaults, key);
+      if (!isStored(recheck[key])) unset[key] = defaults[key];
     }
 
-    if (Object.keys(defaults).length > 0) {
-      console.debug("Backfill settings to default values", defaults);
-      await this.set(defaults);
+    if (Object.keys(unset).length > 0) {
+      console.debug("Backfill settings to default values", unset);
+      await this.set(unset);
     }
   }
 
@@ -80,7 +85,7 @@ class Storage {
     const result: Partial<Pick<Settings, K>> = {};
     for (const name of names) {
       const value = current[name];
-      if (value !== undefined && value !== null) {
+      if (isStored(value)) {
         result[name] = value;
       } else if (name === "css") {
         result[name] = await fetchCss();

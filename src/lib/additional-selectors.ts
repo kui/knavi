@@ -15,7 +15,7 @@ export class AdditionalSelectors {
 }
 
 function parse(text: string): GlobTrie<string[]> {
-  const obj = JSON5.parse<Record<string, string[] | string>>(text);
+  const obj = JSON5.parse(text);
   if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
     console.error("Invalid additional selectors", obj);
     return new GlobTrie();
@@ -24,7 +24,11 @@ function parse(text: string): GlobTrie<string[]> {
     Object.entries(obj),
     (gt, [pattern, selectors]) => {
       try {
-        if (Array.isArray(selectors) && selectors.length >= 1) {
+        if (
+          Array.isArray(selectors) &&
+          selectors.length >= 1 &&
+          selectors.every((s): s is string => typeof s === "string")
+        ) {
           gt.add(pattern, selectors);
         } else if (typeof selectors === "string") {
           gt.add(pattern, [selectors]);
