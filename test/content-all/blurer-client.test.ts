@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { nextMacrotask } from "../helpers/ticks.js";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -39,7 +40,7 @@ void describe("BlurerClient.blur", () => {
     } as unknown as FramePath);
 
     assert.equal(client.blur(), true);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
 
     assert.equal(blurred, true);
     assert.equal(sentToRuntime.length, 0);

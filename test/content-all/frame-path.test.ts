@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { nextMacrotask } from "../helpers/ticks.js";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -209,10 +210,10 @@ void describe("FramePath.handleMessage", () => {
     assign(framePath);
     assert.equal(sentToRuntime.length, 0);
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
     assert.equal(sentToRuntime.length, 1);
     assign(framePath);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
     assert.deepEqual(
       sentToRuntime.map((m) => (m.payload as { path: string[] }).path),
       [["s0"], ["s0"]],
@@ -232,7 +233,7 @@ void describe("FramePath.handleMessage", () => {
     const framePath = new FramePath();
     assign(framePath);
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
     assert.equal(grandchild.posted.length, 1);
   });
 
@@ -240,7 +241,7 @@ void describe("FramePath.handleMessage", () => {
     const { assign, grandchild } = setupAssignedChild();
     const framePath = new FramePath();
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
     assign(framePath);
     assert.equal(grandchild.posted.length, 1);
   });
@@ -256,7 +257,7 @@ void describe("FramePath.handleMessage", () => {
     setGlobals(frame, documentWithShadowIframes([iframe]));
     const framePath = new FramePath();
     framePath.handleHintingState(true);
-    await new Promise<void>((resolve) => void setImmediate(resolve));
+    await nextMacrotask();
     framePath.handleMessage({
       data: { "@type": ASSIGNMENT, path: ["s0", "0"] },
       source: top,

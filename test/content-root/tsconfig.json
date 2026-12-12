@@ -8,6 +8,7 @@
   "include": ["./*.ts", "../../src/types", "../../types"],
   "references": [
     { "path": "../../src/tsconfig.content-root.json" },
-    { "path": "../../src/tsconfig.background.json" }
+    { "path": "../../src/tsconfig.background.json" },
+    { "path": "../helpers" }
   ]
 }

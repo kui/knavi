@@ -1,6 +1,7 @@
 import { describe, test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SingleLetter } from "../../src/lib/strings.js";
+import { nextMacrotask } from "../helpers/ticks.js";
 
 /**
  * Delivery orders that broke, or could break, hint sessions (#169, #170,
@@ -16,8 +17,7 @@ type World = InstanceType<typeof World>;
 type Frame = World["frames"][number];
 
 async function settle() {
-  for (let i = 0; i < 10; i++)
-    await new Promise((resolve) => void setTimeout(resolve, 0));
+  for (let i = 0; i < 10; i++) await nextMacrotask();
 }
 
 const OPTIONS = {

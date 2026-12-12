@@ -9,6 +9,7 @@
   "include": ["*.ts", "*.mjs", "types"],
   "references": [
     { "path": "src/tsconfig.json" },
+    { "path": "test/helpers/tsconfig.json" },
     { "path": "test/lib/tsconfig.json" },
     { "path": "test/dom/tsconfig.json" },
     { "path": "test/background/tsconfig.json" },

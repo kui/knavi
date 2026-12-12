@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { nextMacrotask } from "../helpers/ticks.js";
 
 type Store = Record<string, unknown>;
 const stores: { sync: Store; local: Store } = { sync: {}, local: {} };
@@ -235,7 +236,7 @@ void describe("onStorageChanged", () => {
     void it(`ignores ${label}`, async () => {
       useArea("local");
       onStorageChanged(changes, areaName);
-      await new Promise((resolve) => void setImmediate(resolve));
+      await nextMacrotask();
       assert.deepEqual(writes, []);
     });
   }

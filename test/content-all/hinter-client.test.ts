@@ -1,6 +1,7 @@
 import { beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SingleLetter } from "../../src/lib/strings.js";
+import { nextMacrotask } from "../helpers/ticks.js";
 
 let sent: string[] = [];
 let messages: unknown[] = [];
@@ -38,8 +39,6 @@ let nextSessionId = 1;
 
 const { default: HinterClient, TabSession } =
   await import("../../src/lib/hinter-client.js");
-
-const flush = () => new Promise((resolve) => void setTimeout(resolve, 0));
 /** The token of the latest AttachHints sent. */
 const ownToken = () => {
   const attach = messages.findLast(
@@ -122,7 +121,7 @@ void describe("HinterClient", () => {
       token: "other",
     });
     const removing = client.removeHints(options, true);
-    await flush();
+    await nextMacrotask();
 
     const attaching = client.attachHints();
     // WHY: the keyboard handler routes letters to hitHint only when isHinting.
@@ -131,12 +130,12 @@ void describe("HinterClient", () => {
       client.hitHint("a" as SingleLetter),
       client.hitHint("s" as SingleLetter),
     ];
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints"]);
 
     releaseRemove();
     await removing;
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints", "AttachHints"]);
     releaseAttach();
     await attaching;
@@ -153,7 +152,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     assert.equal(client.isHinting, true);
 
     releaseAttach();
@@ -165,7 +164,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const attaching = client.attachHints().catch(() => undefined);
-    await flush();
+    await nextMacrotask();
 
     const removing = client.removeHints(options, false);
     releaseAttach();
@@ -184,16 +183,16 @@ void describe("HinterClient", () => {
       token: "other",
     });
     const removing = client.removeHints(options, true);
-    await flush();
+    await nextMacrotask();
 
     const attaching = client.attachHints();
     const cycling = client.cycleHint();
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints"]);
 
     releaseRemove();
     await removing;
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await attaching;
     await cycling;
@@ -206,10 +205,10 @@ void describe("HinterClient", () => {
     const hit = client.hitHint("a" as SingleLetter);
     const removing = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await attaching;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await Promise.all([hit, removing]);
     assert.deepEqual(sent, ["AttachHints", "HitHint:a@1", "RemoveHints"]);
@@ -219,7 +218,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const first = client.attachHints().catch(() => undefined);
-    await flush();
+    await nextMacrotask();
     const releaseFirst = releaseAttach;
     failAttach = false;
 
@@ -232,7 +231,7 @@ void describe("HinterClient", () => {
     await removing;
     assert.equal(client.isHinting, true);
 
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await second;
     assert.equal(client.isHinting, true);
@@ -249,18 +248,18 @@ void describe("HinterClient", () => {
       token: "other",
     });
     const first = client.removeHints(options, true);
-    await flush();
+    await nextMacrotask();
     const attaching = client.attachHints();
     const second = client.removeHints(options, true);
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints"]);
 
     releaseRemove();
     await first;
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await attaching;
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints", "AttachHints", "RemoveHints"]);
 
     releaseRemove();
@@ -282,10 +281,10 @@ void describe("HinterClient", () => {
 
     client.syncHinting({ active: false, sessionId: 1 });
     assert.equal(client.isHinting, true);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
-    await flush();
+    await nextMacrotask();
     client.syncHinting({ active: false, sessionId: 1 });
     assert.equal(client.isHinting, true);
     releaseAttach();
@@ -301,7 +300,7 @@ void describe("HinterClient", () => {
   void test("the own reply counts as the start even before the true broadcast", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await attaching;
     assert.equal(client.ownsSession, true);
@@ -318,7 +317,7 @@ void describe("HinterClient", () => {
     nextSessionId = 1;
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const removing = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
 
@@ -334,7 +333,7 @@ void describe("HinterClient", () => {
 
     releaseAttach();
     await attaching;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await Promise.all([removing, hit]);
     assert.deepEqual(sent, ["AttachHints", "RemoveHints", "HitHint:a@5"]);
@@ -343,7 +342,7 @@ void describe("HinterClient", () => {
   void test("the frame owns its session while the attach reply is pending", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     assert.equal(client.ownsSession, true);
     releaseAttach();
     await attaching;
@@ -352,13 +351,13 @@ void describe("HinterClient", () => {
   void test("removing a pending attach leaves nothing live when the reply arrives", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const removing = client.removeHints(options, false);
     releaseAttach();
     await attaching;
     assert.equal(client.isHinting, false);
     assert.equal(client.ownsSession, false);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
   });
@@ -366,7 +365,7 @@ void describe("HinterClient", () => {
   void test("the true broadcast of a removed pending attach is not reported as live, before or after its false", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const removing = client.removeHints(options, false);
     const own = {
       active: true as const,
@@ -380,13 +379,13 @@ void describe("HinterClient", () => {
 
     releaseAttach();
     await attaching;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
 
     const second = new HinterClient();
     const secondAttaching = second.attachHints();
-    await flush();
+    await nextMacrotask();
     const secondRemoving = second.removeHints(options, false);
     assert.equal(
       second.syncHinting({ ...own, sessionId: 2, token: ownToken() }),
@@ -395,7 +394,7 @@ void describe("HinterClient", () => {
     assert.equal(second.isHinting, false);
     releaseAttach();
     await secondAttaching;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await secondRemoving;
   });
@@ -403,7 +402,7 @@ void describe("HinterClient", () => {
   void test("#229: the true broadcast of a removed pending attach does not revive it", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const removing = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
     client.syncHinting({
@@ -418,7 +417,7 @@ void describe("HinterClient", () => {
     releaseAttach();
     await attaching;
     assert.equal(client.isHinting, false);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
     assert.deepEqual(sent, ["AttachHints", "RemoveHints"]);
@@ -427,7 +426,7 @@ void describe("HinterClient", () => {
   void test("#229: removing a pending attach after its true broadcast ends it", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     client.syncHinting({
       active: true,
       sessionId: 1,
@@ -440,7 +439,7 @@ void describe("HinterClient", () => {
     releaseAttach();
     await attaching;
     assert.equal(client.isHinting, false);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
     assert.deepEqual(messages.at(-1), {
@@ -454,7 +453,7 @@ void describe("HinterClient", () => {
   void test("#229: the true broadcast of an earlier removed attach does not revive it after the frame attached again", async () => {
     const client = new HinterClient();
     const first = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const firstToken = ownToken();
     const removeFirst = client.removeHints(options, false);
     const second = client.attachHints();
@@ -470,13 +469,13 @@ void describe("HinterClient", () => {
 
     releaseAttach();
     await first;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removeFirst;
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await second;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removeSecond;
     assert.equal(client.isHinting, false);
@@ -497,7 +496,7 @@ void describe("HinterClient", () => {
   void test("after the true broadcast of a removed attach, an older true is ignored", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     const removing = client.removeHints(options, false);
     client.syncHinting({
       active: true,
@@ -518,7 +517,7 @@ void describe("HinterClient", () => {
 
     releaseAttach();
     await attaching;
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
   });
@@ -527,7 +526,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     client.syncHinting({
       active: true,
       sessionId: 1,
@@ -543,7 +542,7 @@ void describe("HinterClient", () => {
   void test("the true broadcast of a pending attach starts it before the reply", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     client.syncHinting({
       active: true,
       sessionId: 1,
@@ -566,7 +565,7 @@ void describe("HinterClient", () => {
     const attaching = client.attachHints();
     const hit = client.hitHint("a" as SingleLetter);
     const cycling = client.cycleHint();
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await assert.rejects(attaching, /attach failed/);
     await Promise.all([hit, cycling]);
@@ -576,7 +575,7 @@ void describe("HinterClient", () => {
   void test("a session announced by another frame is not owned", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await attaching;
     client.syncHinting({ active: false, sessionId: 1 });
@@ -594,7 +593,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     releaseAttach();
     await assert.rejects(attaching, /attach failed/);
 
@@ -627,7 +626,7 @@ void describe("HinterClient", () => {
       token: "other",
     });
     const rejected = assert.rejects(client.attachHints(), /Illegal state/);
-    await flush();
+    await nextMacrotask();
     // WHY: an AttachHints sent anyway is never answered unless released.
     assert.deepEqual(sent, []);
     await rejected;
@@ -636,7 +635,7 @@ void describe("HinterClient", () => {
   void test("hides another session's hint letters while an own attach is pending", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    await flush();
+    await nextMacrotask();
     client.syncHinting({
       active: true,
       sessionId: 5,
@@ -667,7 +666,7 @@ void describe("HinterClient", () => {
       false,
     );
     assert.equal(client.isHinting, false);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
   });
@@ -684,7 +683,7 @@ void describe("HinterClient", () => {
     await client.cycleHint();
     const removeOptions = { ...options, shiftKey: true };
     const removing = client.removeHints(removeOptions, true);
-    await flush();
+    await nextMacrotask();
     releaseRemove();
     await removing;
     assert.deepStrictEqual(messages, [
