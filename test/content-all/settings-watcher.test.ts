@@ -2,6 +2,7 @@ import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { SettingsWatcher } from "../../src/content-all/settings-watcher";
 import type { ActionId } from "../../src/lib/actions";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const SETTINGS: Omit<Settings, "css"> = {
   magicKey: "Space",
@@ -31,8 +32,6 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-const flush = () => new Promise<void>((r) => setImmediate(r));
-
 /** A `wait` whose timers fire only when the test calls `fire()`. */
 class ManualWait {
   private pending: { resolve: () => void; signal: AbortSignal }[] = [];
@@ -51,11 +50,11 @@ class ManualWait {
     });
 
   async fire() {
-    await flush();
+    await nextMacrotask();
     const live = this.pending.filter((p) => !p.signal.aborted);
     this.pending = [];
     for (const p of live) p.resolve();
-    await flush();
+    await nextMacrotask();
   }
 
   get waiting() {
@@ -223,7 +222,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
 
   void test("reloads only once for changes within the debounce", async () => {
     const first = watcher.handleStorageChange({ hints: {} }, "sync");
-    await flush();
+    await nextMacrotask();
     const second = watcher.handleStorageChange({ magicKey: {} }, "sync");
     await timers.fire();
     await Promise.all([first, second]);
@@ -271,7 +270,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
 
     hinting = true;
     read.resolve({});
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(calls, ["read", "updateBlacklist"]);
 
     hinting = false;
@@ -339,7 +338,7 @@ void describe("SettingsWatcher.handleStorageChange", () => {
   void test("prints nothing for a change superseded by a newer one", async (t) => {
     const error = t.mock.method(console, "error", () => undefined);
     const first = watcher.handleStorageChange({ hints: {} }, "sync");
-    await flush();
+    await nextMacrotask();
     const second = watcher.handleStorageChange({ magicKey: {} }, "sync");
     await timers.fire();
     await Promise.all([first, second]);

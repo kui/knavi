@@ -69,7 +69,7 @@ function axisPoints(start: number, length: number): number[] {
 
 function elementFromPointComposed(x: number, y: number): Element | null {
   let pointedElement = document.elementFromPoint(x, y);
-  if (pointedElement == null) return null;
+  if (pointedElement === null) return null;
 
   const stack = [pointedElement];
   let root: ShadowRoot | null;

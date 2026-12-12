@@ -1,4 +1,4 @@
 declare module "json5" {
-  function parse<T>(t: string): T;
+  function parse(t: string): unknown;
   export default { parse };
 }

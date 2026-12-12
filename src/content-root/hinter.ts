@@ -1,5 +1,5 @@
 import { waitUntil } from "../dom/animations";
-import { HintView } from "./hinter-view";
+import type { HintView } from "./hinter-view";
 import { map, zip } from "../lib/iters";
 import type { RectAggregatorClient } from "./rect-aggregator-client";
 import type { SingleLetter } from "../lib/strings";
@@ -89,7 +89,8 @@ export class HinterContentRoot {
        leave hints no session can remove. */
     await this.setupDone.promise;
     if (this.context !== context) return;
-    const letters = (context.hintLetters ??= this.hintLetters);
+    context.hintLetters ??= this.hintLetters;
+    const letters = context.hintLetters;
     await waitUntil(() => Boolean(document.body));
     if (this.context !== context) return;
     if (!letters) throw Error("Ilegal state invocation: hintLetters is empty");

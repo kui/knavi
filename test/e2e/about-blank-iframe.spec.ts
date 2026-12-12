@@ -12,7 +12,7 @@ async function findHintNear(
       Math.abs(box.x - target.x) <= 5 &&
       Math.abs(box.y - target.y) <= 5
     ) {
-      return await hint.getAttribute("data-hint");
+      return hint.getAttribute("data-hint");
     }
   }
   return null;

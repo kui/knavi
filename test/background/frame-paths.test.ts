@@ -9,7 +9,9 @@ const TAB = 300;
 function soon<T>(promise: Promise<T>): Promise<T | "pending"> {
   return Promise.race([
     promise,
-    new Promise<"pending">((resolve) => setTimeout(resolve, 50, "pending")),
+    new Promise<"pending">(
+      (resolve) => void setTimeout(resolve, 50, "pending"),
+    ),
   ]);
 }
 

@@ -29,7 +29,7 @@ class Node<T> {
   ) {}
 
   isRoot(): boolean {
-    return this.parent == null;
+    return this.parent === null;
   }
 
   charClassMatcher(): RegExp | null {
@@ -158,7 +158,7 @@ export default class GlobTrie<T> {
     }
 
     const sexpr = node.sexpr;
-    if (sexpr == null) return;
+    if (sexpr === null) return;
 
     const c = s.charAt(pos);
     if (

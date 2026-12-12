@@ -28,6 +28,15 @@ void describe("AdditionalSelectors", () => {
       assert.deepStrictEqual(s.match("http://a.test/"), ["a"]);
       assert.equal(error.mock.callCount(), 2);
     });
+    void it("should report and skip a list with a non-string item", () => {
+      const error = mock.method(console, "error", () => undefined);
+      const s = new AdditionalSelectors(`{
+        "http://a.test/*": ["b", 1],
+        "http://a.test/": ["a"],
+      }`);
+      assert.deepStrictEqual(s.match("http://a.test/"), ["a"]);
+      assert.equal(error.mock.callCount(), 1);
+    });
   });
   void describe("#constructor", () => {
     void it("should throw an Error if invalid syntax", () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 type Store = Record<string, unknown>;
 const stores: { sync: Store; local: Store } = { sync: {}, local: {} };
@@ -33,7 +34,7 @@ g.chrome = {
   storage: { sync: area("sync"), local: area("local") },
   runtime: { getURL: (path: string) => `chrome-extension://knavi/${path}` },
 };
-/* WHY: resolves in microtasks only, so one setImmediate is enough to see
+/* WHY: resolves in microtasks only, so one nextMacrotask() is enough to see
    whether an ignored change started a back-fill. */
 g.fetch = () =>
   Promise.resolve({ text: () => Promise.resolve("/* default css */") });
@@ -215,7 +216,7 @@ void describe("onStorageChanged", () => {
   void it("back-fills defaults into the area switched to", async () => {
     stores.local.hints = "kept";
     useArea("local");
-    const written = new Promise<void>((resolve) => (onWrite = resolve));
+    const written = new Promise<void>((resolve) => void (onWrite = resolve));
     onStorageChanged({ _area: { newValue: "chrome-local" } }, "local");
     await written;
     assert.equal(stores.local.hints, "kept");
@@ -235,7 +236,7 @@ void describe("onStorageChanged", () => {
     void it(`ignores ${label}`, async () => {
       useArea("local");
       onStorageChanged(changes, areaName);
-      await new Promise((resolve) => setImmediate(resolve));
+      await nextMacrotask();
       assert.deepEqual(writes, []);
     });
   }

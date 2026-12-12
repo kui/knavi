@@ -32,7 +32,7 @@ export class FramePath {
 
   matches(path: readonly string[]): boolean {
     const own = this.current();
-    return own != null && samePath(own, path);
+    return own !== undefined && samePath(own, path);
   }
 
   /** The paths of direct child iframes; undefined for an unmappable one. */
@@ -121,7 +121,7 @@ export class FramePath {
     computed: string[] | undefined,
     trigger: "session-start" | "assignment",
   ): void {
-    if ((trigger === "session-start") !== (computed != null)) return;
+    if ((trigger === "session-start") !== (computed !== undefined)) return;
     const own = computed ?? this.assigned;
     if (!own) return;
     const post = (w: Window | null, segment: string) =>
@@ -246,7 +246,7 @@ function computeOwnPath(): string[] | undefined {
   let w: Window = window;
   while (w.parent !== w) {
     const segment = segmentInParent(w);
-    if (segment == null) return undefined;
+    if (segment === undefined) return undefined;
     path.unshift(segment);
     w = w.parent;
   }

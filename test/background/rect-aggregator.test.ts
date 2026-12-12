@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 type SendMessage = (
   tabId: number,
@@ -134,7 +135,7 @@ void describe("background AllRectsRequest routing", () => {
       { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
       { tab: { id: TAB }, frameId: 0 },
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
     assert.equal(sent.length, 0);
 
     await report(["0"], 9);
@@ -204,7 +205,7 @@ void describe("background AllRectsRequest routing", () => {
       { sessionId: 2, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
       { tab: { id: TAB }, frameId: 0 },
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
     framePaths.reset(TAB, 2);
     await report(["0"], 9);
     await request;
@@ -220,7 +221,7 @@ void describe("background AllRectsRequest routing", () => {
       { sessionId: 2, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
       { tab: { id: TAB }, frameId: 0 },
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
     assert.equal(sent.length, 0);
     framePaths.reset(TAB, 2);
     await report(["0"], 9);
@@ -237,7 +238,7 @@ void describe("background AllRectsRequest routing", () => {
       { sessionId: 1, targetPath: ["0"], viewport: VIEWPORT, offsets: OFFSETS },
       { tab: { id: TAB }, frameId: 0 },
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
     framePaths.reset(TAB, 2);
     await report(["0"], 9);
     await request;

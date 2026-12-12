@@ -103,7 +103,7 @@ test.describe("blur", () => {
           rawFrame.evaluate(
             () =>
               document.activeElement === document.body ||
-              document.activeElement == null,
+              document.activeElement === null,
           ),
         { timeout: 3_000 },
       )
