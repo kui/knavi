@@ -1,4 +1,5 @@
-import { Cache, CachedFetcher } from "../lib/cache";
+import type { CachedFetcher } from "../lib/cache";
+import { Cache } from "../lib/cache";
 import {
   containsComposed,
   getBoundingClientRect,
@@ -70,10 +71,10 @@ export class RectDetector {
   ) {}
 
   detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
-    return this.cache.getOr(e, (e) => {
-      const rects = this.detectVisibles(e);
+    return this.cache.getOr(e, (key) => {
+      const rects = this.detectVisibles(key);
       if (rects.length > 0) return rects;
-      return labelsForHiddenControl(e).flatMap((label) => this.detect(label));
+      return labelsForHiddenControl(key).flatMap((label) => this.detect(label));
     });
   }
 
@@ -212,7 +213,7 @@ export class RectDetector {
     element: Element,
     clipAxes: ClipAxes,
   ): RectJSON<"element-padding", "layout-viewport"> | null {
-    return this.clipRectCache.getOr(element, (element) => {
+    return this.clipRectCache.getOr(element, () => {
       const clipEdge = this.clipEdgeOf(element);
       if (!clipEdge) return null;
       const inViewport = intersection(
@@ -383,7 +384,7 @@ function getAreaRects(
 
   if (element.shape === "default") return [imgRect];
 
-  const coords = element.coords.split(",").map((c) => parseInt(c));
+  const coords = element.coords.split(",").map((c) => parseInt(c, 10));
   if (coords.some((c) => !(c >= 0))) {
     console.warn("Invalid coords", element);
     return [];

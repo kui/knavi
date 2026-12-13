@@ -37,5 +37,5 @@ void describe("createQueue", () => {
 });
 
 function timeout(msec: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, msec));
+  return new Promise((r) => void setTimeout(r, msec));
 }

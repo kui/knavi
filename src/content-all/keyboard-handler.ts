@@ -1,7 +1,7 @@
 import { KeyHoldTracker } from "key-input-elements/key-hold-tracker";
 import { KeyInput } from "key-input-elements/key-input";
-import Hinter from "../lib/hinter-client";
-import Blurer from "./blurer-client";
+import type Hinter from "../lib/hinter-client";
+import type Blurer from "./blurer-client";
 import { isEditable } from "../dom/elements";
 import { deepActiveElement } from "../dom/shadow-roots";
 import { isSingleLetter } from "../lib/strings";

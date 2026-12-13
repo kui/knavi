@@ -49,7 +49,8 @@ export function isOlderThan420(version: string): boolean {
 
 export async function migrate400(storage: StorageHandle) {
   const css = await storage.getSingle("css");
-  if (css == null || css.includes(":host::backdrop")) return;
+  if (css === undefined || css === null || css.includes(":host::backdrop"))
+    return;
   const comment =
     "/* Added automatically on migration to v4.0.0. You can remove this if not needed. */";
   await storage.setSingle("css", comment + "\n" + BACKDROP_RULE + "\n\n" + css);
@@ -58,7 +59,8 @@ export async function migrate400(storage: StorageHandle) {
 
 export async function migrate420(storage: StorageHandle) {
   const css = await storage.getSingle("css");
-  if (css == null || css.includes("data-cycle-key")) return;
+  if (css === undefined || css === null || css.includes("data-cycle-key"))
+    return;
   const comment =
     "/* Added automatically on migration to v4.2.0. You can remove this if not needed. */";
   await storage.setSingle(
@@ -82,6 +84,9 @@ export async function onInstalled(
       break;
     case "update":
       await handleUpdate(settings, details.previousVersion);
+      break;
+    case "chrome_update":
+    case "shared_module_update":
       break;
   }
 }

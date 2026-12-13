@@ -2,7 +2,7 @@ import { sendToRuntime } from "../lib/chrome-messages";
 import { getContentRects } from "../dom/elements";
 import { offsets, reverse } from "../dom/rects";
 import { printError } from "../lib/errors";
-import { FramePath } from "./frame-path";
+import type { FramePath } from "./frame-path";
 
 export class BlurerContentAll {
   constructor(private readonly framePath: FramePath) {}

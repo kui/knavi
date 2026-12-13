@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 // WHY: HinterContentRoot and RectAggregatorClient run in the root frame only, so parent === window here.
 (globalThis as Record<string, unknown>).window = globalThis;
@@ -75,10 +76,6 @@ const RECTS = [
   { id: { frameId: 0, index: 0 }, rects: [], descriptions: {} },
 ] as unknown as ElementRects[];
 
-function tick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 void describe("HinterContentRoot", () => {
   let view: ReturnType<typeof makeView>;
   let aggregator: InstanceType<typeof RectAggregatorClient>;
@@ -92,19 +89,19 @@ void describe("HinterContentRoot", () => {
 
   async function attachAndRender() {
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     await hinter.removeHints(id, OPTIONS, false);
   }
 
   void test("attachHints waits for setup() instead of failing when settings load late", async () => {
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     hinter.setup("asdf");
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.rendered, 1);
     await hinter.removeHints(id, OPTIONS, false);
@@ -126,9 +123,9 @@ void describe("HinterContentRoot", () => {
     const next = hinter.attachHints();
     assert.ok(next > id);
     hinter.setup("asdf");
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(next, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.rendered, 1);
     await hinter.removeHints(next, OPTIONS, false);
   });
@@ -168,9 +165,9 @@ void describe("HinterContentRoot", () => {
     hinter.hitHint(id, "z" as SingleLetter);
     hinter.hitHint(id, "a" as SingleLetter);
     hinter.setup("asdf");
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.batches[0][0].state, "hit");
     await hinter.removeHints(id, OPTIONS, false);
@@ -187,10 +184,10 @@ void describe("HinterContentRoot", () => {
     const id = hinter.attachHints();
     sentTypes.length = 0;
     hinter.setup("");
-    await tick();
+    await nextMacrotask();
     assert.ok(!sentTypes.includes("AllRectsRequest"));
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.rendered, 0);
     assert.equal(view.isStarted(), false);
     assert.throws(() => hinter.attachHints(), /already started/);
@@ -207,19 +204,19 @@ void describe("HinterContentRoot", () => {
       cb: (t: number) => void,
     ) => {
       frames++;
-      return setTimeout(() => cb(0), 0);
+      return setImmediate(() => cb(0));
     };
     doc.body = null;
     try {
       const id = hinter.attachHints();
       await hinter.removeHints(id, OPTIONS, false);
       hinter.setup("asdf");
-      await tick();
-      await tick();
+      await nextMacrotask();
+      await nextMacrotask();
       assert.equal(frames, 0);
     } finally {
       doc.body = body;
-      await tick();
+      await nextMacrotask();
       Reflect.deleteProperty(globalThis, "requestAnimationFrame");
     }
   });
@@ -229,21 +226,21 @@ void describe("HinterContentRoot", () => {
     const body = doc.body;
     (globalThis as Record<string, unknown>).requestAnimationFrame = (
       cb: (t: number) => void,
-    ) => setTimeout(() => cb(0), 0);
+    ) => setImmediate(() => cb(0));
     doc.body = null;
     try {
       hinter.setup("asdf");
       const id = hinter.attachHints();
-      await tick();
+      await nextMacrotask();
       await hinter.removeHints(id, OPTIONS, false);
       sentTypes.length = 0;
       doc.body = body;
-      await tick();
-      await tick();
+      await nextMacrotask();
+      await nextMacrotask();
       // WHY: starting the aggregation would leave it waiting for rects of an ended session.
       assert.ok(!sentTypes.includes("AllRectsRequest"));
       aggregator.handleRects(id, RECTS);
-      await tick();
+      await nextMacrotask();
       assert.equal(view.rendered, 0);
       assert.equal(view.isStarted(), false);
     } finally {
@@ -262,12 +259,12 @@ void describe("HinterContentRoot", () => {
   void test("messages with the id of an ended session are ignored", async () => {
     hinter.setup("asdf");
     const old = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     await hinter.removeHints(old, OPTIONS, false);
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     hinter.hitHint(old, "a" as SingleLetter);
     hinter.cycleHint(old);
@@ -291,7 +288,7 @@ void describe("HinterContentRoot", () => {
     const root = new HinterContentRoot(failing as never, view as never);
     root.setup("asdf");
     const id = root.attachHints();
-    await tick();
+    await nextMacrotask();
     assert.throws(() => root.attachHints(), /already started/);
     await root.removeHints(id, OPTIONS, false);
     await root.removeHints(root.attachHints(), OPTIONS, false);
@@ -300,10 +297,10 @@ void describe("HinterContentRoot", () => {
   void test("releasing before the first rects renders nothing and keeps hinting usable", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     await hinter.removeHints(id, OPTIONS, true);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.rendered, 0);
     assert.equal(view.isStarted(), false);
@@ -314,13 +311,13 @@ void describe("HinterContentRoot", () => {
   void test("letters typed before the first rects are applied to the first batch", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
 
     assert.doesNotThrow(() => hinter.hitHint(id, "a" as SingleLetter));
     assert.equal(view.hits.length, 0);
 
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.batches[0][0].state, "hit");
     assert.equal(view.hits.length, 1);
@@ -330,15 +327,15 @@ void describe("HinterContentRoot", () => {
   void test("letters typed before the first rects are applied to later batches too", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "s" as SingleLetter);
 
     // WHY: the first batch holds hint "a", the second hint "s".
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.batches[0][0].state, "disabled");
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.batches[1][0].state, "hit");
     assert.equal(view.hits.length, 1);
@@ -349,14 +346,14 @@ void describe("HinterContentRoot", () => {
   void test("later batches without a hit do not call view.hit again", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "a" as SingleLetter);
 
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.hits.length, 1);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.hits.length, 1);
     await hinter.removeHints(id, OPTIONS, false);
@@ -365,10 +362,10 @@ void describe("HinterContentRoot", () => {
   void test("a later batch does not call view.hit after the Cycle Key", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "a" as SingleLetter);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     const a = view.batches[0][0];
     const b = { ...a, hint: "zz", state: "candidate" } as HintedElement;
     view.setCycleSet([a, b]);
@@ -379,7 +376,7 @@ void describe("HinterContentRoot", () => {
 
     view.setCycleSet([a, b, { ...a }, { ...a }] as HintedElement[]);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.hits.length, calls);
     assert.deepEqual(view.badges.at(-1), badge);
@@ -389,15 +386,15 @@ void describe("HinterContentRoot", () => {
   void test("letters typed after an empty first batch are applied to the next batch", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, []);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.isStarted(), true);
 
     hinter.hitHint(id, "a" as SingleLetter);
     assert.equal(view.hits.length, 1);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.batches[0][0].state, "hit");
     assert.equal(view.hits.length, 2);
@@ -408,7 +405,7 @@ void describe("HinterContentRoot", () => {
   void test("a Cycle Key and an Action Key before the first rects call neither view.hit nor an action", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     sentTypes.length = 0;
 
     hinter.cycleHint(id);
@@ -421,13 +418,13 @@ void describe("HinterContentRoot", () => {
   void test("a Hint Letters change during a session applies from the next session", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     const four = [...RECTS, ...RECTS, ...RECTS, ...RECTS];
     aggregator.handleRects(id, four);
-    await tick();
+    await nextMacrotask();
     hinter.setup("jkl;");
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "a" as SingleLetter);
     hinter.hitHint(id, "a" as SingleLetter);
 
@@ -439,9 +436,9 @@ void describe("HinterContentRoot", () => {
     await hinter.removeHints(id, OPTIONS, false);
 
     const next = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(next, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.batches[2][0].hint, "j");
     await hinter.removeHints(next, OPTIONS, false);
   });
@@ -453,9 +450,9 @@ void describe("HinterContentRoot", () => {
     assert.equal(hinter.sessionHintLetters, "asdf");
     hinter.hitHint(id, "j" as SingleLetter);
     hinter.hitHint(id, "a" as SingleLetter);
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
 
     assert.equal(view.batches[0][0].hint, "a");
     assert.equal(view.batches[0][0].state, "hit");
@@ -465,9 +462,9 @@ void describe("HinterContentRoot", () => {
   void test("input after beginRemoveHints does not change the target of the action", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "a" as SingleLetter);
     const hits = view.hits.length;
 
@@ -485,11 +482,11 @@ void describe("HinterContentRoot", () => {
   void test("a batch that arrives after beginRemoveHints does not set the target of the action", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "a" as SingleLetter);
     assert.equal(hinter.beginRemoveHints(id), true);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     sentTypes.length = 0;
     await hinter.removeHints(id, OPTIONS, true);
 
@@ -500,15 +497,15 @@ void describe("HinterContentRoot", () => {
   void test("rects of an ended session's request are ignored", async () => {
     hinter.setup("asdf");
     const old = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     await hinter.removeHints(old, OPTIONS, false);
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(old, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.rendered, 0);
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.rendered, 1);
     await hinter.removeHints(id, OPTIONS, false);
   });
@@ -516,9 +513,9 @@ void describe("HinterContentRoot", () => {
   void test("a letter outside the session's hint letters is not taken as input", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     hinter.hitHint(id, "j" as SingleLetter);
     assert.equal(view.hits.length, 0);
     assert.equal(view.batches[0][0].state, "init");
@@ -528,9 +525,9 @@ void describe("HinterContentRoot", () => {
   void test("a batch that arrives before any input keeps its targets init", async () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
-    await tick();
+    await nextMacrotask();
     aggregator.handleRects(id, RECTS);
-    await tick();
+    await nextMacrotask();
     assert.equal(view.batches[0][0].state, "init");
     assert.equal(view.hits.length, 0);
     await hinter.removeHints(id, OPTIONS, false);

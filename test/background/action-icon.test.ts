@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const g = globalThis as Record<string, unknown>;
 const stores = {
@@ -147,7 +148,7 @@ type IconDetails = (typeof icons)[number];
 
 /** Lets fire-and-forget handlers finish their promise chains. */
 async function settled() {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  for (let i = 0; i < 20; i++) await nextMacrotask();
 }
 
 function installTabs(opts: {

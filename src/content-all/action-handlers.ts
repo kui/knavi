@@ -25,7 +25,7 @@ interface ActionHandler {
   heuristic?: boolean;
   getDescriptions(): ActionDescriptions;
   isSupported(target: Element): boolean | ActionProfile;
-  handle(target: Element, options: MouseEventInit): Promise<void> | void;
+  handle(target: Element, options: ActionOptions): Promise<void> | void;
 }
 
 interface BuiltinActionHandler extends Omit<ActionHandler, "getDescriptions"> {
@@ -35,9 +35,9 @@ interface BuiltinActionHandler extends Omit<ActionHandler, "getDescriptions"> {
 interface Action {
   descriptions: ActionDescriptions;
   heuristic: boolean;
-  handle(options: MouseEventInit): Promise<void> | void;
+  handle(options: ActionOptions): Promise<void> | void;
   /** Runs the same action on `target` in place of the element it was found for. */
-  handleAt(target: Element, options: MouseEventInit): Promise<void> | void;
+  handleAt(target: Element, options: ActionOptions): Promise<void> | void;
   actualTarget?: HTMLElement | SVGElement;
 }
 
@@ -66,7 +66,7 @@ export class ActionFinder {
         isSupported(target: Element) {
           return target.matches(additionalSelectors.join(","));
         },
-        async handle(target: Element, options: MouseEventInit) {
+        async handle(target: Element, options: ActionOptions) {
           await simulateClick(target, options);
         },
       });
@@ -354,7 +354,7 @@ HANDLERS.push({
   },
 });
 
-async function simulateClick(element: Element, options: MouseEventInit) {
+async function simulateClick(element: Element, options: ActionOptions) {
   const sequence = [
     () => dispatchMouseEvent("mouseover", element, options),
     () => dispatchMouseEvent("mousedown", element, options),
@@ -374,7 +374,7 @@ async function simulateClick(element: Element, options: MouseEventInit) {
 function dispatchMouseEvent(
   type: string,
   element: Element,
-  options: MouseEventInit,
+  options: ActionOptions,
 ) {
   const event = new MouseEvent(type, {
     button: 0,

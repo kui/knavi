@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { wait } from "../../src/lib/promises";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 /** Settles to "resolved", the rejection reason, or "pending". */
 async function state(p: Promise<void>) {
   let result: unknown = "pending";
-  p.then(
+  void p.then(
     () => (result = "resolved"),
     (e: unknown) => (result = e),
   );
-  await new Promise((resolve) => setImmediate(resolve));
+  await nextMacrotask();
   return result;
 }
 

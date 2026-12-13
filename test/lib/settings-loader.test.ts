@@ -17,8 +17,8 @@ function deferredLoader() {
   const applied: string[] = [];
   const loader = new SettingsLoader(
     () =>
-      new Promise<TestSettings>((resolve, reject) =>
-        pending.push({ resolve, reject }),
+      new Promise<TestSettings>(
+        (resolve, reject) => void pending.push({ resolve, reject }),
       ),
     (s) => applied.push(s.hints),
   );
@@ -63,7 +63,7 @@ void describe("SettingsLoader", () => {
     const { loader, pending, applied } = deferredLoader();
     let release!: () => void;
     const first = loader.load(
-      () => new Promise<void>((resolve) => (release = resolve)),
+      () => new Promise<void>((resolve) => void (release = resolve)),
     );
     pending[0].resolve(settings("old"));
     const second = loader.load();

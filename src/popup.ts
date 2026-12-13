@@ -117,7 +117,7 @@ async function init() {
     void togglePattern(urlPattern, ui, tab.id);
   });
   ui.reloadButton.addEventListener("click", () => {
-    if (tab.id != null) {
+    if (tab.id !== undefined) {
       chrome.tabs.reload(tab.id, () => window.close());
     } else {
       window.close();
@@ -163,7 +163,7 @@ async function togglePattern(
   ui.urlButton.disabled = true;
   try {
     await settingsClient.toggleBlacklist(pattern);
-    if (tabId != null) ui.reloadButton.hidden = false;
+    if (tabId !== undefined) ui.reloadButton.hidden = false;
   } catch (e) {
     printError(e);
     ui.statusEl.textContent = "Failed to update blacklist";

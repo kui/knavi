@@ -27,7 +27,7 @@ export const router = Router.newRuntimeInstance()
     async ({ sessionId, targetPath, viewport, offsets }, sender) => {
       const tabId = requireTabId(sender);
       const frameId = await framePaths.lookup(tabId, sessionId, targetPath);
-      if (frameId == null) {
+      if (frameId === undefined) {
         console.debug("No frame reported its path as", targetPath);
         return;
       }

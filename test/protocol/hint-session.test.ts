@@ -237,7 +237,9 @@ function labelOf(a: Action): string {
       return `hints ${a.hints} in frame ${a.frame}`;
     case "rootHints":
       return `hints ${a.hints} in content-root`;
-    default:
+    case "blur":
+    case "keydown":
+    case "keyup":
       return `${a.type} ${a.code} in frame ${a.frame}`;
   }
 }

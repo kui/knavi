@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 interface Sent {
   "@type": string;
@@ -395,8 +396,6 @@ void describe("KeyboardHandlerContentAll", () => {
 });
 
 void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
   void test("a late SyncHintingState(true) of the previous session does not stop the magic key release from ending the new one", async () => {
     sent.length = 0;
     const hinter = new HinterClient();
@@ -404,14 +403,14 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     handler.setup(SETTINGS, [], handler.newBlacklistTicket());
 
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
-    await flush();
+    await nextMacrotask();
     const first = lastSessionId;
     assert.ok(first);
     handler.handleKeyup(keyEvent("keyup", " ", "Space"));
-    await flush();
+    await nextMacrotask();
 
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
-    await flush();
+    await nextMacrotask();
     hinter.syncHinting({
       active: true,
       sessionId: first,
@@ -420,7 +419,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     });
     sent.length = 0;
     assert.equal(handler.handleKeyup(keyEvent("keyup", " ", "Space")), true);
-    await flush();
+    await nextMacrotask();
 
     assert.deepEqual(
       sent.map((m) => [m["@type"], m.execute]),
@@ -474,7 +473,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
       url: () => "https://example.com/",
       setDisabledActions: () => undefined,
       onLoaded: () => undefined,
-      wait: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+      wait: () => nextMacrotask(),
       activeArea: () => Promise.resolve("sync"),
     });
     return { watcher, reads };
@@ -482,8 +481,8 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
 
   /** Lets a storage change pass the change check and the debounce timer. */
   async function untilReading() {
-    await flush();
-    await flush();
+    await nextMacrotask();
+    await nextMacrotask();
   }
 
   void test("a settings read that resolves mid-session does not change the session's hint letters", async () => {
@@ -499,9 +498,9 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
 
     rootLetters = "asdf";
     typeLetter(handler, "q");
-    await flush();
+    await nextMacrotask();
     reads[1]({ hints: "jkl;" });
-    await flush();
+    await nextMacrotask();
 
     assert.equal(typeLetter(handler, "a"), true);
     assert.equal(typeLetter(handler, "j"), false);
@@ -510,7 +509,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     await reload;
     rootLetters = "jkl;";
     typeLetter(handler, "q");
-    await flush();
+    await nextMacrotask();
     assert.equal(typeLetter(handler, "j"), true);
     assert.equal(typeLetter(handler, "a"), false);
   });
@@ -526,20 +525,20 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
 
     rootLetters = "asdf";
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
-    await flush();
+    await nextMacrotask();
     reads[0]({ hints: "asdf", magicKey: "KeyM" });
-    await flush();
+    await nextMacrotask();
     sent.length = 0;
     const removeHints = () =>
       sent.filter((m) => m["@type"] === "RemoveHints").map((m) => m.execute);
 
     typeLetter(handler, "a");
-    await flush();
+    await nextMacrotask();
     assert.equal(hinter.isHinting, true, "a hint letter's keyup keeps it");
     assert.deepEqual(removeHints(), []);
 
     handler.handleKeyup(keyEvent("keyup", " ", "Space"));
-    await flush();
+    await nextMacrotask();
     assert.deepEqual(
       removeHints(),
       [true],
@@ -561,7 +560,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     load("asdf");
     rootLetters = "jkl;";
     typeLetter(handler, "q");
-    await flush();
+    await nextMacrotask();
 
     assert.equal(typeLetter(handler, "j"), true);
     assert.equal(typeLetter(handler, "a"), false);
@@ -587,7 +586,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     rootLetters = null;
     typeLetter(handler, "q");
     assert.equal(typeLetter(handler, "a"), true, "before the reply");
-    await flush();
+    await nextMacrotask();
 
     assert.equal(typeLetter(handler, "a"), true, "before content-root's setup");
     assert.equal(typeLetter(handler, "j"), false);

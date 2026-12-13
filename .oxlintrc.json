@@ -1,9 +1,17 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "promise"],
   "options": {
     "typeAware": true
   },
   "rules": {
+    "eqeqeq": "error",
+    "no-promise-executor-return": [
+      "error",
+      {
+        "allowVoid": true
+      }
+    ],
     "typescript/no-misused-promises": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-unsafe-argument": "error",
@@ -15,6 +23,19 @@
     "typescript/only-throw-error": "error",
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/require-await": "error",
-    "typescript/restrict-plus-operands": "error"
+    "typescript/restrict-plus-operands": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/return-await": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/consistent-type-imports": "error",
+    "no-shadow": "error",
+    "no-param-reassign": "error",
+    "no-var": "error",
+    "radix": "error",
+    "no-multi-assign": "error",
+    "promise/catch-or-return": "error"
   }
 }

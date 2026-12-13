@@ -1,5 +1,5 @@
 export function nextAnimationFrame(): Promise<DOMHighResTimeStamp> {
-  return new Promise((resolve) => requestAnimationFrame(resolve));
+  return new Promise((resolve) => void requestAnimationFrame(resolve));
 }
 
 export async function waitUntil(

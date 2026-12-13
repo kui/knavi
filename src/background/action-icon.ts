@@ -85,7 +85,7 @@ async function updateActiveTabs() {
   const tabs = await chrome.tabs.query({ active: true });
   await Promise.all(
     tabs
-      .filter((t) => t.id != null)
+      .filter((t) => t.id !== undefined)
       .map((t) =>
         updateTab(t.id!, t.url, list).catch(printErrorUnlessTargetGone),
       ),
@@ -106,7 +106,7 @@ export function onUpdated(
   /* WHY: The exact onUpdated firing behavior (e.g. for history.pushState/
      replaceState navigations) is not documented, so we react broadly to any
      URL/status change and re-evaluate from the tab's current URL. */
-  if (changeInfo.url == null && changeInfo.status == null) return;
+  if (changeInfo.url === undefined && changeInfo.status === undefined) return;
   loadBlackList()
     .then((list) => updateTab(tabId, tab.url, list))
     .catch(printErrorUnlessTargetGone);

@@ -5,6 +5,7 @@ import {
   sendToRuntime,
   sendToTab,
 } from "../../src/lib/chrome-messages";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 type Listener = ReturnType<
   ReturnType<typeof Router.newRuntimeInstance>["buildListener"]
@@ -25,7 +26,7 @@ async function route(router: { buildListener(): unknown }, type: string) {
     (r) => replies.push(overTheWire(r)),
   );
   const repliesOnReturn = replies.length;
-  await new Promise((resolve) => setImmediate(resolve));
+  await nextMacrotask();
   return { isAsync, replies, repliesOnReturn };
 }
 

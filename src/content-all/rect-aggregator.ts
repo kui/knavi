@@ -9,7 +9,7 @@ import { RectDetector } from "./rect-detector";
 import { bondIfIntersect, intersection, offsets, reverse } from "../dom/rects";
 import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
-import { FramePath } from "./frame-path";
+import type { FramePath } from "./frame-path";
 import { dropDuplicateHints } from "./hint-dedupe";
 import { foldTargets } from "./container-fold";
 
@@ -180,7 +180,7 @@ export class RectAggregatorContentAll {
   }
 
   async handleExecuteAction(index: number, options: ActionOptions) {
-    const e = this.elements.find((e) => e.id.index === index);
+    const e = this.elements.find((x) => x.id.index === index);
     console.debug("handleExecuteAction", index, e);
     if (!e) throw new Error(`No element with index ${index}`);
     await e.handle(options);

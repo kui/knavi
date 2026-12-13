@@ -132,7 +132,7 @@ const makeCurrent = (w: World) => {
     ) => {
       const w = currentWorld();
       if (options.frameId === 0) return w.deliver("root", message, 0);
-      if (options.frameId != null) {
+      if (options.frameId !== undefined) {
         return w.deliver(w.frames[options.frameId], message, 0);
       }
       if (message["@type"] === "SyncHintingState" && !message.active) {
@@ -171,7 +171,7 @@ const backgroundListener = Router.newRuntimeInstance()
   .merge(backgroundRouter)
   .buildListener() as Listener;
 
-function invoke(
+function invokeListener(
   listener: Listener,
   message: Message,
   frameId: number,
@@ -236,7 +236,7 @@ export class ManualBus implements Bus {
     }
     if (to === "root") {
       const gate = this.held.get(message["@type"]);
-      if (gate) await new Promise<void>((resolve) => gate.push(resolve));
+      if (gate) await new Promise<void>((resolve) => void gate.push(resolve));
       this.rootReceived.push(message);
     }
     return invoke();
@@ -335,7 +335,7 @@ export class Frame {
       const settled = () => {
         attach.settledAt = this.w.tick();
       };
-      promise.then(settled, settled);
+      void promise.then(settled, settled);
       return promise;
     };
     const hitHint = client.hitHint.bind(client);
@@ -575,7 +575,7 @@ export class World {
       let listener = backgroundListener;
       if (to === "root") listener = this.topListener;
       else if (to instanceof Frame) listener = to.listener;
-      return invoke(listener, message, senderFrameId);
+      return invokeListener(listener, message, senderFrameId);
     });
   }
 }

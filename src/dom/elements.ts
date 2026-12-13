@@ -43,7 +43,11 @@ export function isEditable(element: EventTarget) {
     );
   if (element instanceof HTMLTextAreaElement)
     return !element.disabled && !element.readOnly;
-  if ("selectionStart" in element && element.selectionStart != null) {
+  if (
+    "selectionStart" in element &&
+    element.selectionStart !== undefined &&
+    element.selectionStart !== null
+  ) {
     // WHY: custom elements exposing the selection API
     const el = element as unknown as {
       disabled?: boolean;
@@ -272,13 +276,9 @@ export function getContentRects(
     paddingCss,
   );
 
-  switch (style.get("box-sizing")?.toString()) {
-    case "content-box":
-      break;
-    case "border-box":
-      break;
-    default:
-      throw Error(`Unknown box-sizing: ${style.get("box-sizing")?.toString()}`);
+  const boxSizing = style.get("box-sizing")?.toString();
+  if (boxSizing !== "content-box" && boxSizing !== "border-box") {
+    throw Error(`Unknown box-sizing: ${boxSizing}`);
   }
 
   /* WHY: Computing the exact content-box/border-box rect would require
@@ -326,8 +326,8 @@ function toResizePx(
   );
 }
 
-export function* listAll(d: ParentNode = document): Generator<Element> {
-  if (d instanceof Document) d = d.body;
+export function* listAll(parent: ParentNode = document): Generator<Element> {
+  const d = parent instanceof Document ? parent.body : parent;
   for (const e of d.querySelectorAll("*")) {
     yield e;
     const root = shadowRootOf(e);

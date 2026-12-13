@@ -15,8 +15,8 @@ export class AdditionalSelectors {
 }
 
 function parse(text: string): GlobTrie<string[]> {
-  const obj = JSON5.parse<Record<string, string[] | string>>(text);
-  if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
+  const obj = JSON5.parse(text);
+  if (!isRecord(obj)) {
     console.error("Invalid additional selectors", obj);
     return new GlobTrie();
   }
@@ -24,7 +24,11 @@ function parse(text: string): GlobTrie<string[]> {
     Object.entries(obj),
     (gt, [pattern, selectors]) => {
       try {
-        if (Array.isArray(selectors) && selectors.length >= 1) {
+        if (
+          Array.isArray(selectors) &&
+          selectors.length >= 1 &&
+          selectors.every((s): s is string => typeof s === "string")
+        ) {
           gt.add(pattern, selectors);
         } else if (typeof selectors === "string") {
           gt.add(pattern, [selectors]);
@@ -55,8 +59,7 @@ export function ignoredParts(text: string): string[] {
       `The text is not valid JSON5 and is ignored: ${e instanceof Error ? e.message : String(e)}`,
     ];
   }
-  if (typeof obj !== "object" || obj === null || Array.isArray(obj))
-    return ["The text is not a JSON5 object and is ignored."];
+  if (!isRecord(obj)) return ["The text is not a JSON5 object and is ignored."];
   const ret: string[] = [];
   for (const pattern of Object.keys(obj)) {
     try {
@@ -69,4 +72,8 @@ export function ignoredParts(text: string): string[] {
     }
   }
   return ret;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

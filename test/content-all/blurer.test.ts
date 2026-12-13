@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -57,7 +58,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       null,
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
 
     assert.equal(sentToRuntime.length, 1);
     const sent = sentToRuntime[0];
@@ -84,7 +85,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       makeRectJson(),
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
 
     assert.equal(sentToRuntime.length, 1);
     assert.equal(sentToRuntime[0].type, "BlurUp");
@@ -105,7 +106,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       "0",
       null,
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextMacrotask();
 
     assert.equal(sentToRuntime.length, 0);
   });
