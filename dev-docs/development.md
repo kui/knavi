@@ -35,7 +35,7 @@ Load `build/` with "Load unpacked" on `chrome://extensions` (Developer mode).
   `src/`.
 
 Before writing or changing a test, read [testing.md](testing.md): which layer
-a test belongs in, what may be faked, and how to wait in E2E tests.
+a test belongs in, what may be faked, and how to wait in Playwright tests.
 
 ## Code conventions
 

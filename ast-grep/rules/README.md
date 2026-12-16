@@ -16,7 +16,8 @@ files (`src/background.ts`, `src/content-all.ts`, `src/content-root.ts`,
 Listeners on elements or `AbortSignal`s that a module creates itself stay
 allowed. Export a handler from the module and wire it in the entry point.
 
-`no-fixed-wait-in-e2e` forbids fixed-time sleeps in `test/e2e/`:
+`no-fixed-wait-in-e2e` forbids fixed-time sleeps in `test/browser/` and
+`test/e2e/`:
 
 - `waitForTimeout`;
 - any `setTimeout` or `setInterval` inside `new Promise(...)` (including a

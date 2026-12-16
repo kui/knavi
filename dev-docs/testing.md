@@ -21,8 +21,8 @@ and its action.
 When one module decides many cases, test each case in a browser unit test and
 keep an E2E test or two that show the result reaches the hints. For example,
 `test/browser/rect-detector.spec.ts` has the cases of clipped, covered and small
-elements, and `test/e2e/visibility.spec.ts` checks that a clipped link's hint is at its
-visible corner and that a covered button gets no hint.
+elements, and `test/e2e/visibility.spec.ts` checks that a clipped link's hint is
+at its visible corner and that a covered button gets no hint.
 
 ### Browser unit tests
 
@@ -127,17 +127,18 @@ If no test can reproduce the bug (for example, it needs a real site or user
 action that a fixture page cannot set up), say why in the pull request
 instead.
 
-## Waiting in E2E tests
+## Waiting in Playwright tests
 
-Never sleep for a fixed time; the `no-fixed-wait-in-e2e` ast-grep rule
-rejects `waitForTimeout`, a `setTimeout` or `setInterval` inside
-`new Promise(...)`, `await setTimeout(...)`, and `sleep(N)`-style helpers (see
+Never sleep for a fixed time in `test/browser/` or `test/e2e/`; the
+`no-fixed-wait-in-e2e` ast-grep rule rejects `waitForTimeout`, a `setTimeout` or
+`setInterval` inside `new Promise(...)`, `await setTimeout(...)`, and
+`sleep(N)`-style helpers (see
 [ast-grep/rules/README.md](../ast-grep/rules/README.md) for the exact forms). A
 bounded polling loop that re-checks its condition, or a deadline timer, may opt
 out with `// ast-grep-ignore: no-fixed-wait-in-e2e -- WHY: <reason>` on the
 line before the reported line (see `test/e2e/fixtures.ts`); the reason is
 required. A fixed sleep is either too long (slow) or too short on a loaded CI
-runner (flaky). Wait for something the extension does:
+runner (flaky). Wait for something the page or the extension does:
 
 - a locator assertion (`toBeVisible`, `toHaveCount`), which retries;
 - `expect.poll` or `expect(...).toPass` for a value read through
@@ -157,8 +158,9 @@ appeared.
 
 CI retries a failed E2E or browser unit test up to twice but fails the run if a
 test passed only on a retry (`failOnFlakyTests`). Retries keep the rest of the
-run going; they do not hide a race. Fix the race, or if it is a known one you cannot fix
-yet, open an issue and mark the test with `test.fixme` linking it.
+run going; they do not hide a race. Fix the race, or if it is a known one
+you cannot fix yet, open an issue and mark the test with `test.fixme` linking
+it.
 
 ## Coverage
 
