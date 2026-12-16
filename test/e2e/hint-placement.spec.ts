@@ -63,6 +63,7 @@ test.describe("hint placement", () => {
   });
 
   test("area.html: area elements get hints", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
     await gotoTest(page, "area.html");
     await attachHints(page);
 

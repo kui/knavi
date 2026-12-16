@@ -1,0 +1,12 @@
+<p>An image map inside a shadow root must get a hint.</p>
+
+<p><a id="link" href="#">link</a></p>
+
+<div id="host">
+  <template shadowrootmode="open">
+    <img id="shadow-image" usemap="#shadow-map" src="150x150.png" />
+    <map name="shadow-map">
+      <area shape="rect" coords="0,0,100,100" href="#shadow-area" />
+    </map>
+  </template>
+</div>

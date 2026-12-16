@@ -1,0 +1,37 @@
+<style>
+  img {
+    position: absolute;
+    left: 40px;
+  }
+  .overlay {
+    position: absolute;
+    left: 30px;
+    background-color: rgba(100, 100, 100, 0.9);
+  }
+</style>
+
+<p>
+  An image map area fully covered by an overlay must get no hint; a partially
+  covered one must still get a hint.
+</p>
+
+<img id="covered" usemap="#covered-map" src="150x150.png" style="top: 80px" />
+<map name="covered-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>
+<div class="overlay" style="top: 70px; width: 170px; height: 170px">
+  overlay
+</div>
+
+<img
+  id="partially-covered"
+  usemap="#partially-covered-map"
+  src="150x150.png"
+  style="top: 280px"
+/>
+<map name="partially-covered-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>
+<div class="overlay" style="top: 270px; width: 70px; height: 170px">
+  overlay
+</div>
