@@ -9,6 +9,9 @@ process.env.KNAVI_PROTOCOL_RUNS ??= "300";
 export default {
   mutate: ["src/lib/**/*.ts", "src/background/**/*.ts", "!src/**/*.d.ts"],
   testRunner: "command",
+  /* WHY: Stryker rewrites this file with a compiler API that TypeScript 7
+     removed, and skips a missing one. No reference leaves the sandbox anyway. */
+  tsconfigFile: "tsconfig.stryker-none.json",
   commandRunner: { command: "npm run test" },
   coverageAnalysis: "off",
   /* WHY: each test run already spreads its files over the cores, so more
