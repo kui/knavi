@@ -7,7 +7,7 @@ import {
   traverseParent,
 } from "../dom/elements";
 import { labelsForHiddenControl, labelsOf } from "../dom/labels";
-import { filter, first, flatMap } from "../lib/iters";
+import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
 import { boundRects, intersection, offsets, resize } from "../dom/rects";
@@ -35,11 +35,20 @@ interface ClipAxes {
   y: boolean;
 }
 
+interface VisibleBox {
+  /** The element whose box is drawn: the <img> for an <area>. */
+  element: Element;
+  area: HTMLAreaElement | null;
+  /** Cropped to the viewport. Never empty. */
+  rects: RectJSON<"element-border", "layout-viewport">[];
+}
+
 export class RectDetector {
   private readonly cache = new Cache<
     Element,
     RectJSON<"element-border", "actual-viewport">[]
   >();
+  private readonly boxCache = new Cache<Element, VisibleBox[]>();
   private readonly clipRectCache = new Cache<
     Element,
     RectJSON<"element-padding", "layout-viewport"> | null
@@ -68,24 +77,49 @@ export class RectDetector {
     });
   }
 
+  /**
+   * False when `detect(e)` finds nothing for `e`, judged only by the checks that
+   * need no hit test. True does not mean that it finds something.
+   */
+  mayDetect(e: Element): boolean {
+    return (
+      this.boxesInViewport(e).length > 0 ||
+      labelsForHiddenControl(e).some((label) => this.mayDetect(label))
+    );
+  }
+
   private detectVisibles(
     element: Element,
   ): RectJSON<"element-border", "actual-viewport">[] {
-    if (!(element instanceof HTMLAreaElement))
-      return this.detectInBox(element, null);
-    // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
-    for (const img of imagesOfArea(element)) {
-      const rects = this.detectInBox(img, element);
+    for (const box of this.boxesInViewport(element)) {
+      const rects = this.detectInBox(box);
       if (rects.length > 0) return rects;
     }
     return [];
   }
 
-  /** The visible rects of `boxElement`, or of `area` on it when given. */
-  private detectInBox(
+  private boxesInViewport(element: Element): VisibleBox[] {
+    return this.boxCache.getOr(element, () => {
+      // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
+      const boxes =
+        element instanceof HTMLAreaElement
+          ? imagesOfArea(element).map((img) => ({
+              element: img,
+              area: element,
+            }))
+          : [{ element, area: null }];
+      return boxes.flatMap((box) => {
+        const rects = this.rectsInViewport(box.element, box.area);
+        return rects.length > 0 ? [{ ...box, rects }] : [];
+      });
+    });
+  }
+
+  /** The rects of `boxElement`, or of `area` on it when given. */
+  private rectsInViewport(
     boxElement: Element,
     area: HTMLAreaElement | null,
-  ): RectJSON<"element-border", "actual-viewport">[] {
+  ): RectJSON<"element-border", "layout-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
     const isVisible = boxElement.checkVisibility({
       checkOpacity: true,
@@ -94,37 +128,37 @@ export class RectDetector {
     timerEnd();
     if (!isVisible) return [];
 
-    return [
-      ...flatMap(
-        area
-          ? getAreaRects(area, boxElement)
-          : this.clientRectsFetcher.get(boxElement),
-        (rect): RectJSON<"element-border", "actual-viewport">[] => {
-          if (isSmallRect(rect)) return [];
+    const rects = area
+      ? getAreaRects(area, boxElement)
+      : this.clientRectsFetcher.get(boxElement);
+    return rects.flatMap((rect) => {
+      if (isSmallRect(rect)) return [];
 
-          timerEnd = this.timers.start("viewport intersection");
-          let croppedRect: RectJSON<
-            "element-border",
-            "layout-viewport"
-          > | null = intersection("element-border", rect, this.viewport);
-          timerEnd();
-          if (!croppedRect || isSmallRect(croppedRect)) return [];
+      timerEnd = this.timers.start("viewport intersection");
+      const croppedRect = intersection("element-border", rect, this.viewport);
+      timerEnd();
+      return croppedRect && !isSmallRect(croppedRect) ? [croppedRect] : [];
+    });
+  }
 
-          timerEnd = this.timers.start("cropByParent");
-          croppedRect = this.cropByParent(boxElement, croppedRect);
-          timerEnd();
-          if (!croppedRect || isSmallRect(croppedRect)) return [];
+  private detectInBox({
+    element,
+    area,
+    rects,
+  }: VisibleBox): RectJSON<"element-border", "actual-viewport">[] {
+    return rects.flatMap((rect) => {
+      let timerEnd = this.timers.start("cropByParent");
+      const croppedRect = this.cropByParent(element, rect);
+      timerEnd();
+      if (!croppedRect || isSmallRect(croppedRect)) return [];
 
-          timerEnd = this.timers.start("isPointable");
-          const isPointable = area
-            ? this.isImagePointable(boxElement, croppedRect)
-            : this.isPointable(boxElement, croppedRect);
-          timerEnd();
-          if (!isPointable) return [];
-          return [offsets(croppedRect, this.viewport)];
-        },
-      ),
-    ];
+      timerEnd = this.timers.start("isPointable");
+      const isPointable = area
+        ? this.isImagePointable(element, croppedRect)
+        : this.isPointable(element, croppedRect);
+      timerEnd();
+      return isPointable ? [offsets(croppedRect, this.viewport)] : [];
+    });
   }
 
   private cropByParent(

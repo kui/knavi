@@ -5,6 +5,7 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import type { CachedFetcher } from "../lib/cache";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
 
@@ -16,6 +17,8 @@ function hasMethod<K extends string>(
   return name in o && typeof (o as Record<K, unknown>)[name] === "function";
 }
 
+type StyleFetcher = CachedFetcher<Element, StylePropertyMapReadOnly>;
+
 export interface ActionProfile {
   actualTarget: HTMLElement | SVGElement;
 }
@@ -24,7 +27,10 @@ interface ActionHandler {
   /** True when the handler guesses clickability from styling alone. */
   heuristic?: boolean;
   getDescriptions(): ActionDescriptions;
-  isSupported(target: Element): boolean | ActionProfile;
+  isSupported(
+    target: Element,
+    styleFetcher: StyleFetcher,
+  ): boolean | ActionProfile;
   handle(target: Element, options: ActionOptions): Promise<void> | void;
 }
 
@@ -51,7 +57,10 @@ export function setDisabledActions(ids: ReadonlySet<ActionId>) {
 export class ActionFinder {
   private readonly handlers: ActionHandler[];
 
-  constructor(additionalSelectors: string[]) {
+  constructor(
+    additionalSelectors: string[],
+    private readonly styleFetcher: StyleFetcher,
+  ) {
     this.handlers = HANDLERS.filter(({ id }) => !disabledActions.has(id)).map(
       (handler) => ({
         ...handler,
@@ -76,7 +85,7 @@ export class ActionFinder {
   find(target: Element): Action | undefined {
     const profiles = first(
       flatMap(this.handlers, (handler) => {
-        const profile = handler.isSupported(target);
+        const profile = handler.isSupported(target, this.styleFetcher);
         if (profile) return [{ profile, handler }];
         return [];
       }),
@@ -279,13 +288,13 @@ const CLICKABLE_CURSOR_TYPES = new Set([
 HANDLERS.push({
   heuristic: true,
   id: "click-heuristic",
-  isSupported(target) {
+  isSupported(target, styleFetcher) {
     // WHY: an editable element inherits `cursor: pointer` from a link around it, which says nothing about clicking it.
     if (startsEditing(target)) return false;
     const parents = takeWhile(traverseParent(target, true), (element) => {
       if (!(element instanceof HTMLElement || element instanceof SVGElement))
         return false;
-      const cursorStyle = element.computedStyleMap().get("cursor")?.toString();
+      const cursorStyle = styleFetcher.get(element).get("cursor")?.toString();
       if (!cursorStyle) return false;
       return CLICKABLE_CURSOR_TYPES.has(cursorStyle);
     });
@@ -332,8 +341,8 @@ HANDLERS.push({
 
 HANDLERS.push({
   id: "scroll",
-  isSupported(target) {
-    return isScrollable(target, target.computedStyleMap());
+  isSupported(target, styleFetcher) {
+    return isScrollable(target, styleFetcher.get(target));
   },
   handle(element) {
     if (!hasMethod(element, "focus")) {
