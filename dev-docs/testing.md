@@ -5,15 +5,44 @@ commands, see [development.md](development.md#checks).
 
 ## What each layer covers
 
-| Layer                         | Runs in                           | Covers                                                                                                                            |
-| ----------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Unit (`test/*/`, `node:test`) | Node, no DOM                      | Logic that does not depend on browser behavior: glob matching, frame path bookkeeping, rect aggregation, hinter state transitions |
-| E2E (`test/e2e/`, Playwright) | Chromium with the built extension | Anything whose result depends on how the browser behaves: layout, hit testing, shadow DOM, slots, iframes, focus, storage events  |
+| Layer                                      | Runs in                           | Covers                                                                                                                                                            |
+| ------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit (`test/*/`, `node:test`)              | Node, no DOM                      | Logic that does not depend on browser behavior: glob matching, frame path bookkeeping, rect aggregation, hinter state transitions                                 |
+| Browser unit (`test/browser/`, Playwright) | Chromium without the extension    | One module of `src/` whose result depends on the DOM or layout of one document: hit testing, clipping, open shadow roots, slots                                   |
+| E2E (`test/e2e/`, Playwright)              | Chromium with the built extension | Behavior that needs the extension or several modules together: iframes, closed shadow roots, focus, storage events, where a hint is drawn, what selecting it does |
 
 Pick the layer by asking whether the behavior under test is the browser's or
 ours. If a unit test would need a fake that reproduces browser behavior
-(layout, `elementFromPoint`, slot assignment, the composed tree, frame
-messaging), write an E2E test instead.
+(layout, `elementFromPoint`, slot assignment, the composed tree), write a
+browser unit test instead. Write an E2E test when the behavior also needs
+extension APIs, messages between frames, or the path from a key press to a hint
+and its action.
+
+When one module decides many cases, test each case in a browser unit test and
+keep an E2E test or two that show the result reaches the hints. For example,
+`test/browser/rect-detector.spec.ts` has the cases of clipped, covered and small
+elements, and `test/e2e/visibility.spec.ts` checks that a clipped link's hint is at its
+visible corner and that a covered button gets no hint.
+
+### Browser unit tests
+
+`loadModule()` in `test/browser/harness.ts` bundles one module of `src/` and
+returns a handle to its exports, which a test passes to `evaluate()` together
+with the elements to call them on. To test another module, add it to `Modules`
+there. Set up the DOM first, with `page.setContent()` or by opening a page in
+`docs/tests/`, and call `loadModule()` after that.
+
+There is no extension in the page, so the only extension API is a stand-in for
+`chrome.dom.openOrClosedShadowRoot()` that finds open shadow roots only. Do not
+add stand-ins for other `chrome.*` APIs; a module that needs them belongs in
+another layer.
+
+These tests run as the `browser-unit` project of `npm run test:e2e`. They do not
+need `build/`, so while working on one you can run them alone:
+
+```sh
+npx playwright test --project=browser-unit
+```
 
 ### Fakes in unit tests
 
@@ -25,9 +54,9 @@ knavi's own contract, which the test can own.
 Do not fake browser semantics. A fake DOM encodes what the test author
 believes the browser does, so it cannot catch a bug that comes from that
 belief being wrong, and most frame, shadow-root and slot bugs so far were of
-that kind. Existing fakes such as `FakeNode` in `test/dom/elements.test.ts`
-stay, but do not extend them to model more browser behavior; cover that in
-E2E.
+that kind. Existing fakes such as `FakeNode` in
+`test/content-all/hint-dedupe.test.ts` stay, but do not extend them to model
+more browser behavior; cover that in a browser unit test.
 
 ### Message ordering across frames
 
@@ -80,11 +109,13 @@ Before trusting a new property, break the code it covers and confirm that it
 fails. A failure prints the shrunk counterexample, and the seed and path to
 replay it with `fc.assert`'s `seed` and `path` options.
 
-### E2E fixture pages
+### Fixture pages
 
-Each page in `docs/tests/` guards one behavior. When a fix needs a new case,
-add a new page rather than adding elements to an existing one, so a failure
-points at one behavior.
+Both Playwright layers can open the pages in `docs/tests/`. Each page guards one
+behavior. When a fix needs a new case, add a new page rather than adding
+elements to an existing one, so a failure points at one behavior. For a small
+DOM that only a browser unit test uses, pass the HTML to `page.setContent()`
+instead.
 
 ## Regression tests for fixes
 
@@ -124,17 +155,18 @@ appeared.
 
 ## Flaky tests
 
-CI retries a failed E2E test up to twice but fails the run if a test passed
-only on a retry (`failOnFlakyTests`). Retries keep the rest of the run going;
-they do not hide a race. Fix the race, or if it is a known one you cannot fix
+CI retries a failed E2E or browser unit test up to twice but fails the run if a
+test passed only on a retry (`failOnFlakyTests`). Retries keep the rest of the
+run going; they do not hide a race. Fix the race, or if it is a known one you cannot fix
 yet, open an issue and mark the test with `test.fixme` linking it.
 
 ## Coverage
 
 `npm run test:coverage` reports unit test coverage over every file in `src/`,
 including files no test imports (shown as 0%). Use it to find logic without
-unit tests, not as a target: there is no threshold, and modules that only an
-E2E test can meaningfully cover are expected to stay low.
+unit tests, not as a target: there is no threshold, and modules that only a
+browser unit or E2E test can meaningfully cover are expected to stay low, since
+the report does not count those tests.
 
 ## Mutation testing
 
