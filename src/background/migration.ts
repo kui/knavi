@@ -54,7 +54,7 @@ export async function migrate400(storage: StorageHandle) {
   const comment =
     "/* Added automatically on migration to v4.0.0. You can remove this if not needed. */";
   await storage.setSingle("css", comment + "\n" + BACKDROP_RULE + "\n\n" + css);
-  console.info("[knavi] migration 4.0.0: prepended backdrop rule to css");
+  console.debug("[knavi] migration 4.0.0: prepended backdrop rule to css");
 }
 
 export async function migrate420(storage: StorageHandle) {
@@ -67,7 +67,7 @@ export async function migrate420(storage: StorageHandle) {
     "css",
     comment + "\n" + CYCLE_BADGE_RULES + "\n\n" + css,
   );
-  console.info("[knavi] migration 4.2.0: prepended cycle-badge rules to css");
+  console.debug("[knavi] migration 4.2.0: prepended cycle-badge rules to css");
 }
 
 /**
