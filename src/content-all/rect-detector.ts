@@ -71,23 +71,34 @@ export class RectDetector {
   private detectVisibles(
     element: Element,
   ): RectJSON<"element-border", "actual-viewport">[] {
-    let timerEnd = this.timers.start("checkVisibility");
+    if (!(element instanceof HTMLAreaElement))
+      return this.detectInBox(element, null);
     // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
-    const boxElement =
-      element instanceof HTMLAreaElement ? imageOfArea(element) : element;
-    const isVisible =
-      boxElement?.checkVisibility({
-        checkOpacity: true,
-        checkVisibilityCSS: true,
-      }) ?? false;
+    for (const img of imagesOfArea(element)) {
+      const rects = this.detectInBox(img, element);
+      if (rects.length > 0) return rects;
+    }
+    return [];
+  }
+
+  /** The visible rects of `boxElement`, or of `area` on it when given. */
+  private detectInBox(
+    boxElement: Element,
+    area: HTMLAreaElement | null,
+  ): RectJSON<"element-border", "actual-viewport">[] {
+    let timerEnd = this.timers.start("checkVisibility");
+    const isVisible = boxElement.checkVisibility({
+      checkOpacity: true,
+      checkVisibilityCSS: true,
+    });
     timerEnd();
-    if (!boxElement || !isVisible) return [];
+    if (!isVisible) return [];
 
     return [
       ...flatMap(
-        element instanceof HTMLAreaElement
-          ? getAreaRects(element, boxElement)
-          : this.clientRectsFetcher.get(element),
+        area
+          ? getAreaRects(area, boxElement)
+          : this.clientRectsFetcher.get(boxElement),
         (rect): RectJSON<"element-border", "actual-viewport">[] => {
           if (isSmallRect(rect)) return [];
 
@@ -105,10 +116,9 @@ export class RectDetector {
           if (!croppedRect || isSmallRect(croppedRect)) return [];
 
           timerEnd = this.timers.start("isPointable");
-          const isPointable =
-            element instanceof HTMLAreaElement
-              ? this.isImagePointable(boxElement, croppedRect)
-              : this.isPointable(element, croppedRect);
+          const isPointable = area
+            ? this.isImagePointable(boxElement, croppedRect)
+            : this.isPointable(boxElement, croppedRect);
           timerEnd();
           if (!isPointable) return [];
           return [offsets(croppedRect, this.viewport)];
@@ -302,8 +312,8 @@ export class RectDetector {
   ) {
     for (const e of this.pointerCrawler.crawl(rect)) {
       // WHY: any area of the image counts, because the sampled points of a thin polygon's bounding box may all hit its neighbours.
-      const hit = e instanceof HTMLAreaElement ? imageOfArea(e) : e;
-      if (hit === img) return true;
+      const hits = e instanceof HTMLAreaElement ? imagesOfArea(e) : [e];
+      if (hits.includes(img)) return true;
     }
     return false;
   }
@@ -361,13 +371,13 @@ function isSmallRect({ width, height }: Sizes) {
   return width <= MIN_RECT_SIZE_PX || height <= MIN_RECT_SIZE_PX;
 }
 
-function imageOfArea(element: HTMLAreaElement): Element | null {
+function imagesOfArea(element: HTMLAreaElement): Element[] {
   const map = first(
     filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
   );
-  if (!(map instanceof HTMLMapElement)) return null;
+  if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode() as Document | ShadowRoot;
-  return root.querySelector(`img[usemap="#${CSS.escape(map.name)}"]`);
+  return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
 }
 
 function getAreaRects(

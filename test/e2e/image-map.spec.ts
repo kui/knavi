@@ -57,6 +57,28 @@ test.describe("image maps", () => {
     await expectHintAt(page, { x: image.x + 30, y: image.y + 30 });
   });
 
+  test.describe("a map shared by two images (#314)", () => {
+    test.beforeEach(async ({ page }) => {
+      await gotoTest(page, "image-map-shared.html");
+      await attachHints(page);
+    });
+
+    for (const state of ["covered", "hidden"]) {
+      test(`the hint is on the second image when the first is ${state}`, async ({
+        page,
+      }) => {
+        await expectHintAtTopLeftOf(page, `#after-${state}`);
+      });
+    }
+
+    test("only the first image gets a hint when both are visible", async ({
+      page,
+    }) => {
+      await expectHintAtTopLeftOf(page, "#first-visible");
+      await expectNoHintOn(page, "#second-visible");
+    });
+  });
+
   for (const name of ["quote", "backslash"]) {
     test(`a map name with a ${name} gets a hint (#292)`, async ({ page }) => {
       await gotoTest(page, `image-map-${name}-name.html`);
