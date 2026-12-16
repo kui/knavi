@@ -1,0 +1,14 @@
+<p>
+  A cross-shaped area that fills little of its bounding box, with another area
+  around it, must get a hint at the top-left of its bounding box.
+</p>
+
+<img id="image" usemap="#cross-map" src="150x150.png" />
+<map name="cross-map">
+  <area
+    shape="poly"
+    coords="45,30, 55,30, 55,45, 150,45, 150,55, 55,55, 55,150, 45,150, 45,55, 30,55, 30,45, 45,45"
+    href="#"
+  />
+  <area shape="default" href="#" />
+</map>

@@ -1,0 +1,61 @@
+<style>
+  img {
+    position: absolute;
+  }
+  .overlay {
+    position: absolute;
+    left: 30px;
+    top: 70px;
+    width: 170px;
+    height: 170px;
+    background-color: rgba(100, 100, 100, 0.9);
+  }
+</style>
+
+<p>
+  Two images share one image map. When its area cannot be clicked on the first
+  image, the hint is on the second one.
+</p>
+
+<img usemap="#covered-map" src="150x150.png" style="left: 40px; top: 80px" />
+<div class="overlay">overlay</div>
+<img
+  id="after-covered"
+  usemap="#covered-map"
+  src="150x150.png"
+  style="left: 240px; top: 80px"
+/>
+<map name="covered-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>
+
+<img
+  usemap="#hidden-map"
+  src="150x150.png"
+  style="left: 40px; top: 280px; visibility: hidden"
+/>
+<img
+  id="after-hidden"
+  usemap="#hidden-map"
+  src="150x150.png"
+  style="left: 240px; top: 280px"
+/>
+<map name="hidden-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>
+
+<img
+  id="first-visible"
+  usemap="#visible-map"
+  src="150x150.png"
+  style="left: 40px; top: 480px"
+/>
+<img
+  id="second-visible"
+  usemap="#visible-map"
+  src="150x150.png"
+  style="left: 240px; top: 480px"
+/>
+<map name="visible-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>

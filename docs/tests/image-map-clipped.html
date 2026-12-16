@@ -1,0 +1,46 @@
+<style>
+  .box {
+    margin: 20px 0 120px 120px;
+    width: 50px;
+    height: 50px;
+    overflow: hidden;
+  }
+  .box img {
+    display: block;
+  }
+</style>
+
+<p>
+  The image's ancestors clip an image map's areas; the map's ancestors do not.
+</p>
+
+<p>The map has one area in the visible part of the image and one outside it.</p>
+<div id="clipped-out-box" class="box">
+  <img usemap="#clipped-out-map" src="150x150.png" />
+</div>
+
+<p>The image sticks out to the left, so the hint is at the box's edge.</p>
+<div id="shifted-box" class="box">
+  <img
+    id="shifted-image"
+    usemap="#shifted-map"
+    src="150x150.png"
+    style="margin-left: -60px"
+  />
+</div>
+
+<p>Only the map is inside a clipping box.</p>
+<img id="unclipped-image" usemap="#clipped-map" src="150x150.png" />
+<div style="width: 10px; height: 10px; overflow: hidden">
+  <map name="clipped-map">
+    <area shape="rect" coords="0,0,100,100" href="#" />
+  </map>
+</div>
+
+<map name="clipped-out-map">
+  <area shape="rect" coords="0,0,40,40" href="#" />
+  <area shape="rect" coords="100,100,140,140" href="#" />
+</map>
+<map name="shifted-map">
+  <area shape="rect" coords="0,0,100,100" href="#" />
+</map>
