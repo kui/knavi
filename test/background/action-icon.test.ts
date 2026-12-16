@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
@@ -14,6 +14,8 @@ let icons: { tabId: number; path: Record<number, string> }[] = [];
 let storageFails = false;
 /** Set to delay or fail the next read of the area marker. */
 let nextMarkerRead: Promise<void> | undefined;
+/** Set to delay the next read of the sync blacklist. */
+let nextBlackListRead: Promise<void> | undefined;
 
 function area(name: "sync" | "local") {
   return {
@@ -29,6 +31,12 @@ function area(name: "sync" | "local") {
         // WHY: answers with the marker as it was when the read started.
         return gate.then(() => out);
       }
+      if (name === "sync" && list.includes("blackList") && nextBlackListRead) {
+        const gate = nextBlackListRead;
+        nextBlackListRead = undefined;
+        // WHY: answers with the blacklist as it was when the read started.
+        return gate.then(() => out);
+      }
       return Promise.resolve(out);
     },
     QUOTA_BYTES: 0,
@@ -41,6 +49,8 @@ function installChrome() {
     tabs: {
       query: () =>
         Promise.resolve([{ id: 1, url: "https://local.example/page" }]),
+      get: (id: number) =>
+        Promise.resolve({ id, url: "https://local.example/page" }),
     },
     action: {
       setIcon: (d: (typeof icons)[number], cb: () => void) => {
@@ -166,7 +176,14 @@ function installTabs(opts: {
     queries.push(q);
     return Promise.resolve(opts.tabs ?? []);
   };
-  if (opts.get) c.tabs.get = opts.get;
+  c.tabs.get =
+    opts.get ??
+    ((id: number) => {
+      const tab = opts.tabs?.find((t) => t.id === id);
+      return tab
+        ? Promise.resolve(tab)
+        : Promise.reject(new Error(`No tab with id: ${id}.`));
+    });
   c.action.setIcon = (d: IconDetails, cb: () => void) => {
     icons.push(d);
     if (opts.lastError) c.runtime.lastError = { message: opts.lastError };
@@ -218,17 +235,18 @@ void describe("action icon per tab", () => {
   }
 
   void it("onUpdated ignores changes other than the URL or the status", async () => {
-    installTabs({});
-    const tab = { id: 6, url: "https://sync.example/" } as chrome.tabs.Tab;
-    actionIcon.onUpdated(6, { title: "t" }, tab);
+    installTabs({
+      tabs: [{ id: 6, url: "https://sync.example/" }] as chrome.tabs.Tab[],
+    });
+    actionIcon.onUpdated(6, { title: "t" });
     await settled();
     assert.equal(icons.length, 0);
 
-    actionIcon.onUpdated(6, { status: "loading" }, tab);
+    actionIcon.onUpdated(6, { status: "loading" });
     await settled();
-    actionIcon.onUpdated(6, { status: "complete" }, tab);
+    actionIcon.onUpdated(6, { status: "complete" });
     await settled();
-    actionIcon.onUpdated(6, { url: "https://sync.example/" }, tab);
+    actionIcon.onUpdated(6, { url: "https://sync.example/" });
     await settled();
     assert.deepEqual(
       icons.map((d) => [d.tabId, disabled(d)]),
@@ -386,5 +404,116 @@ void describe("action icon per tab", () => {
       storageFails = false;
     }
     assert.match(String(errors.mock.calls[0]?.arguments[0]), /storage down/);
+  });
+});
+
+void describe("action icon updates overtaken by a blacklist change", () => {
+  const tab = { id: 7, url: "https://sync.example/" } as chrome.tabs.Tab;
+  const blackListChange = { blackList: { newValue: "" } };
+
+  beforeEach(async () => {
+    nextMarkerRead = undefined;
+    nextBlackListRead = undefined;
+    stores.local._area = "chrome-sync";
+    stores.sync.blackList = "https://sync.example/*";
+    installChrome();
+    await settings.getStorage(true);
+    // WHY: a failed read drops the cached blacklist, as at startup.
+    const errors = mock.method(console, "error", () => undefined);
+    storageFails = true;
+    await actionIcon.handleStorageChange(blackListChange, "sync");
+    storageFails = false;
+    errors.mock.restore();
+    icons = [];
+  });
+  afterEach(() => {
+    storageFails = false;
+  });
+
+  for (const [name, start] of [
+    ["init", () => actionIcon.init()],
+    ["onActivated", () => actionIcon.onActivated({ tabId: 7, windowId: 1 })],
+    ["onUpdated", () => actionIcon.onUpdated(7, { status: "loading" })],
+  ] as const) {
+    void it(`${name} does not paint with a blacklist read before the change`, async () => {
+      installTabs({ tabs: [tab] });
+      const oldRead = Promise.withResolvers<void>();
+      nextBlackListRead = oldRead.promise;
+      start();
+      await settled();
+      assert.equal(nextBlackListRead, undefined, "the old read did not start");
+
+      stores.sync.blackList = "";
+      await actionIcon.handleStorageChange(blackListChange, "sync");
+      assert.deepEqual(icons.map(disabled), [false]);
+
+      oldRead.resolve();
+      await settled();
+      assert.equal(lastIsDisabled(), false);
+    });
+  }
+
+  void it("paints a tab that the update after the change does not cover", async () => {
+    installTabs({
+      tabs: [],
+      get: (id) => Promise.resolve({ ...tab, id }),
+    });
+    const oldRead = Promise.withResolvers<void>();
+    nextBlackListRead = oldRead.promise;
+    actionIcon.onUpdated(7, { status: "loading" });
+    await settled();
+
+    stores.sync.blackList = "";
+    await actionIcon.handleStorageChange(blackListChange, "sync");
+    assert.equal(icons.length, 0);
+
+    oldRead.resolve();
+    await settled();
+    assert.deepEqual(icons.map(disabled), [false]);
+  });
+
+  void it("paints with the new blacklist when the update after the change failed", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    installTabs({ tabs: [tab] });
+    const oldRead = Promise.withResolvers<void>();
+    nextBlackListRead = oldRead.promise;
+    actionIcon.onActivated({ tabId: 7, windowId: 1 });
+    await settled();
+
+    stores.sync.blackList = "";
+    storageFails = true;
+    await actionIcon.handleStorageChange(blackListChange, "sync");
+    storageFails = false;
+    assert.equal(icons.length, 0);
+
+    oldRead.resolve();
+    await settled();
+    assert.deepEqual(icons.map(disabled), [false]);
+  });
+
+  void it("does not paint with the old blacklist when it changes during the tab lookup", async () => {
+    const lookup = Promise.withResolvers<chrome.tabs.Tab>();
+    installTabs({ tabs: [], get: () => lookup.promise });
+    actionIcon.onActivated({ tabId: 7, windowId: 1 });
+    await settled();
+
+    stores.sync.blackList = "";
+    await actionIcon.handleStorageChange(blackListChange, "sync");
+    lookup.resolve(tab);
+    await settled();
+    assert.deepEqual(icons.map(disabled), [false]);
+  });
+
+  void it("paints for the URL the tab has once the blacklist is read", async () => {
+    const tabs = [tab];
+    installTabs({ tabs });
+    const read = Promise.withResolvers<void>();
+    nextBlackListRead = read.promise;
+    actionIcon.onActivated({ tabId: 7, windowId: 1 });
+    await settled();
+    tabs[0] = { ...tab, url: "https://other.example/" };
+    read.resolve();
+    await settled();
+    assert.deepEqual(icons.map(disabled), [false]);
   });
 });
