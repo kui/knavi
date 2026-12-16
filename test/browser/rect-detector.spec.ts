@@ -333,3 +333,131 @@ test.describe("overflow clipping", () => {
     await expectWholeBox(page, "#sticky");
   });
 });
+
+test.describe("image map areas", () => {
+  test("every area shape has its rect on its image", async ({ page }) => {
+    await page.goto("area.html");
+    const inset = 50 - 50 / Math.SQRT2;
+    const side = 2 * (50 - inset);
+    for (const [shape, rect] of [
+      ["default", { x: 0, y: 0, width: 150, height: 150 }],
+      ["rect", { x: 0, y: 0, width: 100, height: 100 }],
+      ["circle", { x: inset, y: inset, width: side, height: side }],
+      ["poly", { x: 0, y: 0, width: 100, height: 100 }],
+    ] as const) {
+      const image = page.locator(`img[usemap="#${shape}-shape"]`);
+      await image.scrollIntoViewIfNeeded();
+      const { x, y } = (await image.boundingBox())!;
+      expect(await detect(page, `area[shape=${shape}]`), shape).toEqual([
+        near({ ...rect, x: x + rect.x, y: y + rect.y }),
+      ]);
+    }
+  });
+
+  test("an area on a covered image has no rect", async ({ page }) => {
+    await page.goto("image-map-covered.html");
+    expect(await detect(page, "[name=covered-map] area")).toEqual([]);
+  });
+
+  test("an area on a partially covered image has its whole rect", async ({
+    page,
+  }) => {
+    await page.goto("image-map-covered.html");
+    const { x, y } = await borderBox(page, "#partially-covered");
+    expect(await detect(page, "[name=partially-covered-map] area")).toEqual([
+      near({ x, y, width: 100, height: 100 }),
+    ]);
+  });
+
+  test("an area reaching beyond its image is cropped to the image", async ({
+    page,
+  }) => {
+    await page.goto("image-map-larger-area.html");
+    expect(await detect(page, "area")).toEqual([
+      near(await borderBox(page, "#image")),
+    ]);
+  });
+
+  test("a thin polygon among other areas has its bounding box", async ({
+    page,
+  }) => {
+    await page.goto("image-map-thin-polygon.html");
+    const { x, y } = await borderBox(page, "#image");
+    expect(await detect(page, "area[shape=poly]")).toEqual([
+      near({ x: x + 30, y: y + 30, width: 120, height: 120 }),
+    ]);
+  });
+
+  for (const { title, map, image } of [
+    {
+      title: "the second image when the first is covered",
+      map: "covered-map",
+      image: "#after-covered",
+    },
+    {
+      title: "the second image when the first is hidden",
+      map: "hidden-map",
+      image: "#after-hidden",
+    },
+    {
+      title: "the first image when both are visible",
+      map: "visible-map",
+      image: "#first-visible",
+    },
+  ]) {
+    test(`an area of a shared map has its rect on ${title}`, async ({
+      page,
+    }) => {
+      await page.goto("image-map-shared.html");
+      const { x, y } = await borderBox(page, image);
+      expect(await detect(page, `[name=${map}] area`)).toEqual([
+        near({ x, y, width: 100, height: 100 }),
+      ]);
+    });
+  }
+
+  for (const name of ["quote", "backslash"]) {
+    test(`an area of a map with a ${name} in its name has its rect`, async ({
+      page,
+    }) => {
+      await page.goto(`image-map-${name}-name.html`);
+      const { x, y } = await borderBox(page, "#image");
+      expect(await detect(page, "area")).toEqual([
+        near({ x, y, width: 100, height: 100 }),
+      ]);
+    });
+  }
+
+  test.describe("clipping", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto("image-map-clipped.html");
+    });
+
+    test("an area in the clipped-out part of its image has no rect", async ({
+      page,
+    }) => {
+      const { x, y } = await borderBox(page, "#clipped-out-box");
+      const area = "[name=clipped-out-map] area";
+      expect(await detect(page, `${area}:first-child`)).toEqual([
+        near({ x, y, width: 40, height: 40 }),
+      ]);
+      expect(await detect(page, `${area}:last-child`)).toEqual([]);
+    });
+
+    test("a partly clipped area is cropped", async ({ page }) => {
+      const { x, y } = await borderBox(page, "#shifted-box");
+      expect(await detect(page, "[name=shifted-map] area")).toEqual([
+        near({ x, y, width: 40, height: 50 }),
+      ]);
+    });
+
+    test("a clipping ancestor of the <map> alone does not crop the area", async ({
+      page,
+    }) => {
+      const { x, y } = await borderBox(page, "#unclipped-image");
+      expect(await detect(page, "[name=clipped-map] area")).toEqual([
+        near({ x, y, width: 100, height: 100 }),
+      ]);
+    });
+  });
+});
