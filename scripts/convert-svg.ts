@@ -11,7 +11,9 @@ export function convertSvg(
   const svg = readFileSync(input);
   const resvg = new Resvg(
     svg,
-    width === undefined ? {} : { fitTo: { mode: "width", value: width } },
+    width !== undefined && width > 0
+      ? { fitTo: { mode: "width", value: width } }
+      : {},
   );
   const pngData = resvg.render();
   writeFileSync(output, pngData.asPng());
