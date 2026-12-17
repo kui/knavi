@@ -4,6 +4,7 @@ on:
   pull_request:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -11,6 +12,9 @@ jobs:
   dependabot:
     runs-on: ubuntu-latest
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'kui/knavi'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - name: Dependabot metadata
         id: metadata
@@ -18,6 +22,7 @@ jobs:
       # WHY: storage-form and key-input-elements are devDependencies that ship
       # in the extension bundle, so their updates stay manual.
       - name: Enable auto-merge for patch and minor updates
+        id: auto-merge
         if: >-
           ${{
             (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
@@ -28,4 +33,23 @@ jobs:
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # WHY: merges made with GITHUB_TOKEN never fire `on: push: branches`, so
+      # every workflow that runs on a push to master must be dispatched here.
+      - name: Run the master workflows after the merge
+        if: steps.auto-merge.outcome == 'success'
+        timeout-minutes: 30
+        run: |
+          while state=$(gh pr view "$PR_URL" --json state --jq .state || true); [ "$state" != MERGED ]; do
+            if [ "$state" = CLOSED ]; then
+              echo "::notice::Closed without merging; nothing to run on master."
+              exit 0
+            fi
+            sleep 15
+          done
+          gh workflow run test.yaml --ref master
+          gh workflow run dry-build.yaml --ref master
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
