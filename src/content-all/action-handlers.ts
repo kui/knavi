@@ -86,8 +86,8 @@ export class ActionFinder {
     const profiles = first(
       flatMap(this.handlers, (handler) => {
         const profile = handler.isSupported(target, this.styleFetcher);
-        if (profile) return [{ profile, handler }];
-        return [];
+        if (profile === false) return [];
+        return [{ profile, handler }];
       }),
     );
     if (!profiles) return undefined;
@@ -295,8 +295,9 @@ HANDLERS.push({
       if (!(element instanceof HTMLElement || element instanceof SVGElement))
         return false;
       const cursorStyle = styleFetcher.get(element).get("cursor")?.toString();
-      if (!cursorStyle) return false;
-      return CLICKABLE_CURSOR_TYPES.has(cursorStyle);
+      return (
+        cursorStyle !== undefined && CLICKABLE_CURSOR_TYPES.has(cursorStyle)
+      );
     });
     const actualTarget = last(parents);
     if (

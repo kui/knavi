@@ -34,8 +34,8 @@ class Node<T> {
 
   charClassMatcher(): RegExp | null {
     if (this.matcher === undefined) {
-      const m = this.sexpr?.match(/^:\[(.*?)\]$/);
-      this.matcher = m ? charClassRegExp(m[1]) : null;
+      const guts = this.sexpr?.match(/^:\[(.*?)\]$/)?.[1];
+      this.matcher = guts === undefined ? null : charClassRegExp(guts);
     }
     return this.matcher;
   }
@@ -165,7 +165,7 @@ export default class GlobTrie<T> {
       c.length === 1 &&
       (sexpr === c ||
         sexpr === ANY ||
-        (sexpr.charAt(1) === "[" && node.charClassMatcher()?.test(c)))
+        (sexpr.charAt(1) === "[" && node.charClassMatcher()?.test(c) === true))
     ) {
       for (const child of node.children) {
         this.walk(child, s, pos + 1, f);

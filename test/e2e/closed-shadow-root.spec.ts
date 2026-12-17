@@ -4,6 +4,7 @@ import {
   expect,
   gotoTest,
   attachHints,
+  boxOfLocator,
   countHintsFor,
   findHintFor,
   findHintNear,
@@ -65,9 +66,7 @@ test.describe("hints inside closed shadow roots", () => {
       page,
       "/tests/cross-origin-iframe-grandchild.html",
     ).locator("#grandchild-button");
-    const box = await button.boundingBox();
-    expect(box).toBeTruthy();
-    await hitHintNear(page, box!);
+    await hitHintNear(page, await boxOfLocator(button));
     await expect(button).toHaveText("clicked");
   });
 
@@ -79,9 +78,7 @@ test.describe("hints inside closed shadow roots", () => {
       page,
       "/tests/cross-origin-iframe-child.html",
     ).locator("#child-button");
-    const box = await button.boundingBox();
-    expect(box).toBeTruthy();
-    await hitHintNear(page, box!);
+    await hitHintNear(page, await boxOfLocator(button));
     await expect(button).toHaveText("clicked");
   });
 
@@ -94,9 +91,7 @@ test.describe("hints inside closed shadow roots", () => {
         page,
         `/tests/cross-origin-iframe-grandchild.html?${mode}`,
       ).locator("#grandchild-button");
-      const box = await button.boundingBox();
-      expect(box).toBeTruthy();
-      await hitHintNear(page, box!);
+      await hitHintNear(page, await boxOfLocator(button));
       await expect(button).toHaveText("clicked");
     });
 

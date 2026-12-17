@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays.js";
 import { PointerCrawler } from "../../src/content-all/rect-detector-pointer-crawler.js";
 
 type R = RectJSON<"element-border", "layout-viewport">;
@@ -84,8 +85,11 @@ void describe("PointerCrawler", () => {
 
   void test("tests the remaining points nearest to the centre first", () => {
     for (const r of RECTS) {
-      const [c, ...rest] = sampledPoints(r);
-      const distances = rest.map(([x, y]) => Math.hypot(x - c[0], y - c[1]));
+      const points = sampledPoints(r);
+      const [cx, cy] = itemAt(points, 0);
+      const distances = points
+        .slice(1)
+        .map(([x, y]) => Math.hypot(x - cx, y - cy));
       assert.deepEqual(
         distances,
         [...distances].sort((a, b) => a - b),
@@ -106,7 +110,7 @@ void describe("PointerCrawler", () => {
     const b = {} as Element;
     const hits = [a, a, null, b, a, null];
     let i = 0;
-    const crawler = new PointerCrawler(() => hits[i++ % hits.length]);
+    const crawler = new PointerCrawler(() => itemAt(hits, i++ % hits.length));
     assert.deepEqual([...crawler.crawl(rect(0, 0, 40, 40))], [a, null, b]);
   });
 

@@ -52,7 +52,7 @@ export function* zip<E1, E2>(
   const g1 = map(i1, (e) => e);
   for (const e2 of i2) {
     const e1 = g1.next();
-    if (e1.done) break;
+    if (e1.done === true) break;
     yield [e1.value, e2];
   }
 }

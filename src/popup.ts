@@ -74,6 +74,7 @@ async function init() {
   const ui = initUI();
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tabId = tab?.id;
   let url: URL;
   try {
     url = new URL(tab?.url ?? tab?.pendingUrl ?? "");
@@ -111,14 +112,14 @@ async function init() {
   await refresh();
 
   ui.siteButton.addEventListener("click", () => {
-    void togglePattern(sitePattern, ui, tab.id);
+    void togglePattern(sitePattern, ui, tabId);
   });
   ui.urlButton.addEventListener("click", () => {
-    void togglePattern(urlPattern, ui, tab.id);
+    void togglePattern(urlPattern, ui, tabId);
   });
   ui.reloadButton.addEventListener("click", () => {
-    if (tab.id !== undefined) {
-      chrome.tabs.reload(tab.id, () => window.close());
+    if (tabId !== undefined) {
+      chrome.tabs.reload(tabId, () => window.close());
     } else {
       window.close();
     }

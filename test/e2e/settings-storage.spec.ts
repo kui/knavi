@@ -4,7 +4,9 @@ import {
   expect,
   gotoTest,
   setSettings,
+  getSetting,
   getSettings,
+  serviceWorkerOf,
   attachHints,
   attachHintsSticky,
   findHintFor,
@@ -111,7 +113,7 @@ test.describe("settings read directly from storage", () => {
     context,
     page,
   }) => {
-    const sw = context.serviceWorkers()[0];
+    const sw = serviceWorkerOf(context);
     await sw.evaluate(() => {
       interface SW {
         chrome: {
@@ -285,7 +287,7 @@ test.describe("settings read directly from storage", () => {
     page,
   }) => {
     await setSettings(context, { cancelKey: CANCEL_KEY });
-    const syncLetters = (await getSettings(context)).hints;
+    const syncLetters = await getSetting(context, "hints");
     const localLetters = "qwertyuiop";
     // WHY: fill every key in local so that no back-fill write accompanies the switch and `_area` is the only change.
     await setSettings(
@@ -306,11 +308,13 @@ test.describe("settings read directly from storage", () => {
     context,
     page,
   }) => {
-    const defaults = await getSettings(context);
+    const defaultMagicKey = await getSetting(context, "magicKey");
+    const defaultHints = await getSetting(context, "hints");
+    const defaultCss = await getSetting(context, "css");
     await setSettings(context, {
       magicKey: "KeyZ",
       hints: "qwertyuiop",
-      css: defaults.css.replace("#999", "rgb(1, 2, 3)"),
+      css: defaultCss.replace("#999", "rgb(1, 2, 3)"),
     });
     await gotoTest(page, "input.html");
     // WHY: positive control: the page uses the sync area's own settings first.
@@ -321,8 +325,8 @@ test.describe("settings read directly from storage", () => {
     // WHY: content-all applies the default Magic Key, content-root the default Hint Letters and css.
     await expectHintsStyled(
       page,
-      defaults.magicKey,
-      defaults.hints,
+      defaultMagicKey,
+      defaultHints,
       "rgb(153, 153, 153)",
     );
   });
@@ -333,7 +337,7 @@ test.describe("settings missing from storage", () => {
     context,
     page,
   }) => {
-    await context.serviceWorkers()[0].evaluate(async () => {
+    await serviceWorkerOf(context).evaluate(async () => {
       interface SW {
         chrome: { storage: { sync: { remove(k: string): Promise<void> } } };
       }

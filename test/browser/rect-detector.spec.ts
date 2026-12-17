@@ -345,9 +345,9 @@ test.describe("image map areas", () => {
       ["circle", { x: inset, y: inset, width: side, height: side }],
       ["poly", { x: 0, y: 0, width: 100, height: 100 }],
     ] as const) {
-      const image = page.locator(`img[usemap="#${shape}-shape"]`);
-      await image.scrollIntoViewIfNeeded();
-      const { x, y } = (await image.boundingBox())!;
+      const image = `img[usemap="#${shape}-shape"]`;
+      await page.locator(image).scrollIntoViewIfNeeded();
+      const { x, y } = await borderBox(page, image);
       expect(await detect(page, `area[shape=${shape}]`), shape).toEqual([
         near({ ...rect, x: x + rect.x, y: y + rect.y }),
       ]);
@@ -425,6 +425,15 @@ test.describe("image map areas", () => {
       expect(await detect(page, "area")).toEqual([
         near({ x, y, width: 100, height: 100 }),
       ]);
+    });
+  }
+
+  for (const shape of ["circle", "rect"]) {
+    test(`a ${shape} area with too few coordinates has no rect`, async ({
+      page,
+    }) => {
+      await page.goto("image-map-short-coords.html");
+      expect(await detect(page, `area[shape=${shape}]`)).toEqual([]);
     });
   }
 

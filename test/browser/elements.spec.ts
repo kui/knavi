@@ -11,7 +11,10 @@ const element =
 const shadowRootOf =
   (hostId: string): Ref =>
   (page) =>
-    page.locator(`#${hostId}`).evaluateHandle((e): Node => e.shadowRoot!);
+    page.locator(`#${hostId}`).evaluateHandle((e): Node => {
+      if (!e.shadowRoot) throw new Error(`No open shadow root on #${e.id}`);
+      return e.shadowRoot;
+    });
 
 const documentNode: Ref = (page) => page.evaluateHandle((): Node => document);
 

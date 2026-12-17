@@ -47,7 +47,7 @@ export function parseFragment(
   if (!type) return `${where}: invalid file name. ${FORMAT_HINT}`;
   const body = content.trimEnd();
   const lines = body.split("\n");
-  if (!lines[0]?.startsWith("- ")) {
+  if (!body.startsWith("- ")) {
     return `${where}: must start with "- ". ${FORMAT_HINT}`;
   }
   // WHY: one blank line makes the whole combined list loose, so Prettier rewrites the release changelog and GitHub renders every entry as paragraphs; long explanations belong in the linked issue or PR.

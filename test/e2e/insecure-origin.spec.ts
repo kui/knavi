@@ -21,13 +21,16 @@ test.describe("non-secure origin", () => {
     baseURL,
   }, testInfo) => {
     const address = nonLoopbackAddress();
-    if (!address && process.env.CI) {
-      throw new Error("CI needs a non-loopback IPv4 address for this test");
+    if (address === undefined) {
+      const isCI = Boolean(process.env.CI);
+      if (isCI)
+        throw new Error("CI needs a non-loopback IPv4 address for this test");
+      testInfo.skip(true, "no non-loopback IPv4 address on this machine");
+      return;
     }
-    testInfo.skip(!address, "no non-loopback IPv4 address on this machine");
 
     const url = new URL("input.html", baseURL);
-    url.hostname = address!;
+    url.hostname = address;
     await gotoTest(page, url.href);
     expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
 

@@ -1,5 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { test, expect, setSettings, getSettings } from "./fixtures";
+import {
+  test,
+  expect,
+  extensionIdOf,
+  setSettings,
+  getSettings,
+} from "./fixtures";
 
 const PAGE_URL = "http://[::1]:8787/a";
 const LEGACY_SITE_LINE = "http://[::1]:8787/*";
@@ -32,7 +38,7 @@ async function openPopup(
     },
     [PAGE_URL, ignoreStorageChanges] as const,
   );
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  const extensionId = extensionIdOf(context);
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
 }
 

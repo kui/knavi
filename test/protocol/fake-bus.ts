@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type fc from "fast-check";
+import { itemAt } from "../../src/lib/arrays.js";
 
 /**
  * Several frames' HinterClients and KeyboardHandlerContentAll, the background
@@ -133,9 +134,9 @@ const makeCurrent = (w: World) => {
       const w = currentWorld();
       if (options.frameId === 0) return w.deliver("root", message, 0);
       if (options.frameId !== undefined) {
-        return w.deliver(w.frames[options.frameId], message, 0);
+        return w.deliver(itemAt(w.frames, options.frameId), message, 0);
       }
-      if (message["@type"] === "SyncHintingState" && !message.active) {
+      if (message["@type"] === "SyncHintingState" && message.active !== true) {
         w.countFalse(message.sessionId as number);
       }
       return Promise.all(w.frames.map((f) => w.deliver(f, message, 0)));
@@ -189,7 +190,7 @@ function invokeListener(
         );
       },
     );
-    if (!async && !answered) resolve(undefined);
+    if (async !== true && !answered) resolve(undefined);
   });
 }
 
@@ -496,7 +497,7 @@ export class World {
       }
       const handled =
         rootListener(message, sender, respond) ??
-        this.frames[0].listener(message, sender, respond);
+        itemAt(this.frames, 0).listener(message, sender, respond);
       if (message["@type"] === "HitHintInTab") {
         const session = this.rootSession;
         const taken = session?.id === id && !session.removing;

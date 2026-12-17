@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type * as RectDetectorModule from "../../src/content-all/rect-detector";
 import type * as ElementsModule from "../../src/dom/elements";
+import { itemAt } from "../../src/lib/arrays";
 import type * as CacheModule from "../../src/lib/cache";
 
 /** The modules under `src/` that tests load, by path without the extension. */
@@ -41,7 +42,7 @@ async function bundleIife(name: keyof Modules): Promise<string> {
     target: "chrome119",
     tsconfig: path.join(SRC, "tsconfig.content-all.json"),
   });
-  return `(() => { ${outputFiles[0].text}\nreturn exported; })()`;
+  return `(() => { ${itemAt(outputFiles, 0).text}\nreturn exported; })()`;
 }
 
 /**

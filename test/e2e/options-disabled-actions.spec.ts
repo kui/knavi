@@ -5,6 +5,7 @@ import {
   attachHints,
   expectHintAtTopLeftOf,
   expectNoHintOn,
+  extensionIdOf,
   getSettings,
   gotoTest,
   setSettings,
@@ -14,7 +15,7 @@ const TABINDEX_LABEL = "Focus the 'tabindex'-ed element";
 const CLICK_LABEL = "Click anchor, button or other clickable elements";
 
 async function openOptions(page: Page, context: BrowserContext) {
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  const extensionId = extensionIdOf(context);
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   // WHY: an edit made before storage-form is registered is never stored.
   await page.waitForFunction(() => customElements.get("storage-form"));

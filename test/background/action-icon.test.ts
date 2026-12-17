@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const g = globalThis as Record<string, unknown>;
@@ -10,7 +11,7 @@ const stores = {
     blackList: "https://local.example/*",
   } as Record<string, unknown>,
 };
-let icons: { tabId: number; path: Record<number, string> }[] = [];
+let icons: { tabId: number; path: Record<16 | 48 | 128, string> }[] = [];
 let storageFails = false;
 /** Set to delay or fail the next read of the area marker. */
 let nextMarkerRead: Promise<void> | undefined;
@@ -66,7 +67,11 @@ installChrome();
 const actionIcon = await import("../../src/background/action-icon");
 const settings = (await import("../../src/lib/settings")).default;
 
-const lastIsDisabled = () => icons.at(-1)!.path[16].includes("disabled");
+const lastIsDisabled = () => {
+  const icon = icons.at(-1);
+  assert.ok(icon);
+  return icon.path[16].includes("disabled");
+};
 
 void describe("action icon storage area", () => {
   beforeEach(async () => {
@@ -186,7 +191,8 @@ function installTabs(opts: {
     });
   c.action.setIcon = (d: IconDetails, cb: () => void) => {
     icons.push(d);
-    if (opts.lastError) c.runtime.lastError = { message: opts.lastError };
+    if (opts.lastError !== undefined)
+      c.runtime.lastError = { message: opts.lastError };
     cb();
     delete c.runtime.lastError;
   };
@@ -229,8 +235,9 @@ void describe("action icon per tab", () => {
       actionIcon.onActivated({ tabId: 5, windowId: 1 });
       await settled();
       assert.equal(icons.length, 1);
-      assert.equal(icons[0].tabId, 5);
-      assert.equal(disabled(icons[0]), expected);
+      const icon = itemAt(icons, 0);
+      assert.equal(icon.tabId, 5);
+      assert.equal(disabled(icon), expected);
     });
   }
 
@@ -317,7 +324,7 @@ void describe("action icon per tab", () => {
     actionIcon.onActivated({ tabId: 5, windowId: 1 });
     await settled();
     assert.equal(errors.mock.callCount(), 1);
-    assert.match(String(errors.mock.calls[0].arguments[0]), /Icon invalid\./);
+    assert.match(String(errors.mock.calls[0]?.arguments[0]), /Icon invalid\./);
   });
 
   void it("does not print a setIcon error for a tab that is gone", async (t) => {

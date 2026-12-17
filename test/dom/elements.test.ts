@@ -102,9 +102,9 @@ void describe("isEditable", () => {
       } = {},
     ): EventTarget {
       const attrs = new Map<string, string>();
-      if (overrides["aria-disabled"])
+      if (overrides["aria-disabled"] !== undefined)
         attrs.set("aria-disabled", overrides["aria-disabled"]);
-      if (overrides["aria-readonly"])
+      if (overrides["aria-readonly"] !== undefined)
         attrs.set("aria-readonly", overrides["aria-readonly"]);
       return {
         selectionStart: 0,

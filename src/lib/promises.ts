@@ -1,14 +1,14 @@
 export function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const abort = () =>
+    const abort = (reason: unknown) =>
       reject(
-        signal!.reason instanceof Error
-          ? signal!.reason
+        reason instanceof Error
+          ? reason
           : new DOMException("Aborted", "AbortError"),
       );
 
-    if (signal?.aborted) {
-      abort();
+    if (signal?.aborted === true) {
+      abort(signal.reason);
       return;
     }
     const timeoutId = setTimeout(resolve, ms);
@@ -16,7 +16,7 @@ export function wait(ms: number, signal?: AbortSignal): Promise<void> {
       "abort",
       () => {
         clearTimeout(timeoutId);
-        abort();
+        abort(signal.reason);
       },
       { once: true },
     );

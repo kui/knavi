@@ -3,7 +3,9 @@ import {
   chromium,
   expect,
   type BrowserContext,
+  type Locator,
   type Page,
+  type Worker,
 } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,10 +36,10 @@ export const test = base.extend<Fixtures>({
       ],
     });
     // WHY: wait for the service worker to start (confirms extension is loaded).
-    if (ctx.serviceWorkers().length === 0) {
-      await ctx.waitForEvent("serviceworker", { timeout: 10_000 });
-    }
-    await ctx.serviceWorkers()[0].evaluate(async () => {
+    const sw =
+      ctx.serviceWorkers()[0] ??
+      (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
+    await sw.evaluate(async () => {
       interface SW {
         chrome: {
           storage: { sync: { get(k: string): Promise<{ css?: string }> } };
@@ -45,7 +47,7 @@ export const test = base.extend<Fixtures>({
       }
       const { chrome } = globalThis as unknown as SW;
       const deadline = Date.now() + 10_000;
-      while (!(await chrome.storage.sync.get("css")).css) {
+      while ((await chrome.storage.sync.get("css")).css === undefined) {
         if (Date.now() > deadline) {
           throw new Error("onInstalled back-fill did not write css in 10 s");
         }
@@ -67,6 +69,16 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+export function serviceWorkerOf(context: BrowserContext): Worker {
+  const [sw] = context.serviceWorkers();
+  if (!sw) throw new Error("The extension has no running service worker");
+  return sw;
+}
+
+export function extensionIdOf(context: BrowserContext): string {
+  return new URL(serviceWorkerOf(context).url()).host;
+}
+
 /**
  * Set extension settings via the background service worker.
  * Only pass the keys you want to change; others remain untouched.
@@ -77,7 +89,7 @@ export async function setSettings(
   settings: Record<string, string>,
   area: "sync" | "local" = "sync",
 ): Promise<void> {
-  const sw = context.serviceWorkers()[0];
+  const sw = serviceWorkerOf(context);
   // WHY: chrome is available at runtime in the service worker; not known to TS here.
   await sw.evaluate(
     ([a, s]) =>
@@ -85,7 +97,7 @@ export async function setSettings(
         interface SW {
           chrome: {
             storage: Record<
-              string,
+              "sync" | "local",
               { set(i: Record<string, string>, cb: () => void): void }
             >;
           };
@@ -101,18 +113,28 @@ export async function getSettings(
   context: BrowserContext,
   area: "sync" | "local" = "sync",
 ): Promise<Record<string, string>> {
-  const sw = context.serviceWorkers()[0];
+  const sw = serviceWorkerOf(context);
   return sw.evaluate(async (a) => {
     interface SW {
       chrome: {
         storage: Record<
-          string,
+          "sync" | "local",
           { get(k: null): Promise<Record<string, string>> }
         >;
       };
     }
     return (globalThis as unknown as SW).chrome.storage[a].get(null);
   }, area);
+}
+
+/** Read one setting from the sync area. Throws if it is not stored. */
+export async function getSetting(
+  context: BrowserContext,
+  key: string,
+): Promise<string> {
+  const value = (await getSettings(context))[key];
+  if (value === undefined) throw new Error(`${key} is not stored`);
+  return value;
 }
 
 /**
@@ -197,13 +219,16 @@ export async function hints(page: Page): Promise<(Point & { hint: string })[]> {
   );
 }
 
-export async function boxOf(
-  page: Page,
-  selector: string,
-): Promise<Point & { width: number; height: number }> {
-  const box = await page.locator(selector).first().boundingBox();
-  if (!box) throw new Error(`Cannot find bounding box for ${selector}`);
+type Box = Point & { width: number; height: number };
+
+export async function boxOfLocator(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`No bounding box for ${locator.toString()}`);
   return box;
+}
+
+export function boxOf(page: Page, selector: string): Promise<Box> {
+  return boxOfLocator(page.locator(selector).first());
 }
 
 /**
@@ -238,15 +263,13 @@ export async function countHintsFor(
  * frames arrive one fragment at a time, so this polls.
  */
 export async function findHintNear(page: Page, target: Point): Promise<string> {
-  let found: string | undefined;
-  await expect
-    .poll(
-      async () =>
-        (found = (await hints(page)).find((h) => isNear(h, target))?.hint),
-      { message: `hint near (${target.x}, ${target.y})`, timeout: 5_000 },
-    )
-    .toBeDefined();
-  return found!;
+  const message = `hint near (${target.x}, ${target.y})`;
+  const find = async () =>
+    (await hints(page)).find((h) => isNear(h, target))?.hint;
+  await expect.poll(find, { message, timeout: 5_000 }).toBeDefined();
+  const found = await find();
+  if (found === undefined) throw new Error(`Lost the ${message}`);
+  return found;
 }
 
 export async function expectHintAt(page: Page, expected: Point): Promise<void> {

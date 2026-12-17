@@ -22,7 +22,7 @@ export function validateHintLetters(hints: string): string | null {
   if (distinct.size < chars.length)
     return "Hint Letters must not contain the same letter twice.";
   const expanding = chars.find((c) => c.toUpperCase().length !== 1);
-  if (expanding)
+  if (expanding !== undefined)
     return `Hint Letters must not contain "${expanding}", whose uppercase form "${expanding.toUpperCase()}" is several letters.`;
   const byUpper = new Map<string, string>();
   for (const c of chars) {

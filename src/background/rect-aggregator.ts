@@ -42,7 +42,8 @@ export const router = Router.newRuntimeInstance()
 
   .add("BlurUp", async ({ path, rect }, sender) => {
     const tabId = requireTabId(sender);
-    if (path.length === 0) {
+    const childSegment = path.at(-1);
+    if (childSegment === undefined) {
       // INVARIANT: only the top frame has the empty path.
       if (requireFrameId(sender) !== 0) throw Error("Only frame 0 is the top");
       await sendToTab(tabId, "BlurRoot", { rect }, { frameId: 0 });
@@ -53,7 +54,7 @@ export const router = Router.newRuntimeInstance()
        message and only the one with that path handles it. */
     await sendToTab(tabId, "BlurRelay", {
       targetPath: path.slice(0, -1),
-      childSegment: path[path.length - 1],
+      childSegment,
       rect,
     });
   });

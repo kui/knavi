@@ -148,7 +148,7 @@ void describe("computeKeyConflicts", () => {
       ["actionKey", "cancelKey"],
       ["actionKey", "cycleKey"],
       ["cancelKey", "cycleKey"],
-    ];
+    ] as const;
     for (const [a, b] of pairs) {
       const r = computeKeyConflicts({
         hints: "asdf",
@@ -205,7 +205,7 @@ void describe("computeKeyConflicts", () => {
       ["actionKey", "Action Key"],
       ["cancelKey", "Cancel Key"],
       ["cycleKey", "Cycle Key"],
-    ];
+    ] as const;
     for (const [name, label] of labels) {
       const r = computeKeyConflicts({ hints: "ASDF", [name]: "KeyA" });
       assert.deepEqual(r.messages, [`${label} ("a") is also a Hint Letter.`]);

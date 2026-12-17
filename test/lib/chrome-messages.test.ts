@@ -226,7 +226,7 @@ void describe("Router", () => {
     );
     const { replies } = await route(router, "MatchAdditionalSelectors");
     let depth = 0;
-    for (let c: unknown = errorOf(replies); c; depth++)
+    for (let c: unknown = errorOf(replies); c !== undefined; depth++)
       c = (c as { cause?: unknown }).cause;
     assert.equal(depth, 10);
   });

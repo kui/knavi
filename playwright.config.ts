@@ -3,8 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rawPort = process.env.KNAVI_E2E_PORT;
-const port = rawPort ? Number(rawPort) : 8787;
+const isCI = Boolean(process.env.CI);
+const rawPort = process.env.KNAVI_E2E_PORT ?? "";
+const port = rawPort === "" ? 8787 : Number(rawPort);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error(`KNAVI_E2E_PORT is not a port number: ${rawPort}`);
 }
@@ -13,8 +14,8 @@ export default defineConfig({
   fullyParallel: false,
   timeout: 30_000,
   // WHY: retries let the rest of a CI run finish, and failOnFlakyTests still fails the run when a test passed only on a retry, so a race is not hidden.
-  retries: process.env.CI ? 2 : 0,
-  failOnFlakyTests: !!process.env.CI,
+  retries: isCI ? 2 : 0,
+  failOnFlakyTests: isCI,
   use: {
     baseURL: `http://127.0.0.1:${port}/tests/`,
     // WHY: extension tests require a persistent context, set up per fixture.

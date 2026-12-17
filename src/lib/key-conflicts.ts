@@ -136,23 +136,23 @@ export function computeKeyConflicts(values: Record<string, string>): {
   for (const [a, b] of KEY_PAIR_CONFLICTS) {
     const ba = bindings.get(a);
     const bb = bindings.get(b);
-    const message = ba && bb && pairConflict(ba, bb, hints);
-    if (!message) continue;
+    const message = ba && bb ? pairConflict(ba, bb, hints) : null;
+    if (message === null) continue;
     messages.push(message);
     invalid.add(a);
     invalid.add(b);
   }
 
   const hintsError = validateHintLetters(values.hints ?? "");
-  if (hintsError) {
+  if (hintsError !== null) {
     messages.push(hintsError);
     invalid.add("hints");
   }
 
   for (const name of HINTS_VS_KEYS) {
     const binding = bindings.get(name);
-    const ch = binding && conflictingHintChar(binding.text, hints);
-    if (ch) {
+    const ch = binding ? conflictingHintChar(binding.text, hints) : null;
+    if (ch !== null) {
       messages.push(`${KEY_LABELS[name]} ("${ch}") is also a Hint Letter.`);
       invalid.add(name);
       invalid.add("hints");

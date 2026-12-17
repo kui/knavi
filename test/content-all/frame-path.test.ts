@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { itemAt } from "../../src/lib/arrays.js";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -402,8 +403,9 @@ void describe("FramePath.findChild", () => {
     const { lightIframe, shadowIframe } = setupTop();
     const framePath = new FramePath();
     for (const iframe of [lightIframe, shadowIframe]) {
-      const [path] = framePath.childPaths([iframe]);
-      assert.equal(framePath.findChild(path!.at(-1)!), iframe);
+      const segment = framePath.childPaths([iframe])[0]?.at(-1);
+      assert.ok(segment !== undefined);
+      assert.equal(framePath.findChild(segment), iframe);
     }
   });
 
@@ -461,10 +463,9 @@ void describe("FramePath.announce", () => {
     setGlobals(child);
     await new FramePath().announce();
     assert.equal(sentToRuntime.length, 1);
-    assert.equal(sentToRuntime[0].type, "ReportFramePath");
-    assert.deepEqual((sentToRuntime[0].payload as { path: string[] }).path, [
-      "0",
-    ]);
+    const sent = itemAt(sentToRuntime, 0);
+    assert.equal(sent.type, "ReportFramePath");
+    assert.deepEqual((sent.payload as { path: string[] }).path, ["0"]);
   });
 
   void test("posts to a cross-origin shadow iframe but not to light-DOM children", async () => {

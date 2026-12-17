@@ -141,7 +141,7 @@ export class RectAggregatorContentAll {
 
   private propagateMessage(
     frame: HTMLIFrameElement,
-    rect: RectJSON<"element-border", "root-viewport"> | null,
+    rect: RectJSON<"element-border", "root-viewport"> | undefined,
     childPath: string[] | undefined,
     {
       sessionId,

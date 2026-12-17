@@ -30,6 +30,10 @@ function makeSettings(css: string | null) {
       },
     },
     getStored: () => stored,
+    getStoredCss: () => {
+      assert.ok(stored !== null);
+      return stored;
+    },
     wasBackfilled: () => backfilled,
     getWrites: () => writes,
   };
@@ -37,14 +41,14 @@ function makeSettings(css: string | null) {
 
 void describe("onInstalled", () => {
   void test("backfills and applies both migrations when upgrading from v3.x", async () => {
-    const { settings, getStored, wasBackfilled } = makeSettings(
+    const { settings, getStoredCss, wasBackfilled } = makeSettings(
       ".hint { color: red; }",
     );
     await onInstalled({ reason: "update", previousVersion: "3.2.0" }, settings);
 
     assert.ok(wasBackfilled());
-    assert.ok(getStored()!.includes(":host::backdrop"));
-    assert.ok(getStored()!.includes("data-cycle-key"));
+    assert.ok(getStoredCss().includes(":host::backdrop"));
+    assert.ok(getStoredCss().includes("data-cycle-key"));
   });
 
   void test("backfills on fresh install without migrating", async () => {
@@ -56,12 +60,12 @@ void describe("onInstalled", () => {
   });
 
   void test("backfills and applies 4.2.0 migration when updating from v4.0.0", async () => {
-    const { settings, getStored, wasBackfilled } = makeSettings(".hint {}");
+    const { settings, getStoredCss, wasBackfilled } = makeSettings(".hint {}");
     await onInstalled({ reason: "update", previousVersion: "4.0.0" }, settings);
 
     assert.ok(wasBackfilled());
-    assert.ok(!getStored()!.includes(":host::backdrop"));
-    assert.ok(getStored()!.includes("data-cycle-key"));
+    assert.ok(!getStoredCss().includes(":host::backdrop"));
+    assert.ok(getStoredCss().includes("data-cycle-key"));
   });
 
   void test("backfills but skips all migrations when updating from v4.2.0", async () => {
@@ -80,10 +84,10 @@ void describe("onInstalled", () => {
   });
 
   void test("prepends the 4.2.0 cycle-badge rules above the user's css", async () => {
-    const { settings, getStored } = makeSettings(".hint { color: red; }");
+    const { settings, getStoredCss } = makeSettings(".hint { color: red; }");
     await onInstalled({ reason: "update", previousVersion: "4.1.0" }, settings);
 
-    const css = getStored()!;
+    const css = getStoredCss();
     assert.ok(
       css.startsWith(
         "/* Added automatically on migration to v4.2.0. You can remove this if not needed. */\n.hint::before {",
@@ -96,10 +100,10 @@ void describe("onInstalled", () => {
   });
 
   void test("puts the 4.0.0 backdrop rule under the 4.2.0 rules when upgrading from v3.x", async () => {
-    const { settings, getStored } = makeSettings(".hint {}");
+    const { settings, getStoredCss } = makeSettings(".hint {}");
     await onInstalled({ reason: "update", previousVersion: "3.9.9" }, settings);
 
-    const css = getStored()!;
+    const css = getStoredCss();
     const backdrop =
       "/* Added automatically on migration to v4.0.0. You can remove this if not needed. */\n:host::backdrop { background-color: transparent !important; }\n\n.hint {}";
     assert.ok(css.endsWith(backdrop));
@@ -108,10 +112,10 @@ void describe("onInstalled", () => {
 
   void test("4.0.0 migration is idempotent (skips when the backdrop rule is already present)", async () => {
     const original = ":host::backdrop { background: none; }";
-    const { settings, getStored } = makeSettings(original);
+    const { settings, getStoredCss } = makeSettings(original);
     await onInstalled({ reason: "update", previousVersion: "3.0.0" }, settings);
-    assert.ok(getStored()!.endsWith("\n\n" + original));
-    assert.ok(!getStored()!.includes("migration to v4.0.0"));
+    assert.ok(getStoredCss().endsWith("\n\n" + original));
+    assert.ok(!getStoredCss().includes("migration to v4.0.0"));
   });
 
   void test("does not write css when it is unset", async () => {

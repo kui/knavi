@@ -135,12 +135,14 @@ export class HintView {
     actionDescriptions: ActionDescriptions | null,
     cycleBadge: { count: number; index: number; total: number } | null,
   ) {
-    if (!this.hints) throw Error("Illegal state");
-    this.clearCycleBadge();
-    this.highlightHints(changes, actionDescriptions);
+    const hints = this.hints;
+    if (!hints) throw Error("Illegal state");
+    this.clearCycleBadge(hints);
+    this.highlightHints(hints, changes, actionDescriptions);
     const hitTarget = changes.find((t) => t.state === "hit") ?? null;
-    if (hitTarget && cycleBadge) this.setCycleBadge(hitTarget, cycleBadge);
-    this.moveOverlay();
+    if (hitTarget && cycleBadge)
+      this.setCycleBadge(hints, hitTarget, cycleBadge);
+    this.moveOverlay(hints);
     this.moveActiveOverlay(hitTarget);
   }
 
@@ -151,23 +153,25 @@ export class HintView {
    */
   computeCycleSet(hit: HintedElement): HintedElement[] {
     if (!this.hints) return [];
-    const hitEntry = this.hints.get(hit);
-    if (!hitEntry || hitEntry.hints.length === 0) return [];
-    const hitRect = hitEntry.hints[0].getBoundingClientRect();
+    const hitChip = this.hints.get(hit)?.hints[0];
+    if (!hitChip) return [];
+    const hitRect = hitChip.getBoundingClientRect();
     const result: HintedElement[] = [];
     for (const { hinted, hints } of this.hints.all()) {
-      if (hints.length === 0) continue;
-      const r = hints[0].getBoundingClientRect();
+      const [chip] = hints;
+      if (!chip) continue;
+      const r = chip.getBoundingClientRect();
       if (intersectsWithPositiveArea(hitRect, r)) result.push(hinted);
     }
     return result;
   }
 
   private setCycleBadge(
+    hints: Hints,
     hit: HintedElement,
     badge: { count: number; index: number; total: number },
   ) {
-    const entry = this.hints!.get(hit);
+    const entry = hints.get(hit);
     if (!entry) return;
     for (const el of entry.hints) {
       el.dataset.cycleKey = this.cycleKey;
@@ -177,9 +181,9 @@ export class HintView {
     }
   }
 
-  private clearCycleBadge() {
-    for (const { hints } of this.hints!.all()) {
-      for (const el of hints) {
+  private clearCycleBadge(hints: Hints) {
+    for (const entry of hints.all()) {
+      for (const el of entry.hints) {
         delete el.dataset.cycleKey;
         delete el.dataset.cycleCount;
         delete el.dataset.cycleIndex;
@@ -189,17 +193,18 @@ export class HintView {
   }
 
   private highlightHints(
+    hints: Hints,
     changes: HintedElement[],
     actionDescriptions: ActionDescriptions | null,
   ) {
     for (const target of changes) {
-      const hints = this.hints!.get(target);
-      if (!hints) {
+      const entry = hints.get(target);
+      if (!entry) {
         console.warn("Illegal state: hint not found", target);
         continue;
       }
 
-      for (const hintElement of hints.hints) {
+      for (const hintElement of entry.hints) {
         if (hintElement.dataset.state === "hit") {
           delete hintElement.dataset.actionDescription;
           delete hintElement.dataset.longActionDescription;
@@ -208,16 +213,16 @@ export class HintView {
         hintElement.dataset.state = target.state;
         if (target.state === "hit" && actionDescriptions) {
           hintElement.dataset.actionDescription = actionDescriptions.short;
-          if (actionDescriptions.long)
+          if (actionDescriptions.long !== undefined)
             hintElement.dataset.longActionDescription = actionDescriptions.long;
         }
       }
     }
   }
 
-  private moveOverlay() {
+  private moveOverlay(hints: Hints) {
     const hintedRects = [
-      ...flatMap(this.hints!.all(), ({ hinted }) => {
+      ...flatMap(hints.all(), ({ hinted }) => {
         return hinted.state === "disabled" ? [] : hinted.rects;
       }),
     ];

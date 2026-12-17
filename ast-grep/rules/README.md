@@ -16,6 +16,11 @@ files (`src/background.ts`, `src/content-all.ts`, `src/content-root.ts`,
 Listeners on elements or `AbortSignal`s that a module creates itself stay
 allowed. Export a handler from the module and wire it in the entry point.
 
+`no-non-negative-at` forbids `.at(0)` and other non-negative literals, so that
+each position has one spelling: `items[0]` from the start, `items.at(-1)` from
+the end (oxlint's `unicorn/prefer-at` rejects `items[items.length - 1]`), and
+`itemAt(items, 0)` for an item that must exist.
+
 `no-fixed-wait-in-e2e` forbids fixed-time sleeps in `test/browser/` and
 `test/e2e/`:
 

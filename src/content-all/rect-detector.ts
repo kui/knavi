@@ -1,6 +1,7 @@
 import type { CachedFetcher } from "../lib/cache";
 import { Cache } from "../lib/cache";
 import {
+  computedValue,
   containsComposed,
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
@@ -168,10 +169,10 @@ export class RectDetector {
     if (element === document.body || element === document.documentElement)
       return rect;
 
-    const elementPosition = this.styleFetcher
-      .get(element)
-      .get("position")!
-      .toString();
+    const elementPosition = computedValue(
+      this.styleFetcher.get(element),
+      "position",
+    );
     /* WHY: fixed/sticky elements are positioned relative to the viewport (or
        a transformed ancestor), so parent-overflow cropping doesn't apply.
        We don't yet handle the "transform" property in an ancestor changing
@@ -196,10 +197,10 @@ export class RectDetector {
       return null;
     }
     if (parent === document.body) {
-      const bodyPosition = this.styleFetcher
-        .get(parent)
-        .get("position")!
-        .toString();
+      const bodyPosition = computedValue(
+        this.styleFetcher.get(parent),
+        "position",
+      );
       if (["static", "relative"].includes(bodyPosition)) return rect;
     }
 
@@ -217,11 +218,11 @@ export class RectDetector {
   private clipAxesOf(element: Element): ClipAxes | null {
     const style = this.styleFetcher.get(element);
     const paint = hasPaintContainment(style);
-    const x = paint || style.get("overflow-x")!.toString() !== "visible";
-    const y = paint || style.get("overflow-y")!.toString() !== "visible";
+    const x = paint || computedValue(style, "overflow-x") !== "visible";
+    const y = paint || computedValue(style, "overflow-y") !== "visible";
     if (!x && !y) return null;
     if (!(element instanceof HTMLElement)) return { x, y };
-    const display = style.get("display")!.toString();
+    const display = computedValue(style, "display");
     // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
     if (display === "inline" || display === "contents") return null;
     if (NON_CLIPPING_DISPLAYS.has(display)) return null;
@@ -285,8 +286,8 @@ export class RectDetector {
     const padding = getPaddingRectFromBorderArea(element);
     const style = this.styleFetcher.get(element);
     const overflows = [
-      style.get("overflow-x")!.toString(),
-      style.get("overflow-y")!.toString(),
+      computedValue(style, "overflow-x"),
+      computedValue(style, "overflow-y"),
     ];
     // WHY: Chromium ignores overflow-clip-margin on a scroll container, and without paint containment also unless both axes are clip (https://crbug.com/40235584).
     const appliesMargin = hasPaintContainment(style)
@@ -294,7 +295,7 @@ export class RectDetector {
       : overflows.every((o) => o === "clip");
     if (!appliesMargin) return padding;
     const { box, length } = parseOverflowClipMargin(
-      style.get("overflow-clip-margin")!.toString(),
+      computedValue(style, "overflow-clip-margin"),
     );
     return resize(this.visualBoxOf(element, box, padding), length);
   }
@@ -394,9 +395,7 @@ export function parseOverflowClipMargin(value: string): {
 }
 
 function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
-  return style
-    .get("contain")!
-    .toString()
+  return computedValue(style, "contain")
     .split(/\s+/)
     .some((v) => PAINT_CONTAINMENTS.has(v));
 }
@@ -425,6 +424,11 @@ function getAreaRects(
   );
 }
 
+function invalidCoords(element: HTMLAreaElement): [] {
+  console.warn("Invalid coords", element);
+  return [];
+}
+
 function shapeRects(
   element: HTMLAreaElement,
   imgRect: RectJSON<"element-border", "layout-viewport">,
@@ -432,14 +436,13 @@ function shapeRects(
   if (element.shape === "default") return [imgRect];
 
   const coords = element.coords.split(",").map((c) => parseInt(c, 10));
-  if (coords.some((c) => !(c >= 0))) {
-    console.warn("Invalid coords", element);
-    return [];
-  }
+  if (coords.some((c) => !(c >= 0))) return invalidCoords(element);
 
   if (element.shape === "circle") {
     // WHY: return a square that be inscribed in the circle
     const [x, y, r] = coords;
+    if (x === undefined || y === undefined || r === undefined)
+      return invalidCoords(element);
     const d = r / Math.sqrt(2);
     return [
       {
@@ -454,6 +457,13 @@ function shapeRects(
   }
   if (element.shape === "rect") {
     const [x1, y1, x2, y2] = coords;
+    if (
+      x1 === undefined ||
+      y1 === undefined ||
+      x2 === undefined ||
+      y2 === undefined
+    )
+      return invalidCoords(element);
     return [
       {
         type: "element-border",

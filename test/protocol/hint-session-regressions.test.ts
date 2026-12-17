@@ -1,5 +1,6 @@
 import { describe, test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays.js";
 import type { SingleLetter } from "../../src/lib/strings.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
@@ -36,7 +37,9 @@ void describe("hint session ordering across frames", () => {
     bus = new ManualBus();
     w = new World(bus, 3);
     w.setupRoot(SETTINGS.hints);
-    [A, B, C] = w.frames;
+    A = itemAt(w.frames, 0);
+    B = itemAt(w.frames, 1);
+    C = itemAt(w.frames, 2);
   });
 
   afterEach(() => {
@@ -176,7 +179,7 @@ void describe("hint session ordering across frames", () => {
     release();
     await hit;
     await settle();
-    const started = A.inbox.find((m) => m.active);
+    const started = A.inbox.find((m) => m.active === true);
     const hits = bus.rootReceived.filter((m) => m["@type"] === "HitHintInTab");
     assert.equal(hits.length, 1);
     assert.equal(hits[0]?.sessionId, started?.sessionId);

@@ -60,10 +60,10 @@ test.describe("hint actions", () => {
       .locator(".hint")
       .first()
       .getAttribute("data-hint");
-    if (!firstHintText) throw new Error("No hint found");
+    if (firstHintText === null) throw new Error("No hint found");
 
     // WHY: typing the first character narrows matching hints to candidate/hit state.
-    await page.keyboard.press(firstHintText[0]);
+    await page.keyboard.press(firstHintText.charAt(0));
 
     const candidateOrHit = page.locator(
       ".hint[data-state='candidate'], .hint[data-state='hit']",

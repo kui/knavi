@@ -1,6 +1,7 @@
 import {
   test,
   expect,
+  extensionIdOf,
   gotoTest,
   setSettings,
   getSettings,
@@ -26,7 +27,7 @@ test("options page lists invalid blacklist lines and still saves the text", asyn
   await setSettings(context, {
     blackList: ["https://example.com/*", ...INVALID_LINES].join("\n"),
   });
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  const extensionId = extensionIdOf(context);
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
   const errors = page.locator("#blacklist-errors li");
@@ -53,7 +54,7 @@ test("options page keeps the invalid line list when an edit does not change it",
   page,
 }) => {
   await setSettings(context, { blackList: "https://example.com/*\nfoo]" });
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  const extensionId = extensionIdOf(context);
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   const item = page.locator("#blacklist-errors li");
   await expect(item).toHaveText([/^Line 2: foo\]/]);
@@ -78,7 +79,7 @@ test("options page lists invalid Additional Selectors keys", async ({
       "https://b.com/*": ".y",
     }),
   });
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
+  const extensionId = extensionIdOf(context);
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
   const errors = page.locator("#additional-selectors-errors li");

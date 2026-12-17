@@ -83,7 +83,7 @@ test.describe("sticky mode", () => {
     // INVARIANT: hints must appear and stay visible after one hint letter; the stuck Action Key must not spuriously fire removeHints.
     await attachHintsSticky(page, STICKY_KEY);
     const hintText2 = await findHintFor(page, "input[type=text]");
-    await page.keyboard.press(hintText2[0]);
+    await page.keyboard.press(hintText2.charAt(0));
     await expect(page.locator(".hint").first()).toBeVisible({ timeout: 3_000 });
 
     await page.keyboard.up(ACTION_KEY).catch(() => void 0);

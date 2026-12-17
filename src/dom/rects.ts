@@ -56,8 +56,8 @@ export function intersectionWithSameType<
   Type extends CoordinateType,
   Origin extends CoordinateType,
 >(...rects: RectJSON<Type, Origin>[]): RectJSON<Type, Origin> | null {
-  if (rects.length === 0) return null;
-  return intersection(rects[0].type, ...rects);
+  const [head] = rects;
+  return head ? intersection(head.type, ...rects) : null;
 }
 
 /** Returns null if the rects don't intersect. */
@@ -68,7 +68,8 @@ export function intersection<
   type: Type,
   ...rects: RectJSON<CoordinateType, Origin>[]
 ): RectJSON<Type, Origin> | null {
-  if (rects.length === 0) return null;
+  const [head] = rects;
+  if (!head) return null;
 
   const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
   const left = Math.max(...map(domRects, (r) => r.left));
@@ -79,7 +80,7 @@ export function intersection<
   if (left >= right || top >= bottom) return null;
   return {
     type,
-    origin: rects[0].origin,
+    origin: head.origin,
     x: left,
     y: top,
     width: right - left,
@@ -91,7 +92,8 @@ export function boundRects<
   Type extends CoordinateType,
   Origin extends CoordinateType,
 >(...rects: RectJSON<Type, Origin>[]): RectJSON<Type, Origin> {
-  if (rects.length === 0) throw new Error("rects must not be empty");
+  const [head] = rects;
+  if (!head) throw new Error("rects must not be empty");
 
   const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
   const left = Math.min(...map(domRects, (r) => r.left));
@@ -100,8 +102,8 @@ export function boundRects<
   const bottom = Math.max(...map(domRects, (r) => r.bottom));
 
   return {
-    type: rects[0].type,
-    origin: rects[0].origin,
+    type: head.type,
+    origin: head.origin,
     x: left,
     y: top,
     width: right - left,
@@ -152,11 +154,7 @@ export function bondIfIntersect<
   rect: RectJSON<Type, Origin>,
   rects: RectJSON<Type, Origin>[],
 ): RectJSON<Type, Origin>[] {
-  const newRects = [...rects];
-  const index = rects.findIndex(
-    (r) => intersectionWithSameType(rect, r) !== null,
-  );
-  if (index === -1) newRects.push(rect);
-  else newRects.splice(index, 1, boundRects(rect, rects[index]));
-  return newRects;
+  const target = rects.find((r) => intersectionWithSameType(rect, r) !== null);
+  if (!target) return [...rects, rect];
+  return rects.with(rects.indexOf(target), boundRects(rect, target));
 }

@@ -200,7 +200,7 @@ function modifiers({
   return { shiftKey, altKey, ctrlKey, metaKey };
 }
 
-function isEditing() {
+function isEditing(): boolean {
   const e = deepActiveElement();
-  return e && isEditable(e);
+  return e !== null && isEditable(e);
 }
