@@ -4,6 +4,7 @@
     "emitDeclarationOnly": true,
     "declarationDir": ".tsbuild",
     "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "Bundler"

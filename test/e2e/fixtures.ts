@@ -5,6 +5,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Worker,
 } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,10 +36,10 @@ export const test = base.extend<Fixtures>({
       ],
     });
     // WHY: wait for the service worker to start (confirms extension is loaded).
-    if (ctx.serviceWorkers().length === 0) {
-      await ctx.waitForEvent("serviceworker", { timeout: 10_000 });
-    }
-    await ctx.serviceWorkers()[0].evaluate(async () => {
+    const sw =
+      ctx.serviceWorkers()[0] ??
+      (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
+    await sw.evaluate(async () => {
       interface SW {
         chrome: {
           storage: { sync: { get(k: string): Promise<{ css?: string }> } };
@@ -68,6 +69,16 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+export function serviceWorkerOf(context: BrowserContext): Worker {
+  const [sw] = context.serviceWorkers();
+  if (!sw) throw new Error("The extension has no running service worker");
+  return sw;
+}
+
+export function extensionIdOf(context: BrowserContext): string {
+  return new URL(serviceWorkerOf(context).url()).host;
+}
+
 /**
  * Set extension settings via the background service worker.
  * Only pass the keys you want to change; others remain untouched.
@@ -78,7 +89,7 @@ export async function setSettings(
   settings: Record<string, string>,
   area: "sync" | "local" = "sync",
 ): Promise<void> {
-  const sw = context.serviceWorkers()[0];
+  const sw = serviceWorkerOf(context);
   // WHY: chrome is available at runtime in the service worker; not known to TS here.
   await sw.evaluate(
     ([a, s]) =>
@@ -86,7 +97,7 @@ export async function setSettings(
         interface SW {
           chrome: {
             storage: Record<
-              string,
+              "sync" | "local",
               { set(i: Record<string, string>, cb: () => void): void }
             >;
           };
@@ -102,18 +113,28 @@ export async function getSettings(
   context: BrowserContext,
   area: "sync" | "local" = "sync",
 ): Promise<Record<string, string>> {
-  const sw = context.serviceWorkers()[0];
+  const sw = serviceWorkerOf(context);
   return sw.evaluate(async (a) => {
     interface SW {
       chrome: {
         storage: Record<
-          string,
+          "sync" | "local",
           { get(k: null): Promise<Record<string, string>> }
         >;
       };
     }
     return (globalThis as unknown as SW).chrome.storage[a].get(null);
   }, area);
+}
+
+/** Read one setting from the sync area. Throws if it is not stored. */
+export async function getSetting(
+  context: BrowserContext,
+  key: string,
+): Promise<string> {
+  const value = (await getSettings(context))[key];
+  if (value === undefined) throw new Error(`${key} is not stored`);
+  return value;
 }
 
 /**

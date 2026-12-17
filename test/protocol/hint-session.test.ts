@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
+import { itemAt } from "../../src/lib/arrays.js";
 import type { KeyCode, Stroke } from "./fake-bus.js";
 import { assertLettersReachTheirSession } from "./letter-invariant.js";
 
@@ -107,7 +108,7 @@ function press(w: World, a: Action) {
     w.setupRoot(a.hints);
     return;
   }
-  const f = w.frames[a.frame];
+  const f = itemAt(w.frames, a.frame);
   if (a.type === "hints") {
     f.setHints(a.hints);
     return;
@@ -134,7 +135,7 @@ function press(w: World, a: Action) {
 }
 
 function typeLetter(w: World, a: LetterAction, stroke: Stroke) {
-  const f = w.frames[a.frame];
+  const f = itemAt(w.frames, a.frame);
   const key = KEYS[a.code];
   f.keys.handleBlur();
   const expected =
@@ -206,7 +207,8 @@ async function assertHintLetters(w: World, s: fc.Scheduler) {
     if (f.blacklisted) continue;
     for (const code of ["KeyA", "KeyG"] as const) {
       press(w, { frame: f.frameId, type: "letter", code });
-      const stroke = w.strokes[w.strokes.length - 1];
+      const stroke = w.strokes.at(-1);
+      assert.ok(stroke);
       assert.equal(
         stroke.letter !== undefined,
         session.hints?.includes(KEYS[code]),
@@ -267,7 +269,7 @@ void test("frames, the background and content-root settle on one session state i
 
         /* WHY: whatever state the actions left, the user can still end the
            session from any frame. */
-        const f = w.frames[FRAME_COUNT - 1];
+        const f = itemAt(w.frames, FRAME_COUNT - 1);
         f.keys.handleBlur();
         press(w, { frame: f.frameId, type: "keydown", code: "Escape" });
         await s.waitIdle();
@@ -276,7 +278,7 @@ void test("frames, the background and content-root settle on one session state i
 
         /* WHY: and can start the next one, from a frame other than the one
            that ended it. */
-        const g = w.frames[0];
+        const g = itemAt(w.frames, 0);
         press(w, { frame: g.frameId, type: "blacklist", match: false });
         g.keys.handleBlur();
         press(w, { frame: g.frameId, type: "keydown", code: "KeyQ" });
@@ -288,7 +290,7 @@ void test("frames, the background and content-root settle on one session state i
 
         /* WHY: a frame that does not own the session can still end it after
            its page starts matching the blacklist (#196). */
-        const h = w.frames[1];
+        const h = itemAt(w.frames, 1);
         press(w, { frame: h.frameId, type: "blacklist", match: true });
         await s.waitIdle();
         assert.equal(w.view.started, true, "the owner's session stays live");

@@ -38,6 +38,7 @@
     "no-var": "error",
     "radix": "error",
     "no-multi-assign": "error",
+    "unicorn/prefer-at": "error",
     "promise/catch-or-return": "error",
     "no-console": [
       "error",

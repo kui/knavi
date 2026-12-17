@@ -1,0 +1,20 @@
+id: no-non-negative-at
+language: TypeScript
+severity: error
+message: |
+  Use `items[0]` instead of `items.at(0)`. Both are typed as possibly undefined
+  (`noUncheckedIndexedAccess`), so `.at()` is only for counting from the end.
+  Use `itemAt()` from src/lib/arrays.ts for an item that must exist.
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        kind: member_expression
+        has:
+          field: property
+          regex: ^at$
+    - has:
+        field: arguments
+        has:
+          kind: number

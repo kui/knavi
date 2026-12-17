@@ -223,7 +223,7 @@ void describe("GlobTrie", () => {
       ["an unclosed [", "https://example.com/foo[bar"],
       ["a trailing backslash", "a\\"],
       ["an empty character class", "https://example.com/[]*"],
-    ]) {
+    ] as const) {
       void test(`rejects ${name}`, () => {
         assert.throws(
           () => new GlobTrie<string>().add(pattern, pattern),

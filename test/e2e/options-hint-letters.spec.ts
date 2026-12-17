@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { StorageFormWriteEventDetail } from "storage-form";
-import { test, expect, getSettings } from "./fixtures";
+import { test, expect, extensionIdOf, getSettings } from "./fixtures";
 
 async function openOptions(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/options.html`);
@@ -45,8 +45,7 @@ test("options page does not save invalid Hint Letters", async ({
   context,
   page,
 }) => {
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
-  await openOptions(page, extensionId);
+  await openOptions(page, extensionIdOf(context));
   const hints = page.locator('input[name="hints"]');
   const initial = (await getSettings(context)).hints;
   expect(initial).toBe(await hints.inputValue());
@@ -68,8 +67,7 @@ test("options page saves other settings while Hint Letters is invalid", async ({
   context,
   page,
 }) => {
-  const extensionId = new URL(context.serviceWorkers()[0].url()).host;
-  await openOptions(page, extensionId);
+  await openOptions(page, extensionIdOf(context));
   const initial = (await getSettings(context)).hints;
   await writeOf(page, "hints", () =>
     page.locator('input[name="hints"]').fill(""),

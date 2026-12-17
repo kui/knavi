@@ -38,12 +38,12 @@ interface MigrationSettings {
 }
 
 export function isOlderThan400(version: string): boolean {
-  const [major] = version.split(".").map(Number);
+  const [major = NaN] = version.split(".").map(Number);
   return major < 4;
 }
 
 export function isOlderThan420(version: string): boolean {
-  const [major, minor] = version.split(".").map(Number);
+  const [major = NaN, minor = NaN] = version.split(".").map(Number);
   return major < 4 || (major === 4 && minor < 2);
 }
 

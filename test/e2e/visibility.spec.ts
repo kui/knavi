@@ -170,9 +170,11 @@ test.describe("visibility", () => {
       .locator("#wrapped")
       .evaluate((a) => {
         const rects = a.getClientRects();
+        const firstLine = rects[0];
+        if (!firstLine) throw new Error("#wrapped has no client rects");
         const bounds = a.getBoundingClientRect();
         return {
-          first: { x: rects[0].x, y: rects[0].y },
+          first: { x: firstLine.x, y: firstLine.y },
           box: { x: bounds.x, y: bounds.y },
           lines: rects.length,
         };

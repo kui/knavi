@@ -132,10 +132,10 @@ export function* traverseFirstChild(
   element: Element,
   includeSelf = false,
 ): Generator<Element> {
-  let c = includeSelf ? [element] : element.children;
-  while (c.length >= 1) {
-    yield c[0];
-    c = c[0].children;
+  let e: Element | undefined = includeSelf ? element : element.children[0];
+  while (e) {
+    yield e;
+    e = e.children[0];
   }
 }
 

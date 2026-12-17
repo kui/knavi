@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { itemAt } from "../../src/lib/arrays.js";
 
 interface Sent {
   "@type": string;
@@ -490,7 +491,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     const { handler } = env;
     const { watcher, reads } = watchWithPendingReads(env);
     const first = watcher.load();
-    reads[0]({ hints: "asdf" });
+    itemAt(reads, 0)({ hints: "asdf" });
     await first;
     const reload = watcher.handleStorageChange({ hints: {} }, "sync");
     await untilReading();
@@ -499,7 +500,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     rootLetters = "asdf";
     typeLetter(handler, "q");
     await nextMacrotask();
-    reads[1]({ hints: "jkl;" });
+    itemAt(reads, 1)({ hints: "jkl;" });
     await nextMacrotask();
 
     assert.equal(typeLetter(handler, "a"), true);
@@ -526,7 +527,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
     rootLetters = "asdf";
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
     await nextMacrotask();
-    reads[0]({ hints: "asdf", magicKey: "KeyM" });
+    itemAt(reads, 0)({ hints: "asdf", magicKey: "KeyM" });
     await nextMacrotask();
     sent.length = 0;
     const removeHints = () =>

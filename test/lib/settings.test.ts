@@ -1,5 +1,6 @@
 import { beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays";
 import { READABLE_DEFAULTS } from "../../src/lib/settings-reader";
 import { AdditionalSelectors } from "../../src/lib/additional-selectors";
 
@@ -197,8 +198,9 @@ void describe("backfillDefaults", () => {
     stores.sync.blurKey = "";
     await settings.backfillDefaults();
     assert.equal(writes.length, 1);
-    assert.equal(writes[0].area, "sync");
-    const written = writes[0].items;
+    const write = itemAt(writes, 0);
+    assert.equal(write.area, "sync");
+    const written = write.items;
     assert.deepEqual(
       Object.keys(written).sort(),
       ALL_KEYS.filter((k) => k !== "hints" && k !== "blurKey"),

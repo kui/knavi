@@ -19,6 +19,7 @@ const sentTypes: string[] = [];
   },
 };
 
+import { itemAt } from "../../src/lib/arrays.js";
 import type { SingleLetter } from "../../src/lib/strings.js";
 
 const { HinterContentRoot } = await import("../../src/content-root/hinter.js");
@@ -86,6 +87,9 @@ void describe("HinterContentRoot", () => {
     aggregator = new RectAggregatorClient();
     hinter = new HinterContentRoot(aggregator, view as never);
   });
+
+  const firstTargetOf = (batch: number) =>
+    itemAt(itemAt(view.batches, batch), 0);
 
   async function attachAndRender() {
     const id = hinter.attachHints();
@@ -169,7 +173,7 @@ void describe("HinterContentRoot", () => {
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    assert.equal(view.batches[0][0].state, "hit");
+    assert.equal(firstTargetOf(0).state, "hit");
     await hinter.removeHints(id, OPTIONS, false);
   });
 
@@ -319,7 +323,7 @@ void describe("HinterContentRoot", () => {
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    assert.equal(view.batches[0][0].state, "hit");
+    assert.equal(firstTargetOf(0).state, "hit");
     assert.equal(view.hits.length, 1);
     await hinter.removeHints(id, OPTIONS, false);
   });
@@ -333,13 +337,13 @@ void describe("HinterContentRoot", () => {
     // WHY: the first batch holds hint "a", the second hint "s".
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    assert.equal(view.batches[0][0].state, "disabled");
+    assert.equal(firstTargetOf(0).state, "disabled");
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    assert.equal(view.batches[1][0].state, "hit");
+    assert.equal(firstTargetOf(1).state, "hit");
     assert.equal(view.hits.length, 1);
-    assert.ok(view.hits[0].includes(view.batches[1][0]));
+    assert.ok(itemAt(view.hits, 0).includes(firstTargetOf(1)));
     await hinter.removeHints(id, OPTIONS, false);
   });
 
@@ -366,7 +370,7 @@ void describe("HinterContentRoot", () => {
     hinter.hitHint(id, "a" as SingleLetter);
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    const a = view.batches[0][0];
+    const a = firstTargetOf(0);
     const b = { ...a, hint: "zz", state: "candidate" } as HintedElement;
     view.setCycleSet([a, b]);
     hinter.cycleHint(id);
@@ -396,9 +400,9 @@ void describe("HinterContentRoot", () => {
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    assert.equal(view.batches[0][0].state, "hit");
+    assert.equal(firstTargetOf(0).state, "hit");
     assert.equal(view.hits.length, 2);
-    assert.ok(view.hits[1].includes(view.batches[0][0]));
+    assert.ok(itemAt(view.hits, 1).includes(firstTargetOf(0)));
     await hinter.removeHints(id, OPTIONS, false);
   });
 
@@ -432,14 +436,14 @@ void describe("HinterContentRoot", () => {
       view.batches.map((b) => b.map((t) => t.hint)),
       [["a", "s", "d", "f"], ["aa"]],
     );
-    assert.equal(view.batches[1][0].state, "hit");
+    assert.equal(firstTargetOf(1).state, "hit");
     await hinter.removeHints(id, OPTIONS, false);
 
     const next = hinter.attachHints();
     await nextMacrotask();
     aggregator.handleRects(next, RECTS);
     await nextMacrotask();
-    assert.equal(view.batches[2][0].hint, "j");
+    assert.equal(firstTargetOf(2).hint, "j");
     await hinter.removeHints(next, OPTIONS, false);
   });
 
@@ -454,8 +458,8 @@ void describe("HinterContentRoot", () => {
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    assert.equal(view.batches[0][0].hint, "a");
-    assert.equal(view.batches[0][0].state, "hit");
+    assert.equal(firstTargetOf(0).hint, "a");
+    assert.equal(firstTargetOf(0).state, "hit");
     await hinter.removeHints(id, OPTIONS, false);
   });
 
@@ -518,7 +522,7 @@ void describe("HinterContentRoot", () => {
     await nextMacrotask();
     hinter.hitHint(id, "j" as SingleLetter);
     assert.equal(view.hits.length, 0);
-    assert.equal(view.batches[0][0].state, "init");
+    assert.equal(firstTargetOf(0).state, "init");
     await hinter.removeHints(id, OPTIONS, false);
   });
 
@@ -528,7 +532,7 @@ void describe("HinterContentRoot", () => {
     await nextMacrotask();
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    assert.equal(view.batches[0][0].state, "init");
+    assert.equal(firstTargetOf(0).state, "init");
     assert.equal(view.hits.length, 0);
     await hinter.removeHints(id, OPTIONS, false);
   });

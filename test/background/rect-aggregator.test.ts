@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { itemAt } from "../../src/lib/arrays.js";
 
 type SendMessage = (
   tabId: number,
@@ -125,8 +126,8 @@ void describe("background AllRectsRequest routing", () => {
     );
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].options?.frameId, 5);
-    assert.equal(sent[0].payload.frameId, 5);
+    assert.equal(itemAt(sent, 0).options?.frameId, 5);
+    assert.equal(itemAt(sent, 0).payload.frameId, 5);
   });
 
   void test("waits for a path that is reported after the request", async () => {
@@ -142,7 +143,7 @@ void describe("background AllRectsRequest routing", () => {
     await request;
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].options?.frameId, 9);
+    assert.equal(itemAt(sent, 0).options?.frameId, 9);
   });
 
   void test("gives up when the path is never reported", async () => {
@@ -195,7 +196,7 @@ void describe("background AllRectsRequest routing", () => {
       { tab: { id: TAB }, frameId: 0 },
     );
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].options?.frameId, 0);
+    assert.equal(itemAt(sent, 0).options?.frameId, 0);
   });
 
   void test("a child request made before the session's table starts waits for it", async () => {
@@ -211,7 +212,7 @@ void describe("background AllRectsRequest routing", () => {
     await request;
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].options?.frameId, 9);
+    assert.equal(itemAt(sent, 0).options?.frameId, 9);
   });
 
   void test("a child request of the next session made while the previous table is left waits for its own table", async () => {
@@ -228,7 +229,7 @@ void describe("background AllRectsRequest routing", () => {
     await request;
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].options?.frameId, 9);
+    assert.equal(itemAt(sent, 0).options?.frameId, 9);
   });
 
   void test("a request of an ended session is not sent to the next session's frames", async () => {
@@ -274,9 +275,9 @@ void describe("background BlurUp routing", () => {
     );
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].type, "BlurRoot");
-    assert.equal(sent[0].options?.frameId, 0);
-    assert.deepEqual(sent[0].payload, { rect: RECT });
+    assert.equal(itemAt(sent, 0).type, "BlurRoot");
+    assert.equal(itemAt(sent, 0).options?.frameId, 0);
+    assert.deepEqual(itemAt(sent, 0).payload, { rect: RECT });
   });
 
   void test("empty path from a non-top frame is rejected", async () => {
@@ -298,9 +299,9 @@ void describe("background BlurUp routing", () => {
     );
 
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].type, "BlurRelay");
-    assert.equal(sent[0].options?.frameId, undefined);
-    assert.deepEqual(sent[0].payload, {
+    assert.equal(itemAt(sent, 0).type, "BlurRelay");
+    assert.equal(itemAt(sent, 0).options?.frameId, undefined);
+    assert.deepEqual(itemAt(sent, 0).payload, {
       targetPath: ["2"],
       childSegment: "s1",
       rect: RECT,
@@ -328,9 +329,9 @@ void describe("background BlurUp routing of a nested frame", () => {
       { tab: { id: TAB }, frameId: 12 },
     );
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].type, "BlurRelay");
-    assert.equal(sent[0].options?.frameId, undefined);
-    assert.deepEqual(sent[0].payload, {
+    assert.equal(itemAt(sent, 0).type, "BlurRelay");
+    assert.equal(itemAt(sent, 0).options?.frameId, undefined);
+    assert.deepEqual(itemAt(sent, 0).payload, {
       targetPath: ["2", "s1"],
       childSegment: "0",
       rect,

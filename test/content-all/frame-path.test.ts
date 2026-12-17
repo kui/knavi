@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { itemAt } from "../../src/lib/arrays.js";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -462,10 +463,9 @@ void describe("FramePath.announce", () => {
     setGlobals(child);
     await new FramePath().announce();
     assert.equal(sentToRuntime.length, 1);
-    assert.equal(sentToRuntime[0].type, "ReportFramePath");
-    assert.deepEqual((sentToRuntime[0].payload as { path: string[] }).path, [
-      "0",
-    ]);
+    const sent = itemAt(sentToRuntime, 0);
+    assert.equal(sent.type, "ReportFramePath");
+    assert.deepEqual((sent.payload as { path: string[] }).path, ["0"]);
   });
 
   void test("posts to a cross-origin shadow iframe but not to light-DOM children", async () => {

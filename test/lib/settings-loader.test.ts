@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays";
 import { SettingsLoader } from "../../src/lib/settings-loader";
 
 interface TestSettings {
@@ -30,9 +31,9 @@ void describe("SettingsLoader", () => {
     const { loader, pending, applied } = deferredLoader();
     const first = loader.load();
     const second = loader.load();
-    pending[1].resolve(settings("new"));
+    itemAt(pending, 1).resolve(settings("new"));
     await second;
-    pending[0].resolve(settings("old"));
+    itemAt(pending, 0).resolve(settings("old"));
     await first;
     assert.deepEqual(applied, ["new"]);
   });
@@ -41,9 +42,9 @@ void describe("SettingsLoader", () => {
     const { loader, pending, applied } = deferredLoader();
     const first = loader.load();
     const second = loader.load();
-    pending[1].reject(new Error("read failed"));
+    itemAt(pending, 1).reject(new Error("read failed"));
     await assert.rejects(second, /read failed/);
-    pending[0].resolve(settings("old"));
+    itemAt(pending, 0).resolve(settings("old"));
     await first;
     assert.deepEqual(applied, ["old"]);
   });
@@ -51,10 +52,10 @@ void describe("SettingsLoader", () => {
   void it("applies each load when they do not overlap", async () => {
     const { loader, pending, applied } = deferredLoader();
     const first = loader.load();
-    pending[0].resolve(settings("a"));
+    itemAt(pending, 0).resolve(settings("a"));
     await first;
     const second = loader.load();
-    pending[1].resolve(settings("b"));
+    itemAt(pending, 1).resolve(settings("b"));
     await second;
     assert.deepEqual(applied, ["a", "b"]);
   });
@@ -65,9 +66,9 @@ void describe("SettingsLoader", () => {
     const first = loader.load(
       () => new Promise<void>((resolve) => void (release = resolve)),
     );
-    pending[0].resolve(settings("old"));
+    itemAt(pending, 0).resolve(settings("old"));
     const second = loader.load();
-    pending[1].resolve(settings("new"));
+    itemAt(pending, 1).resolve(settings("new"));
     await second;
     release();
     await first;
@@ -77,7 +78,7 @@ void describe("SettingsLoader", () => {
   void it("applies nothing when beforeApply rejects", async () => {
     const { loader, pending, applied } = deferredLoader();
     const load = loader.load(() => Promise.reject(new Error("aborted")));
-    pending[0].resolve(settings("a"));
+    itemAt(pending, 0).resolve(settings("a"));
     await assert.rejects(load, /aborted/);
     assert.deepEqual(applied, []);
   });

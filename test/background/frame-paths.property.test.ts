@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
+import { itemAt } from "../../src/lib/arrays.js";
 
 /* WHY: dropped duplicate reports are logged, once per generated collision. */
 console.debug = () => undefined;
@@ -49,9 +50,9 @@ void describe("frame path table properties", () => {
           framePaths.reset(TAB, SESSION);
           const found: Promise<number | undefined>[] = [];
           for (const { report, i } of steps) {
-            if (report) framePaths.report(TAB, paths[i], i + 1);
-            else
-              found[i] = framePaths.lookup(TAB, SESSION, paths[i], TIMEOUT_MS);
+            const p = itemAt(paths, i);
+            if (report) framePaths.report(TAB, p, i + 1);
+            else found[i] = framePaths.lookup(TAB, SESSION, p, TIMEOUT_MS);
           }
           assert.deepEqual(
             await Promise.all(found),

@@ -1,6 +1,7 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { itemAt } from "../../src/lib/arrays.js";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
 
@@ -61,7 +62,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
     await nextMacrotask();
 
     assert.equal(sentToRuntime.length, 1);
-    const sent = sentToRuntime[0];
+    const sent = itemAt(sentToRuntime, 0);
     assert.equal(sent.type, "BlurUp");
     // INVARIANT: null rect must be forwarded, not swallowed
     assert.equal((sent.payload as Record<string, unknown>).rect, null);
@@ -88,11 +89,9 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
     await nextMacrotask();
 
     assert.equal(sentToRuntime.length, 1);
-    assert.equal(sentToRuntime[0].type, "BlurUp");
-    assert.equal(
-      (sentToRuntime[0].payload as Record<string, unknown>).rect,
-      null,
-    );
+    const sent = itemAt(sentToRuntime, 0);
+    assert.equal(sent.type, "BlurUp");
+    assert.equal((sent.payload as Record<string, unknown>).rect, null);
   });
 
   void test("ignores a relay addressed to another frame's path", async () => {

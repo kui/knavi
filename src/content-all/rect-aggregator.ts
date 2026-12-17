@@ -141,7 +141,7 @@ export class RectAggregatorContentAll {
 
   private propagateMessage(
     frame: HTMLIFrameElement,
-    rect: RectJSON<"element-border", "root-viewport"> | null,
+    rect: RectJSON<"element-border", "root-viewport"> | undefined,
     childPath: string[] | undefined,
     {
       sessionId,
@@ -162,13 +162,11 @@ export class RectAggregatorContentAll {
       return;
     }
 
-    const contentRect = getContentRects(
+    const [contentRect] = getContentRects(
       frame,
       clientRectsFetcher.get(frame),
       styleFetcher.get(frame),
-    )
-      .map((r) => offsets(r, reverse(frameOffsets)))
-      .at(0);
+    ).map((r) => offsets(r, reverse(frameOffsets)));
     if (!contentRect) {
       console.warn("No content rects", frame);
       return;

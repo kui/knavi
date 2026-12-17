@@ -37,16 +37,11 @@ const JIS_CHARS: Record<string, string> = {
 };
 
 export function keyCodeToChars(code: string): string[] {
-  const chars = new Set<string>();
-
-  const letter = /^Key([A-Za-z])$/.exec(code);
-  if (letter) chars.add(letter[1].toLowerCase());
-
-  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(code);
-  if (digit) chars.add(digit[1]);
-
-  if (code in US_CHARS) chars.add(US_CHARS[code]);
-  if (code in JIS_CHARS) chars.add(JIS_CHARS[code]);
-
-  return [...chars];
+  const chars = new Set([
+    /^Key([A-Za-z])$/.exec(code)?.[1]?.toLowerCase(),
+    /^(?:Digit|Numpad)([0-9])$/.exec(code)?.[1],
+    US_CHARS[code],
+    JIS_CHARS[code],
+  ]);
+  return [...chars].filter((c) => c !== undefined);
 }

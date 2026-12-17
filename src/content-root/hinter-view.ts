@@ -153,13 +153,14 @@ export class HintView {
    */
   computeCycleSet(hit: HintedElement): HintedElement[] {
     if (!this.hints) return [];
-    const hitEntry = this.hints.get(hit);
-    if (!hitEntry || hitEntry.hints.length === 0) return [];
-    const hitRect = hitEntry.hints[0].getBoundingClientRect();
+    const hitChip = this.hints.get(hit)?.hints[0];
+    if (!hitChip) return [];
+    const hitRect = hitChip.getBoundingClientRect();
     const result: HintedElement[] = [];
     for (const { hinted, hints } of this.hints.all()) {
-      if (hints.length === 0) continue;
-      const r = hints[0].getBoundingClientRect();
+      const [chip] = hints;
+      if (!chip) continue;
+      const r = chip.getBoundingClientRect();
       if (intersectsWithPositiveArea(hitRect, r)) result.push(hinted);
     }
     return result;

@@ -56,7 +56,7 @@ export class FramePath {
     const parsed = parseSegment(segment);
     if (!parsed) return undefined;
     if (parsed.shadow) return shadowIframes()[parsed.index]?.iframe;
-    const w = window.frames[parsed.index] as Window | undefined;
+    const w = window.frames[parsed.index];
     if (!w) return undefined;
     for (const iframe of document.getElementsByTagName("iframe")) {
       if (iframe.contentWindow === w) return iframe;

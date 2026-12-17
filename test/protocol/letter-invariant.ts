@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { itemAt } from "../../src/lib/arrays.js";
 import type { Stroke, World } from "./fake-bus.js";
 
 /**
@@ -46,7 +47,7 @@ function assertLetter(w: World, stroke: Stroke, answered: Answered) {
     1,
     `${where} reaches content-root exactly once`,
   );
-  const [arrival] = stroke.arrivals;
+  const arrival = itemAt(stroke.arrivals, 0);
   const id = arrival.sessionId;
   if (own) {
     assert.equal(
@@ -105,7 +106,9 @@ function assertKnownSession(
     accepted !== undefined && accepted < typed.at,
     `${where} goes to a session accepted before it was typed`,
   );
-  const heard = w.frames[typed.frameId].heard.filter((h) => h.at < typed.at);
+  const heard = itemAt(w.frames, typed.frameId).heard.filter(
+    (h) => h.at < typed.at,
+  );
   const earlier = w.strokes.filter(
     (s) => s.frameId === typed.frameId && s.at < typed.at,
   );

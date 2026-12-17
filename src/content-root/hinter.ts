@@ -1,5 +1,6 @@
 import { waitUntil } from "../dom/animations";
 import type { HintView } from "./hinter-view";
+import { itemAt } from "../lib/arrays";
 import { map, zip } from "../lib/iters";
 import type { RectAggregatorClient } from "./rect-aggregator-client";
 import type { SingleLetter } from "../lib/strings";
@@ -200,7 +201,7 @@ export class HinterContentRoot {
     const cycle = context.cycle;
     const prevHit = context.hitTarget;
     cycle.index = (cycle.index + 1) % cycle.set.length;
-    const newHit = cycle.set[cycle.index];
+    const newHit = itemAt(cycle.set, cycle.index);
     if (newHit === prevHit) return;
 
     prevHit.state = "candidate";
@@ -320,7 +321,7 @@ function* generateHintTexts(letters: string): Generator<string> {
 
   let index = 0;
   while (true) {
-    const suffix = history[index];
+    const suffix = itemAt(history, index);
     for (const t of letters) {
       if (suffix === t) continue; // WHY: already emitted as a 2-same-letter hint above
       const h = t + suffix;
@@ -335,8 +336,8 @@ function compareByHintLettersOrder(letters: string) {
   return (a: string, b: string) => {
     const m = Math.min(a.length, b.length);
     for (let i = 0; i < m; i++) {
-      const aIndex = letters.indexOf(a[i]);
-      const bIndex = letters.indexOf(b[i]);
+      const aIndex = letters.indexOf(a.charAt(i));
+      const bIndex = letters.indexOf(b.charAt(i));
       if (aIndex < bIndex) return -1;
       if (aIndex > bIndex) return 1;
     }
