@@ -424,6 +424,11 @@ function getAreaRects(
   );
 }
 
+function invalidCoords(element: HTMLAreaElement): [] {
+  console.warn("Invalid coords", element);
+  return [];
+}
+
 function shapeRects(
   element: HTMLAreaElement,
   imgRect: RectJSON<"element-border", "layout-viewport">,
@@ -431,14 +436,13 @@ function shapeRects(
   if (element.shape === "default") return [imgRect];
 
   const coords = element.coords.split(",").map((c) => parseInt(c, 10));
-  if (coords.some((c) => !(c >= 0))) {
-    console.warn("Invalid coords", element);
-    return [];
-  }
+  if (coords.some((c) => !(c >= 0))) return invalidCoords(element);
 
   if (element.shape === "circle") {
     // WHY: return a square that be inscribed in the circle
     const [x, y, r] = coords;
+    if (x === undefined || y === undefined || r === undefined)
+      return invalidCoords(element);
     const d = r / Math.sqrt(2);
     return [
       {
@@ -453,6 +457,13 @@ function shapeRects(
   }
   if (element.shape === "rect") {
     const [x1, y1, x2, y2] = coords;
+    if (
+      x1 === undefined ||
+      y1 === undefined ||
+      x2 === undefined ||
+      y2 === undefined
+    )
+      return invalidCoords(element);
     return [
       {
         type: "element-border",

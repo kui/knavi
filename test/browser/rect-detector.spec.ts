@@ -428,6 +428,15 @@ test.describe("image map areas", () => {
     });
   }
 
+  for (const shape of ["circle", "rect"]) {
+    test(`a ${shape} area with too few coordinates has no rect`, async ({
+      page,
+    }) => {
+      await page.goto("image-map-short-coords.html");
+      expect(await detect(page, `area[shape=${shape}]`)).toEqual([]);
+    });
+  }
+
   test.describe("clipping", () => {
     test.beforeEach(async ({ page }) => {
       await page.goto("image-map-clipped.html");
