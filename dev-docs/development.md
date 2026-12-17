@@ -19,8 +19,10 @@ Load `build/` with "Load unpacked" on `chrome://extensions` (Developer mode).
 ## Checks
 
 - `npm run lint`: oxlint (with type-aware rules), Prettier, `tsc`, the changelog
-  fragment check, and ast-grep. `npm run fix` applies the oxlint and Prettier
-  fixes.
+  fragment check, ast-grep, and
+  [jactionlint](https://jactionlint.jdx.dev) (GitHub Actions workflows and
+  `dependabot.yml`; installed by `mise install`). `npm run fix` applies the
+  oxlint and Prettier fixes.
 - `npm run test`: unit tests under `test/` (except `test/browser/` and
   `test/e2e/`), run with `node:test`.
 - `npm run check`: both of the above, as CI runs them.
