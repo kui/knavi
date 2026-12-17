@@ -1,2 +1,3 @@
 [tools]
 node = "26"
+"github:jdx/jactionlint" = "2.7.2"
