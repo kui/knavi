@@ -3,13 +3,15 @@ name: tag-for-release
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-  actions: write
+permissions: {}
 
 jobs:
   tag:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
     steps:
       # WHY: workflow_dispatch cannot restrict selectable refs, so fail fast when run on a non-master ref.
       - name: Refuse non-master ref
@@ -17,8 +19,8 @@ jobs:
         run: |
           echo "::error::This workflow must be run on master (got $GITHUB_REF)."
           exit 1
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       - name: Install dependencies
         run: npm ci
       - name: Create tag

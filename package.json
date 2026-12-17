@@ -16,7 +16,7 @@
     "lint:tsc": "tsc --build",
     "lint:changelog": "tsx scripts/lint-changelog.ts",
     "lint:ast-grep": "ast-grep scan --error=unused-suppression",
-    "lint:jactionlint": "jactionlint --profile correctness --shellcheck= --pyflakes=",
+    "lint:jactionlint": "jactionlint --shellcheck= --pyflakes=",
     "fix": "run-s fix:oxlint fix:prettier",
     "fix:oxlint": "oxlint --fix",
     "fix:prettier": "prettier --write --log-level error --cache --cache-strategy content .",
