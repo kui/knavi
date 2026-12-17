@@ -89,8 +89,7 @@ test.describe("visibility", () => {
   test.describe("toplayer", () => {
     test("a button in an open popover gets a hint", async ({ page }) => {
       await gotoTest(page, "toplayer.html");
-      await page.evaluate(() => {
-        const p = document.getElementById("p1")!;
+      await page.locator("#p1").evaluate((p: HTMLElement) => {
         if (!p.matches(":popover-open")) p.showPopover();
       });
       await attachHints(page);
@@ -100,8 +99,7 @@ test.describe("visibility", () => {
 
     test("a button in a closed popover gets no hint", async ({ page }) => {
       await gotoTest(page, "toplayer.html");
-      await page.evaluate(() => {
-        const p = document.getElementById("p1")!;
+      await page.locator("#p1").evaluate((p: HTMLElement) => {
         if (p.matches(":popover-open")) p.hidePopover();
       });
       await attachHints(page);

@@ -30,6 +30,8 @@
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "typescript/no-unnecessary-type-parameters": "error",
     "typescript/no-dynamic-delete": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/strict-boolean-expressions": "error",
     "typescript/consistent-type-imports": "error",
     "no-shadow": "error",
     "no-param-reassign": "error",

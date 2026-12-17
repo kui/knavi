@@ -4,16 +4,16 @@ import {
   expect,
   gotoTest,
   attachHints,
+  boxOfLocator,
   findHintNear,
   setSettings,
 } from "./fixtures";
 
 /** Hit the hint on `button` and expect its onclick to run. */
 async function hitButton(page: Page, button: Locator) {
-  const box = await button.boundingBox();
-  expect(box).toBeTruthy();
+  const box = await boxOfLocator(button);
   await attachHints(page);
-  const hint = await findHintNear(page, box!);
+  const hint = await findHintNear(page, box);
   for (const ch of hint) await page.keyboard.press(ch);
   await page.keyboard.up("Space");
   await expect(button).toHaveText("clicked", { timeout: 3_000 });

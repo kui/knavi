@@ -24,7 +24,7 @@ export function createQueue<T>(): {
         });
         continue;
       }
-      yield queue.shift()!;
+      yield queue.shift();
     }
   })();
 

@@ -165,7 +165,7 @@ export default class GlobTrie<T> {
       c.length === 1 &&
       (sexpr === c ||
         sexpr === ANY ||
-        (sexpr.charAt(1) === "[" && node.charClassMatcher()?.test(c)))
+        (sexpr.charAt(1) === "[" && node.charClassMatcher()?.test(c) === true))
     ) {
       for (const child of node.children) {
         this.walk(child, s, pos + 1, f);

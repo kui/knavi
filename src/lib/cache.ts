@@ -1,14 +1,14 @@
 export class Cache<Key, Value> {
-  private readonly c = new Map<Key, Value>();
+  // WHY: boxed, so that a cached undefined differs from a missing entry.
+  private readonly c = new Map<Key, { value: Value }>();
 
   getOr(k: Key, f: (k: Key) => Value): Value {
-    if (this.c.has(k)) {
-      return this.c.get(k)!;
-    }
+    const cached = this.c.get(k);
+    if (cached) return cached.value;
 
-    const v = f(k);
-    this.c.set(k, v);
-    return v;
+    const value = f(k);
+    this.c.set(k, { value });
+    return value;
   }
 }
 

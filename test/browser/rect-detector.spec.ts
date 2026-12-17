@@ -345,9 +345,9 @@ test.describe("image map areas", () => {
       ["circle", { x: inset, y: inset, width: side, height: side }],
       ["poly", { x: 0, y: 0, width: 100, height: 100 }],
     ] as const) {
-      const image = page.locator(`img[usemap="#${shape}-shape"]`);
-      await image.scrollIntoViewIfNeeded();
-      const { x, y } = (await image.boundingBox())!;
+      const image = `img[usemap="#${shape}-shape"]`;
+      await page.locator(image).scrollIntoViewIfNeeded();
+      const { x, y } = await borderBox(page, image);
       expect(await detect(page, `area[shape=${shape}]`), shape).toEqual([
         near({ ...rect, x: x + rect.x, y: y + rect.y }),
       ]);

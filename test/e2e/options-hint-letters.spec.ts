@@ -36,7 +36,9 @@ async function writeOf(
       .slice(before)
       .find((w) => w.written.includes(name) || w.skipped.includes(name));
   await expect.poll(reporting).toBeDefined();
-  return (await reporting())!;
+  const write = await reporting();
+  if (!write) throw new Error(`Lost the write report of ${name}`);
+  return write;
 }
 
 test("options page does not save invalid Hint Letters", async ({

@@ -1,4 +1,4 @@
-import { test, expect, gotoTest, attachHints } from "./fixtures";
+import { test, expect, gotoTest, attachHints, boxOfLocator } from "./fixtures";
 
 test.describe("iframe hint placement", () => {
   test.afterEach(async ({ page }) => {
@@ -14,8 +14,7 @@ test.describe("iframe hint placement", () => {
     await attachHints(page);
 
     const childButton = childFrame.locator("button");
-    const childButtonBox = await childButton.boundingBox();
-    expect(childButtonBox).toBeTruthy();
+    const childButtonBox = await boxOfLocator(childButton);
 
     const hints = page.locator(".hint");
     await expect(hints).toHaveCount(8, { timeout: 5_000 });
@@ -26,8 +25,8 @@ test.describe("iframe hint placement", () => {
       const box = await hints.nth(i).boundingBox();
       if (!box) continue;
       if (
-        Math.abs(box.x - childButtonBox!.x) <= 10 &&
-        Math.abs(box.y - childButtonBox!.y) <= 10
+        Math.abs(box.x - childButtonBox.x) <= 10 &&
+        Math.abs(box.y - childButtonBox.y) <= 10
       ) {
         found = true;
         break;
@@ -45,8 +44,7 @@ test.describe("iframe hint placement", () => {
     await attachHints(page);
 
     const grandchildButton = grandchildFrame.locator("button");
-    const grandchildButtonBox = await grandchildButton.boundingBox();
-    expect(grandchildButtonBox).toBeTruthy();
+    const grandchildButtonBox = await boxOfLocator(grandchildButton);
 
     const hints = page.locator(".hint");
     await expect(hints).toHaveCount(8, { timeout: 5_000 });
@@ -57,8 +55,8 @@ test.describe("iframe hint placement", () => {
       const box = await hints.nth(i).boundingBox();
       if (!box) continue;
       if (
-        Math.abs(box.x - grandchildButtonBox!.x) <= 10 &&
-        Math.abs(box.y - grandchildButtonBox!.y) <= 10
+        Math.abs(box.x - grandchildButtonBox.x) <= 10 &&
+        Math.abs(box.y - grandchildButtonBox.y) <= 10
       ) {
         found = true;
         break;

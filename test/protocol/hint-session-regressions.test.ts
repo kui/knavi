@@ -176,7 +176,7 @@ void describe("hint session ordering across frames", () => {
     release();
     await hit;
     await settle();
-    const started = A.inbox.find((m) => m.active);
+    const started = A.inbox.find((m) => m.active === true);
     const hits = bus.rootReceived.filter((m) => m["@type"] === "HitHintInTab");
     assert.equal(hits.length, 1);
     assert.equal(hits[0]?.sessionId, started?.sessionId);

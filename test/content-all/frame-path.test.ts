@@ -402,8 +402,9 @@ void describe("FramePath.findChild", () => {
     const { lightIframe, shadowIframe } = setupTop();
     const framePath = new FramePath();
     for (const iframe of [lightIframe, shadowIframe]) {
-      const [path] = framePath.childPaths([iframe]);
-      assert.equal(framePath.findChild(path!.at(-1)!), iframe);
+      const segment = framePath.childPaths([iframe])[0]?.at(-1);
+      assert.ok(segment !== undefined);
+      assert.equal(framePath.findChild(segment), iframe);
     }
   });
 

@@ -93,7 +93,8 @@ export class HinterContentRoot {
     const letters = context.hintLetters;
     await waitUntil(() => Boolean(document.body));
     if (this.context !== context) return;
-    if (!letters) throw Error("Ilegal state invocation: hintLetters is empty");
+    if (letters === null || letters === "")
+      throw Error("Ilegal state invocation: hintLetters is empty");
     /* WHY: letters typed before setup() were kept unchecked. */
     context.inputSequence = context.inputSequence.filter((l) =>
       letters.includes(l),
@@ -150,7 +151,7 @@ export class HinterContentRoot {
   /** The context of session `id` if it is live and still takes input. */
   private acceptingInput(id: SessionId): HintContext | null {
     const context = this.live(id);
-    return context?.removing ? null : context;
+    return context?.removing === true ? null : context;
   }
 
   hitHint(id: SessionId, inputLetter: SingleLetter) {
@@ -296,7 +297,7 @@ function take<T>(iter: Generator<T>, length: number): T[] {
   const result: T[] = [];
   while (result.length < length) {
     const r = iter.next();
-    if (r.done) break;
+    if (r.done === true) break;
     result.push(r.value);
   }
   return result;

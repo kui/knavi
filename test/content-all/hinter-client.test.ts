@@ -20,7 +20,11 @@ let nextSessionId = 1;
       messages.push(msg);
       // WHY: record at send time so the order reflects when each message was sent.
       const id = msg.sessionId === undefined ? "" : `@${msg.sessionId}`;
-      sent.push(msg.key ? `${msg["@type"]}:${msg.key}${id}` : msg["@type"]);
+      sent.push(
+        msg.key === undefined
+          ? msg["@type"]
+          : `${msg["@type"]}:${msg.key}${id}`,
+      );
       if (msg["@type"] === "RemoveHints") {
         await new Promise<void>((resolve) => void (releaseRemove = resolve));
       }

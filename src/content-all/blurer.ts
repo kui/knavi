@@ -38,7 +38,7 @@ function buildBlurRect(
 ): RectJSON<"element-border", "layout-viewport"> | null {
   if (!originRectJson) return null;
 
-  const sourceViewport = getContentRects(sourceIframe)[0];
+  const sourceViewport = getContentRects(sourceIframe).at(0);
   if (!sourceViewport) return null;
 
   return offsets(

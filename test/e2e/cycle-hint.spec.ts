@@ -41,7 +41,8 @@ test.describe("cycle key on overlapping hints", () => {
        paints on top in DOM stacking order, so the user only sees its label. */
     const topHintText = await hints.last().getAttribute("data-hint");
     const buriedHintText = await hints.first().getAttribute("data-hint");
-    if (!topHintText || !buriedHintText) throw new Error("hint text missing");
+    if (topHintText === null || buriedHintText === null)
+      throw new Error("hint text missing");
     expect(topHintText).not.toBe(buriedHintText);
 
     for (const ch of topHintText) await page.keyboard.press(ch);
@@ -74,8 +75,8 @@ test.describe("cycle key on overlapping hints", () => {
       });
     await expect.poll(async () => (await readBadge())?.opacity).toBe("1");
     const badge = await readBadge();
-    expect(badge!.content).toContain(CYCLE_KEY);
-    expect(badge!.content).toContain("/2");
+    expect(badge?.content).toContain(CYCLE_KEY);
+    expect(badge?.content).toContain("/2");
 
     await page.keyboard.press(CYCLE_KEY);
 

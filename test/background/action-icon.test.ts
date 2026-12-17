@@ -66,7 +66,11 @@ installChrome();
 const actionIcon = await import("../../src/background/action-icon");
 const settings = (await import("../../src/lib/settings")).default;
 
-const lastIsDisabled = () => icons.at(-1)!.path[16].includes("disabled");
+const lastIsDisabled = () => {
+  const icon = icons.at(-1);
+  assert.ok(icon);
+  return icon.path[16].includes("disabled");
+};
 
 void describe("action icon storage area", () => {
   beforeEach(async () => {
@@ -186,7 +190,8 @@ function installTabs(opts: {
     });
   c.action.setIcon = (d: IconDetails, cb: () => void) => {
     icons.push(d);
-    if (opts.lastError) c.runtime.lastError = { message: opts.lastError };
+    if (opts.lastError !== undefined)
+      c.runtime.lastError = { message: opts.lastError };
     cb();
     delete c.runtime.lastError;
   };

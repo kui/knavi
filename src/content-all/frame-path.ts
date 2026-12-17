@@ -172,7 +172,7 @@ function needsAssignment(
   placement: Placement,
 ): boolean {
   if (!parentPath || placement === "closed-shadow") return true;
-  const hasShadowHop = parentPath.some((s) => parseSegment(s)?.shadow);
+  const hasShadowHop = parentPath.some((s) => parseSegment(s)?.shadow === true);
   return (
     (placement === "open-shadow" || hasShadowHop) && !child.contentDocument
   );

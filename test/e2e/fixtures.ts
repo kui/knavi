@@ -3,6 +3,7 @@ import {
   chromium,
   expect,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -45,7 +46,7 @@ export const test = base.extend<Fixtures>({
       }
       const { chrome } = globalThis as unknown as SW;
       const deadline = Date.now() + 10_000;
-      while (!(await chrome.storage.sync.get("css")).css) {
+      while ((await chrome.storage.sync.get("css")).css === undefined) {
         if (Date.now() > deadline) {
           throw new Error("onInstalled back-fill did not write css in 10 s");
         }
@@ -197,13 +198,16 @@ export async function hints(page: Page): Promise<(Point & { hint: string })[]> {
   );
 }
 
-export async function boxOf(
-  page: Page,
-  selector: string,
-): Promise<Point & { width: number; height: number }> {
-  const box = await page.locator(selector).first().boundingBox();
-  if (!box) throw new Error(`Cannot find bounding box for ${selector}`);
+type Box = Point & { width: number; height: number };
+
+export async function boxOfLocator(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`No bounding box for ${locator.toString()}`);
   return box;
+}
+
+export function boxOf(page: Page, selector: string): Promise<Box> {
+  return boxOfLocator(page.locator(selector).first());
 }
 
 /**
@@ -238,15 +242,13 @@ export async function countHintsFor(
  * frames arrive one fragment at a time, so this polls.
  */
 export async function findHintNear(page: Page, target: Point): Promise<string> {
-  let found: string | undefined;
-  await expect
-    .poll(
-      async () =>
-        (found = (await hints(page)).find((h) => isNear(h, target))?.hint),
-      { message: `hint near (${target.x}, ${target.y})`, timeout: 5_000 },
-    )
-    .toBeDefined();
-  return found!;
+  const message = `hint near (${target.x}, ${target.y})`;
+  const find = async () =>
+    (await hints(page)).find((h) => isNear(h, target))?.hint;
+  await expect.poll(find, { message, timeout: 5_000 }).toBeDefined();
+  const found = await find();
+  if (found === undefined) throw new Error(`Lost the ${message}`);
+  return found;
 }
 
 export async function expectHintAt(page: Page, expected: Point): Promise<void> {

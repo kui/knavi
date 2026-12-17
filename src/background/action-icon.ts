@@ -40,7 +40,7 @@ function loadBlackList(): Promise<BlackList> {
 }
 
 function isDisabled(url: string | undefined, list: BlackList): boolean {
-  if (!url) return true;
+  if (url === undefined) return true;
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -88,8 +88,9 @@ async function updateActiveTabs() {
   const tabs = await chrome.tabs.query({ active: true });
   await Promise.all(
     tabs
-      .filter((t) => t.id !== undefined)
-      .map((t) => updateTab(t.id!).catch(printErrorUnlessTargetGone)),
+      .map((t) => t.id)
+      .filter((id) => id !== undefined)
+      .map((id) => updateTab(id).catch(printErrorUnlessTargetGone)),
   );
 }
 

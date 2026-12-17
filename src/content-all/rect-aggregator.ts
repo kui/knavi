@@ -162,11 +162,13 @@ export class RectAggregatorContentAll {
       return;
     }
 
-    const [contentRect] = getContentRects(
+    const contentRect = getContentRects(
       frame,
       clientRectsFetcher.get(frame),
       styleFetcher.get(frame),
-    ).map((r) => offsets(r, reverse(frameOffsets)));
+    )
+      .map((r) => offsets(r, reverse(frameOffsets)))
+      .at(0);
     if (!contentRect) {
       console.warn("No content rects", frame);
       return;

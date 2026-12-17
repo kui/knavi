@@ -190,11 +190,11 @@ interface ValueContaienrElement extends HTMLElement {
 }
 
 function isValueContainer(element: unknown): element is ValueContaienrElement {
-  return Boolean(
-    element &&
+  return (
     typeof element === "object" &&
+    element !== null &&
     "name" in element &&
-    "value" in element,
+    "value" in element
   );
 }
 
@@ -204,7 +204,7 @@ function initRestoreButton(body: HTMLElement) {
     element.addEventListener("click", () => {
       (async () => {
         const targetSelector = element.dataset.restoreTarget;
-        if (!targetSelector) return;
+        if (targetSelector === undefined) return;
         const defaultSettingValues = await settings.defaults();
         for (const target of document.querySelectorAll<HTMLElement>(
           targetSelector,
@@ -236,7 +236,7 @@ function initValuesetButton(body: HTMLElement) {
   for (const element of body.querySelectorAll("[data-valueset-target]")) {
     if (!(element instanceof HTMLButtonElement)) continue;
     const targetSelector = element.dataset.valuesetTarget;
-    if (!targetSelector) continue;
+    if (targetSelector === undefined) continue;
     const literal = element.dataset.valueset ?? "";
     const valueFor = (target: HTMLInputElement) =>
       element.hasAttribute("data-valueset-default")
@@ -265,11 +265,14 @@ function initValuesetButton(body: HTMLElement) {
   }
 }
 
-const knaviStorageUsageTemplate = document.querySelector<HTMLTemplateElement>(
-  "#knavi-storage-usage-template",
-)!;
-if (!knaviStorageUsageTemplate) {
-  throw new Error("knavi-storage-usage-template is not found");
+const knaviStorageUsageTemplate = findStorageUsageTemplate();
+
+function findStorageUsageTemplate(): HTMLTemplateElement {
+  const template = document.querySelector<HTMLTemplateElement>(
+    "#knavi-storage-usage-template",
+  );
+  if (!template) throw new Error("knavi-storage-usage-template is not found");
+  return template;
 }
 
 interface AreaHandlerElement extends HTMLElement {
@@ -290,7 +293,7 @@ class KnaviStorageUsageElement extends HTMLElement {
 
   connectedCallback() {
     const name = this.getAttribute("name");
-    if (name) {
+    if (name !== null) {
       if (!this.shadowRoot) throw new Error("unexpected null");
       for (const element of this.shadowRoot.querySelectorAll("*")) {
         if (!("areaHandler" in element)) continue;

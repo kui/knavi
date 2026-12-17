@@ -4,18 +4,28 @@ import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
 
+/** The computed value of `property`, which the browser must support. */
+export function computedValue(
+  style: StylePropertyMapReadOnly,
+  property: string,
+): string {
+  const value = style.get(property);
+  if (!value) throw new Error(`No computed value for ${property}`);
+  return value.toString();
+}
+
 export function isScrollable(
   element: Element,
   style: StylePropertyMapReadOnly,
 ) {
   if (
     element.scrollHeight - element.clientHeight > 10 &&
-    ["auto", "scroll"].includes(style.get("overflow-y")!.toString())
+    ["auto", "scroll"].includes(computedValue(style, "overflow-y"))
   )
     return true;
   if (
     element.scrollWidth - element.clientWidth > 10 &&
-    ["auto", "scroll"].includes(style.get("overflow-x")!.toString())
+    ["auto", "scroll"].includes(computedValue(style, "overflow-x"))
   )
     return true;
   return false;
@@ -50,11 +60,11 @@ export function isEditable(element: EventTarget) {
   ) {
     // WHY: custom elements exposing the selection API
     const el = element as unknown as {
-      disabled?: boolean;
-      readOnly?: boolean;
+      disabled?: unknown;
+      readOnly?: unknown;
       getAttribute?: (name: string) => string | null;
     };
-    if (el.disabled || el.readOnly) return false;
+    if (Boolean(el.disabled) || Boolean(el.readOnly)) return false;
     if (
       el.getAttribute?.("aria-disabled") === "true" ||
       el.getAttribute?.("aria-readonly") === "true"
@@ -67,7 +77,7 @@ export function isEditable(element: EventTarget) {
 
 export function* traverseParent(
   element: Element,
-  includeSelf?: boolean,
+  includeSelf = false,
 ): Generator<Element> {
   let p = includeSelf ? element : element.parentElement;
   while (p) {
@@ -83,7 +93,7 @@ export function* traverseParent(
  */
 export function* traverseComposedParent(
   element: Element,
-  includeSelf?: boolean,
+  includeSelf = false,
 ): Generator<Element> {
   let p: Element | null = includeSelf ? element : composedParent(element);
   while (p) {
@@ -120,7 +130,7 @@ function flatParent(node: Node): Node | null {
 
 export function* traverseFirstChild(
   element: Element,
-  includeSelf?: boolean,
+  includeSelf = false,
 ): Generator<Element> {
   let c = includeSelf ? [element] : element.children;
   while (c.length >= 1) {

@@ -25,13 +25,13 @@ export default class BlurView {
   }
 
   private remove() {
-    const body = document.body;
+    const body = document.body as HTMLElement | null;
     if (!body) return;
     if (body.contains(this.overlay)) body.removeChild(this.overlay);
   }
 
   blur(rect: RectJSON<"element-border", "root-viewport">) {
-    const body = document.body;
+    const body = document.body as HTMLElement | null;
     if (!body) return;
 
     this.remove();

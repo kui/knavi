@@ -135,7 +135,7 @@ const makeCurrent = (w: World) => {
       if (options.frameId !== undefined) {
         return w.deliver(w.frames[options.frameId], message, 0);
       }
-      if (message["@type"] === "SyncHintingState" && !message.active) {
+      if (message["@type"] === "SyncHintingState" && message.active !== true) {
         w.countFalse(message.sessionId as number);
       }
       return Promise.all(w.frames.map((f) => w.deliver(f, message, 0)));
@@ -189,7 +189,7 @@ function invokeListener(
         );
       },
     );
-    if (!async && !answered) resolve(undefined);
+    if (async !== true && !answered) resolve(undefined);
   });
 }
 

@@ -271,13 +271,12 @@ export class Router<
     console.debug("Recieve: ", message);
     console.debug("Handle: ", handler);
 
-    let response: MResponse<M, T> | Promise<MResponse<M, T>> | undefined;
-    // WHY: boxed, because a handler can throw a falsy value such as "" or undefined.
-    let thrown: { error: unknown } | undefined;
+    let response: MResponse<M, T> | Promise<MResponse<M, T>>;
     try {
       response = handler(message, sender);
     } catch (error) {
-      thrown = { error };
+      sendResponse(buildErrorArg(error));
+      return;
     }
 
     if (response instanceof Promise) {
@@ -285,11 +284,8 @@ export class Router<
         .then((r) => sendResponse({ response: r }))
         .catch((e: unknown) => sendResponse(buildErrorArg(e)));
       return true;
-    } else if (thrown) {
-      sendResponse(buildErrorArg(thrown.error));
-    } else {
-      sendResponse({ response: response! });
     }
+    sendResponse({ response });
   }
 
   buildListener() {
