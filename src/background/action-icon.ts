@@ -69,11 +69,13 @@ function setIconChecked(details: chrome.action.TabIconDetails): Promise<void> {
   });
 }
 
-async function updateTab(
-  tabId: number,
-  url: string | undefined,
-  list: BlackList,
-) {
+async function updateTab(tabId: number): Promise<void> {
+  const loading = loadBlackList();
+  const list = await loading;
+  // WHY: read after the blacklist, which can take long enough for the tab to navigate.
+  const { url } = await chrome.tabs.get(tabId);
+  // WHY: starts over instead of giving up, as the update that follows the invalidation can fail.
+  if (loading !== cachedList) return updateTab(tabId);
   await setIconChecked({
     tabId,
     path: isDisabled(url, list) ? DISABLED_ICON : ENABLED_ICON,
@@ -81,35 +83,29 @@ async function updateTab(
 }
 
 async function updateActiveTabs() {
-  const list = await loadBlackList();
+  // WHY: makes a failed read reject once here instead of once per tab.
+  await loadBlackList();
   const tabs = await chrome.tabs.query({ active: true });
   await Promise.all(
     tabs
       .filter((t) => t.id !== undefined)
-      .map((t) =>
-        updateTab(t.id!, t.url, list).catch(printErrorUnlessTargetGone),
-      ),
+      .map((t) => updateTab(t.id!).catch(printErrorUnlessTargetGone)),
   );
 }
 
 export function onActivated({ tabId }: chrome.tabs.OnActivatedInfo) {
-  Promise.all([chrome.tabs.get(tabId), loadBlackList()])
-    .then(([t, list]) => updateTab(tabId, t.url, list))
-    .catch(printErrorUnlessTargetGone);
+  updateTab(tabId).catch(printErrorUnlessTargetGone);
 }
 
 export function onUpdated(
   tabId: number,
   changeInfo: chrome.tabs.OnUpdatedInfo,
-  tab: chrome.tabs.Tab,
 ) {
   /* WHY: The exact onUpdated firing behavior (e.g. for history.pushState/
      replaceState navigations) is not documented, so we react broadly to any
      URL/status change and re-evaluate from the tab's current URL. */
   if (changeInfo.url === undefined && changeInfo.status === undefined) return;
-  loadBlackList()
-    .then((list) => updateTab(tabId, tab.url, list))
-    .catch(printErrorUnlessTargetGone);
+  updateTab(tabId).catch(printErrorUnlessTargetGone);
 }
 
 export function onStorageChanged(

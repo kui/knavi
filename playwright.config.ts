@@ -10,7 +10,6 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 export default defineConfig({
-  testDir: path.join(__dirname, "test/e2e"),
   fullyParallel: false,
   timeout: 30_000,
   // WHY: retries let the rest of a CI run finish, and failOnFlakyTests still fails the run when a test passed only on a retry, so a race is not hidden.
@@ -22,7 +21,16 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "browser-unit",
+      testDir: path.join(__dirname, "test/browser"),
+      use: {
+        // WHY: the new headless mode, which the extension tests run in too.
+        channel: "chromium",
+      },
+    },
+    {
       name: "chromium-extension",
+      testDir: path.join(__dirname, "test/e2e"),
       use: {
         // WHY: channel / headless config is handled in fixtures.ts launchPersistentContext.
       },

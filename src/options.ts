@@ -201,7 +201,6 @@ function isValueContainer(element: unknown): element is ValueContaienrElement {
 function initRestoreButton(body: HTMLElement) {
   for (const element of body.querySelectorAll("[data-restore-target]")) {
     if (!(element instanceof HTMLElement)) continue;
-    console.log("restore button: ", element);
     element.addEventListener("click", () => {
       (async () => {
         const targetSelector = element.dataset.restoreTarget;
@@ -210,7 +209,6 @@ function initRestoreButton(body: HTMLElement) {
         for (const target of document.querySelectorAll<HTMLElement>(
           targetSelector,
         )) {
-          console.log("restore: ", target);
           if (!isValueContainer(target)) {
             console.warn("unknown element: ", target);
           } else if (!(target as HTMLInputElement).name) {
@@ -237,7 +235,6 @@ function initRestoreButton(body: HTMLElement) {
 function initValuesetButton(body: HTMLElement) {
   for (const element of body.querySelectorAll("[data-valueset-target]")) {
     if (!(element instanceof HTMLButtonElement)) continue;
-    console.log("valueset button: ", element);
     const targetSelector = element.dataset.valuesetTarget;
     if (!targetSelector) continue;
     const literal = element.dataset.valueset ?? "";
@@ -250,7 +247,6 @@ function initValuesetButton(body: HTMLElement) {
       for (const target of document.querySelectorAll<HTMLInputElement>(
         targetSelector,
       )) {
-        console.log("valueset: ", target, valueFor(target));
         target.value = valueFor(target);
         dispatchChangeEvent(target);
       }

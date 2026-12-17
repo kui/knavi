@@ -36,6 +36,20 @@
     "no-var": "error",
     "radix": "error",
     "no-multi-assign": "error",
-    "promise/catch-or-return": "error"
-  }
+    "promise/catch-or-return": "error",
+    "no-console": [
+      "error",
+      {
+        "allow": ["debug", "warn", "error", "time", "timeEnd"]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**"],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
 }

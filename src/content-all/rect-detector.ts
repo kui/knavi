@@ -7,20 +7,10 @@ import {
   traverseParent,
 } from "../dom/elements";
 import { labelsForHiddenControl, labelsOf } from "../dom/labels";
-import { filter, first, flatMap } from "../lib/iters";
+import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
 import { boundRects, intersection, offsets, resize } from "../dom/rects";
-
-interface ElementRect {
-  rect: RectJSON<"element-border", "layout-viewport">;
-  /**
-   * A phantom rect is not originally in the DOM tree (e.g. the clickable
-   * area of an <area> element), so it should skip the isPointable check that
-   * a real element would need.
-   */
-  isPhantom?: boolean;
-}
 
 const MIN_RECT_SIZE_PX = 4;
 
@@ -45,11 +35,20 @@ interface ClipAxes {
   y: boolean;
 }
 
+interface VisibleBox {
+  /** The element whose box is drawn: the <img> for an <area>. */
+  element: Element;
+  area: HTMLAreaElement | null;
+  /** Cropped to the viewport. Never empty. */
+  rects: RectJSON<"element-border", "layout-viewport">[];
+}
+
 export class RectDetector {
   private readonly cache = new Cache<
     Element,
     RectJSON<"element-border", "actual-viewport">[]
   >();
+  private readonly boxCache = new Cache<Element, VisibleBox[]>();
   private readonly clipRectCache = new Cache<
     Element,
     RectJSON<"element-padding", "layout-viewport"> | null
@@ -78,60 +77,88 @@ export class RectDetector {
     });
   }
 
+  /**
+   * False when `detect(e)` finds nothing for `e`, judged only by the checks that
+   * need no hit test. True does not mean that it finds something.
+   */
+  mayDetect(e: Element): boolean {
+    return (
+      this.boxesInViewport(e).length > 0 ||
+      labelsForHiddenControl(e).some((label) => this.mayDetect(label))
+    );
+  }
+
   private detectVisibles(
     element: Element,
   ): RectJSON<"element-border", "actual-viewport">[] {
+    for (const box of this.boxesInViewport(element)) {
+      const rects = this.detectInBox(box);
+      if (rects.length > 0) return rects;
+    }
+    return [];
+  }
+
+  private boxesInViewport(element: Element): VisibleBox[] {
+    return this.boxCache.getOr(element, () => {
+      // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
+      const boxes =
+        element instanceof HTMLAreaElement
+          ? imagesOfArea(element).map((img) => ({
+              element: img,
+              area: element,
+            }))
+          : [{ element, area: null }];
+      return boxes.flatMap((box) => {
+        const rects = this.rectsInViewport(box.element, box.area);
+        return rects.length > 0 ? [{ ...box, rects }] : [];
+      });
+    });
+  }
+
+  /** The rects of `boxElement`, or of `area` on it when given. */
+  private rectsInViewport(
+    boxElement: Element,
+    area: HTMLAreaElement | null,
+  ): RectJSON<"element-border", "layout-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
-    // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
-    const visibilityTarget =
-      element instanceof HTMLAreaElement ? imageOfArea(element) : element;
-    const isVisible =
-      visibilityTarget?.checkVisibility({
-        checkOpacity: true,
-        checkVisibilityCSS: true,
-      }) ?? false;
+    const isVisible = boxElement.checkVisibility({
+      checkOpacity: true,
+      checkVisibilityCSS: true,
+    });
     timerEnd();
     if (!isVisible) return [];
 
-    return [
-      ...flatMap(
-        this.getClientRects(element),
-        ({
-          rect,
-          isPhantom,
-        }): RectJSON<"element-border", "actual-viewport">[] => {
-          if (isSmallRect(rect)) return [];
+    const rects = area
+      ? getAreaRects(area, boxElement)
+      : this.clientRectsFetcher.get(boxElement);
+    return rects.flatMap((rect) => {
+      if (isSmallRect(rect)) return [];
 
-          timerEnd = this.timers.start("viewport intersection");
-          let croppedRect: RectJSON<
-            "element-border",
-            "layout-viewport"
-          > | null = intersection("element-border", rect, this.viewport);
-          timerEnd();
-          if (!croppedRect || isSmallRect(croppedRect)) return [];
-
-          timerEnd = this.timers.start("cropByParent");
-          croppedRect = this.cropByParent(element, croppedRect);
-          timerEnd();
-          if (!croppedRect || isSmallRect(croppedRect)) return [];
-
-          timerEnd = this.timers.start("isPointable");
-          // WHY: a phantom rect is skipped from the real isPointable check.
-          const isPointable =
-            Boolean(isPhantom) || this.isPointable(element, croppedRect);
-          timerEnd();
-          if (!isPointable) return [];
-          return [offsets(croppedRect, this.viewport)];
-        },
-      ),
-    ];
+      timerEnd = this.timers.start("viewport intersection");
+      const croppedRect = intersection("element-border", rect, this.viewport);
+      timerEnd();
+      return croppedRect && !isSmallRect(croppedRect) ? [croppedRect] : [];
+    });
   }
 
-  private getClientRects(element: Element): ElementRect[] {
-    if (element instanceof HTMLAreaElement) {
-      return getAreaRects(element).map((rect) => ({ rect, isPhantom: true }));
-    }
-    return this.clientRectsFetcher.get(element).map((rect) => ({ rect }));
+  private detectInBox({
+    element,
+    area,
+    rects,
+  }: VisibleBox): RectJSON<"element-border", "actual-viewport">[] {
+    return rects.flatMap((rect) => {
+      let timerEnd = this.timers.start("cropByParent");
+      const croppedRect = this.cropByParent(element, rect);
+      timerEnd();
+      if (!croppedRect || isSmallRect(croppedRect)) return [];
+
+      timerEnd = this.timers.start("isPointable");
+      const isPointable = area
+        ? this.isImagePointable(element, croppedRect)
+        : this.isPointable(element, croppedRect);
+      timerEnd();
+      return isPointable ? [offsets(croppedRect, this.viewport)] : [];
+    });
   }
 
   private cropByParent(
@@ -313,6 +340,18 @@ export class RectDetector {
     return false;
   }
 
+  private isImagePointable(
+    img: Element,
+    rect: RectJSON<"element-border", "layout-viewport">,
+  ) {
+    for (const e of this.pointerCrawler.crawl(rect)) {
+      // WHY: any area of the image counts, because the sampled points of a thin polygon's bounding box may all hit its neighbours.
+      const hits = e instanceof HTMLAreaElement ? imagesOfArea(e) : [e];
+      if (hits.includes(img)) return true;
+    }
+    return false;
+  }
+
   printMetrics() {
     this.timers.print();
     this.pointerCrawler.printMetrics();
@@ -366,22 +405,30 @@ function isSmallRect({ width, height }: Sizes) {
   return width <= MIN_RECT_SIZE_PX || height <= MIN_RECT_SIZE_PX;
 }
 
-function imageOfArea(element: HTMLAreaElement): Element | null {
+function imagesOfArea(element: HTMLAreaElement): Element[] {
   const map = first(
     filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
   );
-  if (!(map instanceof HTMLMapElement)) return null;
-  return document.querySelector(`img[usemap="#${map.name}"]`);
+  if (!(map instanceof HTMLMapElement)) return [];
+  const root = map.getRootNode() as Document | ShadowRoot;
+  return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
 }
 
 function getAreaRects(
   element: HTMLAreaElement,
+  img: Element,
 ): RectJSON<"element-border", "layout-viewport">[] {
-  const img = imageOfArea(element);
-  if (!img) return [];
-
   const imgRect = getBoundingClientRect(img);
+  // WHY: an area is clickable only on its image; sampling points beyond it could miss the image and drop the hint.
+  return shapeRects(element, imgRect).flatMap(
+    (rect) => intersection("element-border", rect, imgRect) ?? [],
+  );
+}
 
+function shapeRects(
+  element: HTMLAreaElement,
+  imgRect: RectJSON<"element-border", "layout-viewport">,
+): RectJSON<"element-border", "layout-viewport">[] {
   if (element.shape === "default") return [imgRect];
 
   const coords = element.coords.split(",").map((c) => parseInt(c, 10));

@@ -1,0 +1,26 @@
+<style>
+  #image {
+    position: absolute;
+    left: 40px;
+    top: 80px;
+  }
+  .overlay {
+    position: absolute;
+    left: 30px;
+    top: 70px;
+    width: 40px;
+    height: 40px;
+    background-color: rgba(100, 100, 100, 0.9);
+  }
+</style>
+
+<p>
+  An area whose coords reach far beyond its image is clickable only on the
+  image. It must get a hint even when the image's corner is covered.
+</p>
+
+<img id="image" usemap="#larger-map" src="150x150.png" />
+<map name="larger-map">
+  <area shape="rect" coords="0,0,900,500" href="#" />
+</map>
+<div class="overlay"></div>

@@ -99,7 +99,7 @@ export class RectAggregatorContentAll {
     const additionalSelectors = await settingsClient.matchAdditionalSelectors(
       location.href,
     );
-    const actionFinder = new ActionFinder(additionalSelectors);
+    const actionFinder = new ActionFinder(additionalSelectors, styleFetcher);
     const detector = new RectDetector(
       actualViewport,
       clientRectsFetcher,
@@ -108,15 +108,21 @@ export class RectAggregatorContentAll {
     const timers = new Timers("aggregateRects");
     const elementProfiles = [
       ...flatMap(listAll(), (element, index): ElementProfile[] => {
-        let timerEnd = timers.start("detect");
-        const rects = detector.detect(element);
+        // WHY: hit-testing is the costly part of detection, and most visible elements have no action.
+        let timerEnd = timers.start("mayDetect");
+        const mayDetect = detector.mayDetect(element);
         timerEnd();
-        if (rects.length === 0) return [];
+        if (!mayDetect) return [];
 
         timerEnd = timers.start("findAction");
         const action = actionFinder.find(element);
         timerEnd();
         if (!action) return [];
+
+        timerEnd = timers.start("detect");
+        const rects = detector.detect(element);
+        timerEnd();
+        if (rects.length === 0) return [];
 
         return [
           {
