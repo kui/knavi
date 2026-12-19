@@ -109,6 +109,44 @@ Before trusting a new property, break the code it covers and confirm that it
 fails. A failure prints the shrunk counterexample, and the seed and path to
 replay it with `fc.assert`'s `seed` and `path` options.
 
+### Generated DOMs
+
+`test/e2e/generated-dom.spec.ts` hints small DOM trees built by fast-check from
+the parts in `test/e2e/generated-dom/dom.ts`: links, buttons, covers, clipping,
+scrolled and transformed containers, open shadow roots with and without slots,
+and same-origin iframes. It finds combinations that nobody wrote a fixture page
+for. `test/e2e/generated-dom/probe.ts` judges the hints with `elementFromPoint`
+in the page, and must not use code of `src/`: every hint is on a target that can
+be pointed at there, no target has two hints, and every link or button that
+shows enough of itself has one. Hinting the same tree inside an open shadow
+root, an iframe and a scrolled container must give the same targets.
+
+CI runs a few trees from a fixed seed. After changing hint detection, placement
+or the frame protocol, search new trees by raising the run count, which also
+makes the seed random:
+
+```sh
+KNAVI_GENERATED_DOM_RUNS=300 npx playwright test generated-dom.spec
+```
+
+A failure prints the shrunk tree, the HTML it was rendered to, and the seed and
+path to replay it with `fc.assert`'s `seed` and `path` options. Save the HTML as
+a fixture page with its own test, so that the case is checked on every run.
+
+When a case is missing, choose between the generator and a fixture page:
+
+- Add a part to the generator when it can be nested with the others and the
+  existing checks still say what is right, such as another way to clip, move or
+  nest elements.
+- Write a fixture page when the case needs its own expected result (which of two
+  elements gets the hint, what the action does), does not combine with other
+  parts, or is a known bug being fixed.
+
+If a part runs into a bug that is not fixed yet, open an issue and leave the
+combination out of the generator with a comment linking to it. Before trusting
+a new part or check, break the code it covers and confirm that the test fails
+with the default run count.
+
 ### Fixture pages
 
 Both Playwright layers can open the pages in `docs/tests/`. Each page guards one
