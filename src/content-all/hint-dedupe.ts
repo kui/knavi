@@ -1,23 +1,29 @@
 import { containsComposed } from "../dom/elements";
 import { labelsOf } from "../dom/labels";
 
+type Rect = RectJSON<"element-border", "root-viewport">;
+
+// WHY: cropped rects carry rounding errors, so edges that coincide may differ slightly.
+const SUBPIXEL_PX = 0.5;
+
 export interface DedupeCandidate {
   element: Element;
   actualTarget?: Element;
-  rects: RectJSON<"element-border", "root-viewport">[];
+  rects: Rect[];
   heuristic: boolean;
 }
 
 /**
  * Drop heuristic (`cursor`-based) candidates whose hint would do the same as
- * another candidate's. Both rules judge the original list, so a candidate one
- * rule drops still counts when the other rule looks for what supersedes.
+ * another candidate's. All rules judge the original list, so a candidate one
+ * rule drops still counts when another rule looks for what supersedes.
  */
 export function dropDuplicateHints<C extends DedupeCandidate>(
   candidates: C[],
 ): C[] {
   const dropped = new Set([
     ...nestedSameRectsDuplicates(candidates),
+    ...coveredWrappers(candidates),
     ...labelStandIns(candidates),
   ]);
   return candidates.filter((c) => !dropped.has(c));
@@ -37,6 +43,25 @@ function nestedSameRectsDuplicates<C extends DedupeCandidate>(
         candidate.heuristic &&
         group.some((other) => supersedes(other, candidate)),
     ),
+  );
+}
+
+/**
+ * Heuristic candidates that contain a real control whose rects cover theirs
+ * (e.g. a transparent checkbox laid over its wrapper): a real mouse click
+ * anywhere on them would hit the control.
+ */
+function coveredWrappers<C extends DedupeCandidate>(candidates: C[]): C[] {
+  const controls = candidates.filter((c) => !c.heuristic);
+  return candidates.filter(
+    (candidate) =>
+      candidate.heuristic &&
+      controls.some(
+        (control) =>
+          candidate.rects.every((r) =>
+            control.rects.some((outer) => containsRect(outer, r)),
+          ) && containsComposed(target(candidate), target(control)),
+      ),
   );
 }
 
@@ -87,6 +112,16 @@ function coversHintOf(
     heuristic.rects.some(
       (r) => r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height,
     ),
+  );
+}
+
+function containsRect(outer: Rect, inner: Rect): boolean {
+  const slack = SUBPIXEL_PX;
+  return (
+    outer.x <= inner.x + slack &&
+    outer.y <= inner.y + slack &&
+    inner.x + inner.width <= outer.x + outer.width + slack &&
+    inner.y + inner.height <= outer.y + outer.height + slack
   );
 }
 

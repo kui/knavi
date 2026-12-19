@@ -334,6 +334,69 @@ test.describe("overflow clipping", () => {
   });
 });
 
+test.describe("transparent checkboxes", () => {
+  const transparentInput = (type: string, style = "") =>
+    `<input type="${type}" style="position: absolute; left: 40px; top: 40px; width: 30px; height: 20px; margin: 0; opacity: 0; ${style}">`;
+  const inputBox = { x: 40, y: 40, width: 30, height: 20 };
+
+  for (const type of ["checkbox", "radio"]) {
+    test(`a transparent ${type} without a label has its own box`, async ({
+      page,
+    }) => {
+      await page.setContent(transparentInput(type));
+      expect(await detect(page, "input")).toEqual([near(inputBox)]);
+    });
+  }
+
+  test("a transparent checkbox with a visible label has the label's box", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<label style="position: absolute; left: 100px; top: 100px">Label ${transparentInput("checkbox")}</label>`,
+    );
+    const label = await borderBox(page, "label");
+    expect(await detect(page, "input")).toEqual([near(label)]);
+  });
+
+  test("a transparent checkbox with a hidden label has its own box", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<label for="i" style="display: none">Label</label>${transparentInput("checkbox").replace("<input", '<input id="i"')}`,
+    );
+    expect(await detect(page, "input")).toEqual([near(inputBox)]);
+  });
+
+  for (const { title, html } of [
+    {
+      title: "that is not pointable",
+      html: transparentInput("checkbox", "pointer-events: none"),
+    },
+    {
+      title: "that is covered by another element",
+      html: `${transparentInput("checkbox")}<div style="position: absolute; inset: 0; height: 200px"></div>`,
+    },
+    {
+      title: "that is also visibility: hidden",
+      html: transparentInput("checkbox", "visibility: hidden"),
+    },
+    {
+      title: "in a transparent ancestor",
+      html: `<div style="opacity: 0">${transparentInput("checkbox")}</div>`,
+    },
+  ]) {
+    test(`a transparent checkbox ${title} has no rect`, async ({ page }) => {
+      await page.setContent(html);
+      expect(await detect(page, "input")).toEqual([]);
+    });
+  }
+
+  test("a transparent text input has no rect", async ({ page }) => {
+    await page.setContent(transparentInput("text"));
+    expect(await detect(page, "input")).toEqual([]);
+  });
+});
+
 test.describe("image map areas", () => {
   test("every area shape has its rect on its image", async ({ page }) => {
     await page.goto("area.html");

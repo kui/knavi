@@ -138,6 +138,49 @@ void describe("dropDuplicateHints: nested candidates with the same rects", () =>
   });
 });
 
+void describe("dropDuplicateHints: wrappers covered by a real control", () => {
+  const wrapper = new FakeNode();
+  const input = new FakeNode(wrapper);
+
+  void test("drops a heuristic wrapper within the rects of a real control inside it", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [rect(10)]),
+        candidate(input, false, [{ ...rect(0), width: 300 }]),
+      ),
+      [input],
+    ));
+
+  void test("drops a heuristic wrapper reaching beyond the control by a rounding error", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [{ ...rect(0), width: 100.01 }]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [input],
+    ));
+
+  void test("keeps a heuristic wrapper when a real control covers only one of its rects", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [rect(0), rect(0, 30)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [wrapper, input],
+    ));
+
+  void test("keeps a heuristic candidate covered by a real control outside it", () => {
+    const sibling = new FakeNode();
+    assert.deepEqual(
+      survivors(
+        candidate(sibling, true, [rect(10)]),
+        candidate(input, false, [{ ...rect(0), width: 300 }]),
+      ),
+      [sibling, input],
+    );
+  });
+});
+
 void describe("dropDuplicateHints: labels of real controls", () => {
   void test("drops a heuristic label of a real control", () => {
     const label = new FakeNode();

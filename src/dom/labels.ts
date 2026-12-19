@@ -23,10 +23,10 @@ export function isLabelOf(element: Element, control: Element): boolean {
  * replaced by a custom widget).
  */
 export function labelsForHiddenControl(element: Element): HTMLLabelElement[] {
-  return isToggledByLabel(element) ? labelsOf(element) : [];
+  return isCheckboxOrRadio(element) ? labelsOf(element) : [];
 }
 
-function isToggledByLabel(element: Element): boolean {
+export function isCheckboxOrRadio(element: Element): boolean {
   return (
     element instanceof HTMLInputElement &&
     (element.type === "checkbox" || element.type === "radio")
