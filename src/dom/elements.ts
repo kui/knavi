@@ -59,15 +59,12 @@ export function isEditable(element: EventTarget) {
     element.selectionStart !== null
   ) {
     // WHY: custom elements exposing the selection API
-    const el = element as unknown as {
-      disabled?: unknown;
-      readOnly?: unknown;
-      getAttribute?: (name: string) => string | null;
-    };
-    if (Boolean(el.disabled) || Boolean(el.readOnly)) return false;
+    if ("disabled" in element && Boolean(element.disabled)) return false;
+    if ("readOnly" in element && Boolean(element.readOnly)) return false;
     if (
-      el.getAttribute?.("aria-disabled") === "true" ||
-      el.getAttribute?.("aria-readonly") === "true"
+      element instanceof Element &&
+      (element.getAttribute("aria-disabled") === "true" ||
+        element.getAttribute("aria-readonly") === "true")
     )
       return false;
     return true;
@@ -301,10 +298,20 @@ export function getContentRects(
 }
 
 const EDGES = ["top", "left", "bottom", "right"] as const;
+type Edges<T> = Record<(typeof EDGES)[number], T>;
+
+function mapEdges<T>(valueOf: (edge: (typeof EDGES)[number]) => T): Edges<T> {
+  return {
+    top: valueOf("top"),
+    left: valueOf("left"),
+    bottom: valueOf("bottom"),
+    right: valueOf("right"),
+  };
+}
 
 function everyZeroOrPxUnit(
-  edges: Record<(typeof EDGES)[number], CSSStyleValue>,
-): edges is Record<(typeof EDGES)[number], CSSUnitValue> {
+  edges: Edges<CSSStyleValue>,
+): edges is Edges<CSSUnitValue> {
   return Object.values(edges).every(
     (v) => v instanceof CSSUnitValue && (v.value === 0 || v.unit === "px"),
   );
@@ -313,27 +320,14 @@ function everyZeroOrPxUnit(
 function getCSSValuesForEachEdges(
   style: StylePropertyMapReadOnly,
   propertyName: (side: (typeof EDGES)[number]) => string,
-): Record<(typeof EDGES)[number], CSSStyleValue> {
-  return EDGES.reduce(
-    (acc, edge) => {
-      const value = style.get(propertyName(edge));
-      acc[edge] = value ?? new CSSUnitValue(0, "px");
-      return acc;
-    },
-    {} as Record<(typeof EDGES)[number], CSSStyleValue>,
+): Edges<CSSStyleValue> {
+  return mapEdges(
+    (edge) => style.get(propertyName(edge)) ?? new CSSUnitValue(0, "px"),
   );
 }
 
-function toResizePx(
-  c: Record<(typeof EDGES)[number], CSSUnitValue>,
-): Record<(typeof EDGES)[number], number> {
-  return EDGES.reduce(
-    (acc, edge) => {
-      acc[edge] = -c[edge].value;
-      return acc;
-    },
-    {} as Record<(typeof EDGES)[number], number>,
-  );
+function toResizePx(c: Edges<CSSUnitValue>): Edges<number> {
+  return mapEdges((edge) => -c[edge].value);
 }
 
 export function* listAll(parent: ParentNode = document): Generator<Element> {

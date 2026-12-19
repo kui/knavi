@@ -5,10 +5,11 @@ import { setImmediate as nextMacrotask } from "node:timers/promises";
 // WHY: HinterContentRoot and RectAggregatorClient run in the root frame only, so parent === window here.
 (globalThis as Record<string, unknown>).window = globalThis;
 (globalThis as Record<string, unknown>).parent = globalThis;
-(globalThis as Record<string, unknown>).document = {
+const fakeDocument: { body: object | null; documentElement: object } = {
   body: {},
   documentElement: { clientWidth: 800, clientHeight: 600 },
 };
+(globalThis as Record<string, unknown>).document = fakeDocument;
 const sentTypes: string[] = [];
 (globalThis as Record<string, unknown>).chrome = {
   runtime: {
@@ -20,11 +21,13 @@ const sentTypes: string[] = [];
 };
 
 import { itemAt } from "../../src/lib/arrays.js";
-import type { SingleLetter } from "../../src/lib/strings.js";
+import { fake, letter } from "../support/fakes.js";
 
 const { HinterContentRoot } = await import("../../src/content-root/hinter.js");
 const { RectAggregatorClient } =
   await import("../../src/content-root/rect-aggregator-client.js");
+type Aggregator = ConstructorParameters<typeof HinterContentRoot>[0];
+type View = ConstructorParameters<typeof HinterContentRoot>[1];
 
 /** Mirrors HintView's preconditions: start() once, render()/remove() only after it. */
 function makeView() {
@@ -55,10 +58,10 @@ function makeView() {
       if (started) throw Error("Illegal state");
       started = true;
     },
-    render(targets: unknown[]) {
+    render(targets: HintedElement[]) {
       if (!started) throw Error("Illegal state");
       rendered += targets.length;
-      batches.push(targets as HintedElement[]);
+      batches.push(targets);
     },
     remove() {
       if (!started) throw Error("Illegal state");
@@ -73,9 +76,13 @@ const OPTIONS = {
   ctrlKey: false,
   metaKey: false,
 };
-const RECTS = [
-  { id: { frameId: 0, index: 0 }, rects: [], descriptions: {} },
-] as unknown as ElementRects[];
+const RECTS: ElementRects[] = [
+  {
+    id: { frameId: 0, index: 0 },
+    rects: [],
+    descriptions: { short: "link" },
+  },
+];
 
 void describe("HinterContentRoot", () => {
   let view: ReturnType<typeof makeView>;
@@ -85,7 +92,7 @@ void describe("HinterContentRoot", () => {
   beforeEach(() => {
     view = makeView();
     aggregator = new RectAggregatorClient();
-    hinter = new HinterContentRoot(aggregator, view as never);
+    hinter = new HinterContentRoot(aggregator, fake<View>(view));
   });
 
   const firstTargetOf = (batch: number) =>
@@ -136,7 +143,7 @@ void describe("HinterContentRoot", () => {
 
   void test("a new content-root's ids exceed an older one's", async (t) => {
     const now = t.mock.method(Date, "now", () => 1000);
-    const old = new HinterContentRoot(aggregator, view as never);
+    const old = new HinterContentRoot(aggregator, fake<View>(view));
     old.setup("asdf");
     let last = 0;
     for (let i = 0; i < 3; i++) {
@@ -145,17 +152,17 @@ void describe("HinterContentRoot", () => {
     }
     // WHY: a new top document loads at least a moment after the old one's sessions.
     now.mock.mockImplementation(() => 2000);
-    const next = new HinterContentRoot(aggregator, view as never);
+    const next = new HinterContentRoot(aggregator, fake<View>(view));
     next.setup("asdf");
     assert.ok(next.attachHints() > last);
   });
 
   void test("a content-root restored after another document's sessions issues larger ids", async (t) => {
     const now = t.mock.method(Date, "now", () => 1000);
-    const restored = new HinterContentRoot(aggregator, view as never);
+    const restored = new HinterContentRoot(aggregator, fake<View>(view));
     restored.setup("asdf");
     now.mock.mockImplementation(() => 2000);
-    const other = new HinterContentRoot(aggregator, view as never);
+    const other = new HinterContentRoot(aggregator, fake<View>(view));
     other.setup("asdf");
     const otherId = other.attachHints();
     await other.removeHints(otherId, OPTIONS, false);
@@ -166,8 +173,8 @@ void describe("HinterContentRoot", () => {
 
   void test("letters typed before setup() are applied once the hint letters are known", async () => {
     const id = hinter.attachHints();
-    hinter.hitHint(id, "z" as SingleLetter);
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("z"));
+    hinter.hitHint(id, letter("a"));
     hinter.setup("asdf");
     await nextMacrotask();
     aggregator.handleRects(id, RECTS);
@@ -201,8 +208,7 @@ void describe("HinterContentRoot", () => {
   });
 
   void test("a session ended before setup() does not wait for document.body", async () => {
-    const doc = globalThis.document as unknown as { body: unknown };
-    const body = doc.body;
+    const body = fakeDocument.body;
     let frames = 0;
     (globalThis as Record<string, unknown>).requestAnimationFrame = (
       cb: (t: number) => void,
@@ -210,7 +216,7 @@ void describe("HinterContentRoot", () => {
       frames++;
       return setImmediate(() => cb(0));
     };
-    doc.body = null;
+    fakeDocument.body = null;
     try {
       const id = hinter.attachHints();
       await hinter.removeHints(id, OPTIONS, false);
@@ -219,26 +225,25 @@ void describe("HinterContentRoot", () => {
       await nextMacrotask();
       assert.equal(frames, 0);
     } finally {
-      doc.body = body;
+      fakeDocument.body = body;
       await nextMacrotask();
       Reflect.deleteProperty(globalThis, "requestAnimationFrame");
     }
   });
 
   void test("a session ended while waiting for document.body renders nothing", async () => {
-    const doc = globalThis.document as unknown as { body: unknown };
-    const body = doc.body;
+    const body = fakeDocument.body;
     (globalThis as Record<string, unknown>).requestAnimationFrame = (
       cb: (t: number) => void,
     ) => setImmediate(() => cb(0));
-    doc.body = null;
+    fakeDocument.body = null;
     try {
       hinter.setup("asdf");
       const id = hinter.attachHints();
       await nextMacrotask();
       await hinter.removeHints(id, OPTIONS, false);
       sentTypes.length = 0;
-      doc.body = body;
+      fakeDocument.body = body;
       await nextMacrotask();
       await nextMacrotask();
       // WHY: starting the aggregation would leave it waiting for rects of an ended session.
@@ -248,7 +253,7 @@ void describe("HinterContentRoot", () => {
       assert.equal(view.rendered, 0);
       assert.equal(view.isStarted(), false);
     } finally {
-      doc.body = body;
+      fakeDocument.body = body;
       Reflect.deleteProperty(globalThis, "requestAnimationFrame");
     }
   });
@@ -270,7 +275,7 @@ void describe("HinterContentRoot", () => {
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
 
-    hinter.hitHint(old, "a" as SingleLetter);
+    hinter.hitHint(old, letter("a"));
     hinter.cycleHint(old);
     await hinter.removeHints(old, OPTIONS, true);
     assert.equal(view.hits.length, 0);
@@ -289,7 +294,10 @@ void describe("HinterContentRoot", () => {
       },
       action: () => Promise.resolve(),
     };
-    const root = new HinterContentRoot(failing as never, view as never);
+    const root = new HinterContentRoot(
+      fake<Aggregator>(failing),
+      fake<View>(view),
+    );
     root.setup("asdf");
     const id = root.attachHints();
     await nextMacrotask();
@@ -317,7 +325,7 @@ void describe("HinterContentRoot", () => {
     const id = hinter.attachHints();
     await nextMacrotask();
 
-    assert.doesNotThrow(() => hinter.hitHint(id, "a" as SingleLetter));
+    assert.doesNotThrow(() => hinter.hitHint(id, letter("a")));
     assert.equal(view.hits.length, 0);
 
     aggregator.handleRects(id, RECTS);
@@ -332,7 +340,7 @@ void describe("HinterContentRoot", () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
     await nextMacrotask();
-    hinter.hitHint(id, "s" as SingleLetter);
+    hinter.hitHint(id, letter("s"));
 
     // WHY: the first batch holds hint "a", the second hint "s".
     aggregator.handleRects(id, RECTS);
@@ -351,7 +359,7 @@ void describe("HinterContentRoot", () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
     await nextMacrotask();
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
 
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
@@ -367,7 +375,7 @@ void describe("HinterContentRoot", () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
     await nextMacrotask();
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
     const a = firstTargetOf(0);
@@ -395,7 +403,7 @@ void describe("HinterContentRoot", () => {
     await nextMacrotask();
     assert.equal(view.isStarted(), true);
 
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
     assert.equal(view.hits.length, 1);
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
@@ -429,8 +437,8 @@ void describe("HinterContentRoot", () => {
     hinter.setup("jkl;");
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    hinter.hitHint(id, "a" as SingleLetter);
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
+    hinter.hitHint(id, letter("a"));
 
     assert.deepEqual(
       view.batches.map((b) => b.map((t) => t.hint)),
@@ -452,8 +460,8 @@ void describe("HinterContentRoot", () => {
     const id = hinter.attachHints();
     hinter.setup("jkl;");
     assert.equal(hinter.sessionHintLetters, "asdf");
-    hinter.hitHint(id, "j" as SingleLetter);
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("j"));
+    hinter.hitHint(id, letter("a"));
     await nextMacrotask();
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
@@ -469,11 +477,11 @@ void describe("HinterContentRoot", () => {
     await nextMacrotask();
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
     const hits = view.hits.length;
 
     assert.equal(hinter.beginRemoveHints(id), true);
-    hinter.hitHint(id, "s" as SingleLetter);
+    hinter.hitHint(id, letter("s"));
     hinter.cycleHint(id);
     assert.equal(view.hits.length, hits);
     sentTypes.length = 0;
@@ -487,7 +495,7 @@ void describe("HinterContentRoot", () => {
     hinter.setup("asdf");
     const id = hinter.attachHints();
     await nextMacrotask();
-    hinter.hitHint(id, "a" as SingleLetter);
+    hinter.hitHint(id, letter("a"));
     assert.equal(hinter.beginRemoveHints(id), true);
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
@@ -520,7 +528,7 @@ void describe("HinterContentRoot", () => {
     await nextMacrotask();
     aggregator.handleRects(id, RECTS);
     await nextMacrotask();
-    hinter.hitHint(id, "j" as SingleLetter);
+    hinter.hitHint(id, letter("j"));
     assert.equal(view.hits.length, 0);
     assert.equal(firstTargetOf(0).state, "init");
     await hinter.removeHints(id, OPTIONS, false);

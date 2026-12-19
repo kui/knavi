@@ -40,12 +40,6 @@ export const test = base.extend<Fixtures>({
       ctx.serviceWorkers()[0] ??
       (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
     await sw.evaluate(async () => {
-      interface SW {
-        chrome: {
-          storage: { sync: { get(k: string): Promise<{ css?: string }> } };
-        };
-      }
-      const { chrome } = globalThis as unknown as SW;
       const deadline = Date.now() + 10_000;
       while ((await chrome.storage.sync.get("css")).css === undefined) {
         if (Date.now() > deadline) {
@@ -90,19 +84,10 @@ export async function setSettings(
   area: "sync" | "local" = "sync",
 ): Promise<void> {
   const sw = serviceWorkerOf(context);
-  // WHY: chrome is available at runtime in the service worker; not known to TS here.
   await sw.evaluate(
     ([a, s]) =>
       new Promise<void>((resolve) => {
-        interface SW {
-          chrome: {
-            storage: Record<
-              "sync" | "local",
-              { set(i: Record<string, string>, cb: () => void): void }
-            >;
-          };
-        }
-        (globalThis as unknown as SW).chrome.storage[a].set(s, resolve);
+        chrome.storage[a].set(s, resolve);
       }),
     [area, settings] as const,
   );
@@ -114,17 +99,10 @@ export async function getSettings(
   area: "sync" | "local" = "sync",
 ): Promise<Record<string, string>> {
   const sw = serviceWorkerOf(context);
-  return sw.evaluate(async (a) => {
-    interface SW {
-      chrome: {
-        storage: Record<
-          "sync" | "local",
-          { get(k: null): Promise<Record<string, string>> }
-        >;
-      };
-    }
-    return (globalThis as unknown as SW).chrome.storage[a].get(null);
-  }, area);
+  return sw.evaluate(
+    (a) => chrome.storage[a].get<Record<string, string>>(null),
+    area,
+  );
 }
 
 /** Read one setting from the sync area. Throws if it is not stored. */

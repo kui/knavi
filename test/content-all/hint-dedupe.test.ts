@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { fake } from "../support/fakes.js";
 
 class FakeNode {
   readonly parent: FakeNode | null;
@@ -29,8 +30,9 @@ class FakeShadowRoot extends FakeNode {
 class FakeInput extends FakeNode {
   type = "checkbox";
 }
-// WHY: the code checks `instanceof ShadowRoot` and `HTMLInputElement`, which Node.js lacks.
+// WHY: the code checks `instanceof ShadowRoot`, `HTMLSlotElement` and `HTMLInputElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
+(globalThis as Record<string, unknown>).HTMLSlotElement = FakeNode;
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 
 const { dropDuplicateHints } =
@@ -54,7 +56,7 @@ function candidate(
   heuristic: boolean,
   rects = [rect(0)],
 ): Candidate {
-  return { element: element as unknown as Element, rects, heuristic };
+  return { element: fake<Element>(element), rects, heuristic };
 }
 
 function survivors(...candidates: Candidate[]): unknown[] {
@@ -134,7 +136,7 @@ void describe("dropDuplicateHints: nested candidates with the same rects", () =>
     const linkChild = new FakeNode(link);
     const viaLink: Candidate = {
       ...candidate(new FakeNode(), true),
-      actualTarget: link as unknown as Element,
+      actualTarget: fake<Element>(link),
     };
     assert.deepEqual(survivors(viaLink, candidate(linkChild, false)), [
       linkChild,

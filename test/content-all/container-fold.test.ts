@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { fake } from "../support/fakes.js";
 
 class FakeNode {
   readonly parent: FakeNode | null;
@@ -21,8 +22,9 @@ class FakeShadowRoot extends FakeNode {
 class FakeLabel extends FakeNode {
   control: FakeNode | null = null;
 }
-// WHY: the code checks `instanceof ShadowRoot`, `Element` and `HTMLLabelElement`, which Node.js lacks.
+// WHY: the code checks `instanceof ShadowRoot`, `HTMLSlotElement`, `Element` and `HTMLLabelElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
+(globalThis as Record<string, unknown>).HTMLSlotElement = FakeNode;
 (globalThis as Record<string, unknown>).Element = FakeNode;
 (globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 
@@ -35,8 +37,8 @@ interface Candidate {
 
 function candidate(element: FakeNode, actualTarget?: FakeNode): Candidate {
   return {
-    element: element as unknown as Element,
-    actualTarget: actualTarget as unknown as Element | undefined,
+    element: fake<Element>(element),
+    actualTarget: actualTarget && fake<Element>(actualTarget),
   };
 }
 

@@ -1,3 +1,4 @@
+import { hasMethod } from "../lib/objects";
 import type BlurView from "./blurer-view";
 
 if (parent !== window)
@@ -8,8 +9,8 @@ export class BlurerContentRoot {
 
   handleBlurRoot(rect: RectJSON<"element-border", "layout-viewport"> | null) {
     const activeElement = document.activeElement;
-    if (!activeElement || !("blur" in activeElement)) return;
-    (activeElement.blur as () => void)();
+    if (!activeElement || !hasMethod(activeElement, "blur")) return;
+    activeElement.blur();
 
     if (!rect) return;
     // INVARIANT: In the root frame, layout-viewport coordinates equal root-viewport coordinates.

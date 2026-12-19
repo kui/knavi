@@ -47,6 +47,7 @@ export async function readSettings<K extends ReadableSettingName>(
   for (const name of names) {
     result[name] = stored[name] ?? READABLE_DEFAULTS[name];
   }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- WHY: TypeScript cannot see that the loop sets every name.
   return result as Pick<Settings, K>;
 }
 

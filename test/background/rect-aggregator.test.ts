@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { callListener, listenerOf } from "../support/messages.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 import { itemAt } from "../../src/lib/arrays.js";
 
@@ -39,30 +40,13 @@ const framePaths = await import("../../src/background/frame-paths.js");
 const { router: aggregatorRouter } =
   await import("../../src/background/rect-aggregator.js");
 
-const listener = aggregatorRouter.buildListener();
+const listener = listenerOf(aggregatorRouter);
 
-function call(
+const call = (
   type: string,
   payload: Record<string, unknown>,
   sender: { tab?: { id?: number }; frameId?: number },
-): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    (
-      listener as unknown as (
-        m: { "@type": string; [k: string]: unknown },
-        s: chrome.runtime.MessageSender,
-        r: (arg: { response?: unknown; error?: { message: string } }) => void,
-      ) => void
-    )(
-      { "@type": type, ...payload },
-      sender as chrome.runtime.MessageSender,
-      (arg) => {
-        if (arg.error) reject(new Error(arg.error.message));
-        else resolve(arg.response);
-      },
-    );
-  });
-}
+) => callListener(listener, type, payload, sender);
 
 const TAB = 100;
 const VIEWPORT = {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { itemAt } from "../../src/lib/arrays";
+import { partial } from "../support/fakes";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const g = globalThis as Record<string, unknown>;
@@ -44,8 +45,15 @@ function area(name: "sync" | "local") {
   };
 }
 
-function installChrome() {
-  g.chrome = {
+interface FakeChrome {
+  storage: Record<string, unknown>;
+  tabs: Record<string, unknown>;
+  action: Record<string, unknown>;
+  runtime: Record<string, unknown>;
+}
+
+function installChrome(): FakeChrome {
+  const fakeChrome = {
     storage: { sync: area("sync"), local: area("local") },
     tabs: {
       query: () =>
@@ -61,9 +69,11 @@ function installChrome() {
     },
     runtime: {},
   };
+  g.chrome = fakeChrome;
+  return fakeChrome;
 }
 
-installChrome();
+let fakeChrome = installChrome();
 const actionIcon = await import("../../src/background/action-icon");
 const settings = (await import("../../src/lib/settings")).default;
 
@@ -78,7 +88,7 @@ void describe("action icon storage area", () => {
     nextMarkerRead = undefined;
     icons = [];
     stores.local._area = "chrome-sync";
-    installChrome();
+    fakeChrome = installChrome();
     await settings.getStorage(true);
     // WHY: fills the cache with the sync blacklist.
     await actionIcon.handleStorageChange(
@@ -171,11 +181,7 @@ function installTabs(opts: {
   get?: (tabId: number) => Promise<chrome.tabs.Tab>;
   lastError?: string;
 }) {
-  const c = g.chrome as {
-    tabs: Record<string, unknown>;
-    action: Record<string, unknown>;
-    runtime: Record<string, unknown>;
-  };
+  const c = fakeChrome;
   const queries: unknown[] = [];
   c.tabs.query = (q: unknown) => {
     queries.push(q);
@@ -209,7 +215,7 @@ void describe("action icon per tab", () => {
     nextMarkerRead = undefined;
     stores.local._area = "chrome-sync";
     stores.sync.blackList = "https://sync.example/*";
-    installChrome();
+    fakeChrome = installChrome();
     await settings.getStorage(true);
     // WHY: reloads the sync blacklist into the cache, replacing what other tests left.
     await actionIcon.handleStorageChange(
@@ -230,7 +236,7 @@ void describe("action icon per tab", () => {
   ] as const) {
     void it(`onActivated shows the ${expected ? "disabled" : "enabled"} icon for ${url}`, async () => {
       installTabs({
-        get: (id) => Promise.resolve({ id, url } as chrome.tabs.Tab),
+        get: (id) => Promise.resolve(partial<chrome.tabs.Tab>({ id, url })),
       });
       actionIcon.onActivated({ tabId: 5, windowId: 1 });
       await settled();
@@ -243,7 +249,7 @@ void describe("action icon per tab", () => {
 
   void it("onUpdated ignores changes other than the URL or the status", async () => {
     installTabs({
-      tabs: [{ id: 6, url: "https://sync.example/" }] as chrome.tabs.Tab[],
+      tabs: [partial<chrome.tabs.Tab>({ id: 6, url: "https://sync.example/" })],
     });
     actionIcon.onUpdated(6, { title: "t" });
     await settled();
@@ -268,10 +274,10 @@ void describe("action icon per tab", () => {
   void it("init updates every active tab that has an id, each by its own URL", async () => {
     const queries = installTabs({
       tabs: [
-        { id: 1, url: "https://sync.example/" },
-        { url: "https://sync.example/" },
-        { id: 2, url: "https://other.example/" },
-      ] as chrome.tabs.Tab[],
+        partial<chrome.tabs.Tab>({ id: 1, url: "https://sync.example/" }),
+        partial<chrome.tabs.Tab>({ url: "https://sync.example/" }),
+        partial<chrome.tabs.Tab>({ id: 2, url: "https://other.example/" }),
+      ],
     });
     actionIcon.init();
     await settled();
@@ -300,10 +306,9 @@ void describe("action icon per tab", () => {
     const errors = t.mock.method(console, "error", () => undefined);
     installTabs({
       get: (id) =>
-        Promise.resolve({
-          id,
-          url: "https://other.example/",
-        } as chrome.tabs.Tab),
+        Promise.resolve(
+          partial<chrome.tabs.Tab>({ id, url: "https://other.example/" }),
+        ),
     });
     actionIcon.onActivated({ tabId: 5, windowId: 1 });
     await settled();
@@ -315,10 +320,9 @@ void describe("action icon per tab", () => {
     const errors = t.mock.method(console, "error", () => undefined);
     installTabs({
       get: (id) =>
-        Promise.resolve({
-          id,
-          url: "https://other.example/",
-        } as chrome.tabs.Tab),
+        Promise.resolve(
+          partial<chrome.tabs.Tab>({ id, url: "https://other.example/" }),
+        ),
       lastError: "Icon invalid.",
     });
     actionIcon.onActivated({ tabId: 5, windowId: 1 });
@@ -332,10 +336,9 @@ void describe("action icon per tab", () => {
     t.mock.method(console, "debug", () => undefined);
     installTabs({
       get: (id) =>
-        Promise.resolve({
-          id,
-          url: "https://other.example/",
-        } as chrome.tabs.Tab),
+        Promise.resolve(
+          partial<chrome.tabs.Tab>({ id, url: "https://other.example/" }),
+        ),
       lastError: "No tab with id: 5.",
     });
     actionIcon.onActivated({ tabId: 5, windowId: 1 });
@@ -347,10 +350,9 @@ void describe("action icon per tab", () => {
   void it("reads the blacklist once and reuses it", async () => {
     installTabs({
       get: (id) =>
-        Promise.resolve({
-          id,
-          url: "https://sync.example/",
-        } as chrome.tabs.Tab),
+        Promise.resolve(
+          partial<chrome.tabs.Tab>({ id, url: "https://sync.example/" }),
+        ),
     });
     actionIcon.onActivated({ tabId: 5, windowId: 1 });
     await settled();
@@ -364,10 +366,9 @@ void describe("action icon per tab", () => {
     t.mock.method(console, "error", () => undefined);
     installTabs({
       get: (id) =>
-        Promise.resolve({
-          id,
-          url: "https://sync.example/",
-        } as chrome.tabs.Tab),
+        Promise.resolve(
+          partial<chrome.tabs.Tab>({ id, url: "https://sync.example/" }),
+        ),
     });
     storageFails = true;
     // WHY: replaces the blacklist cached by beforeEach; reading it again fails.
@@ -387,7 +388,7 @@ void describe("action icon per tab", () => {
 
   void it("onStorageChanged reloads the blacklist and updates the active tabs", async () => {
     installTabs({
-      tabs: [{ id: 3, url: "https://sync.example/" }] as chrome.tabs.Tab[],
+      tabs: [partial<chrome.tabs.Tab>({ id: 3, url: "https://sync.example/" })],
     });
     stores.sync.blackList = "";
     actionIcon.onStorageChanged({ blackList: { newValue: "" } }, "sync");
@@ -415,7 +416,10 @@ void describe("action icon per tab", () => {
 });
 
 void describe("action icon updates overtaken by a blacklist change", () => {
-  const tab = { id: 7, url: "https://sync.example/" } as chrome.tabs.Tab;
+  const tab = partial<chrome.tabs.Tab>({
+    id: 7,
+    url: "https://sync.example/",
+  });
   const blackListChange = { blackList: { newValue: "" } };
 
   beforeEach(async () => {
@@ -423,7 +427,7 @@ void describe("action icon updates overtaken by a blacklist change", () => {
     nextBlackListRead = undefined;
     stores.local._area = "chrome-sync";
     stores.sync.blackList = "https://sync.example/*";
-    installChrome();
+    fakeChrome = installChrome();
     await settings.getStorage(true);
     // WHY: a failed read drops the cached blacklist, as at startup.
     const errors = mock.method(console, "error", () => undefined);

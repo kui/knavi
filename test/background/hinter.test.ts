@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { callListener, listenerOf, sessionIdOf } from "../support/messages.js";
 
 interface Sent {
   type: string;
@@ -64,28 +65,14 @@ let liveSessionId: number | null = null;
 
 const framePaths = await import("../../src/background/frame-paths.js");
 const { router } = await import("../../src/background/hinter.js");
-const listener = router.buildListener();
+const listener = listenerOf(router);
 
 const TAB = 200;
 
-function call(type: string, payload: Record<string, unknown> = {}) {
-  return new Promise<unknown>((resolve, reject) => {
-    (
-      listener as unknown as (
-        m: { "@type": string; [k: string]: unknown },
-        s: chrome.runtime.MessageSender,
-        r: (arg: { error?: { message: string }; response?: unknown }) => void,
-      ) => void
-    )(
-      { "@type": type, ...payload },
-      { tab: { id: TAB }, frameId: 0 } as chrome.runtime.MessageSender,
-      (arg) =>
-        arg.error
-          ? reject(new Error(arg.error.message))
-          : resolve(arg.response),
-    );
-  });
-}
+const call = (type: string, payload: Record<string, unknown> = {}) =>
+  callListener(listener, type, payload, { tab: { id: TAB }, frameId: 0 });
+
+const attach = async () => sessionIdOf(await call("AttachHints"));
 
 const syncStates = () =>
   sent.filter((m) => m.type === "SyncHintingState").map((m) => m.active);
@@ -132,7 +119,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("RemoveHints ends the session and drops reports made after it", async () => {
-    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    const sessionId = await attach();
     framePaths.report(TAB, ["0"], 9);
     sent.length = 0;
     await call("RemoveHints", { sessionId, options: {}, execute: false });
@@ -160,9 +147,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("RemoveHints of an older session keeps the live session's frame paths", async () => {
-    const { sessionId: old } = (await call("AttachHints")) as {
-      sessionId: number;
-    };
+    const old = await attach();
     await call("AttachHints");
     framePaths.report(TAB, ["0"], 9);
     await call("RemoveHints", { sessionId: old, options: {}, execute: false });
@@ -173,7 +158,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("RemoveHints broadcasts false before content-root runs the action", async () => {
-    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    const sessionId = await attach();
     sent.length = 0;
     await call("RemoveHints", { sessionId, options: {}, execute: true });
     assert.deepEqual(
@@ -183,9 +168,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("RemoveHints of an older session broadcasts nothing", async () => {
-    const { sessionId: old } = (await call("AttachHints")) as {
-      sessionId: number;
-    };
+    const old = await attach();
     await call("AttachHints");
     sent.length = 0;
     await call("RemoveHints", { sessionId: old, options: {}, execute: false });
@@ -193,7 +176,7 @@ void describe("hint session and the frame path table", () => {
   });
 
   void test("a second RemoveHints of the same session broadcasts nothing", async () => {
-    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    const sessionId = await attach();
     await call("RemoveHints", { sessionId, options: {}, execute: false });
     sent.length = 0;
     await call("RemoveHints", { sessionId, options: {}, execute: false });
@@ -205,7 +188,7 @@ void describe("hint session and the frame path table", () => {
 
   void test("RemoveHints broadcasts false when content-root cannot answer", async (t) => {
     const errors = t.mock.method(console, "error", () => undefined);
-    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    const sessionId = await attach();
     sent.length = 0;
     beginRemoveFails = true;
     await call("RemoveHints", { sessionId, options: {}, execute: false });
@@ -245,7 +228,7 @@ void describe("hint input routes", () => {
   });
 
   void test("the session messages for content-root go to the top frame only", async () => {
-    const { sessionId } = (await call("AttachHints")) as { sessionId: number };
+    const sessionId = await attach();
     await call("RemoveHints", { sessionId, options: {}, execute: false });
     assert.deepEqual(
       sent.map((m) => [m.type, m.frameId]),

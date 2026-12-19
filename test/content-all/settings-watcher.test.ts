@@ -112,6 +112,7 @@ beforeEach(() => {
       calls.push("read");
       reads.push(names);
       const all = { ...SETTINGS, ...(await readResult()) };
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- WHY: Object.fromEntries() loses the names in the types.
       return Object.fromEntries(names.map((n) => [n, all[n]])) as Pick<
         Settings,
         K

@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type fc from "fast-check";
 import { itemAt } from "../../src/lib/arrays.js";
+import { fake, partial } from "../support/fakes.js";
+import {
+  listenerOf,
+  sessionIdOf,
+  type Message,
+  type MessageListener,
+} from "../support/messages.js";
 
 /**
  * Several frames' HinterClients and KeyboardHandlerContentAll, the background
@@ -10,13 +17,6 @@ import { itemAt } from "../../src/lib/arrays.js";
  * delivered. The World records what the letter invariant needs to know about
  * every user action and message.
  */
-
-export type Message = { "@type": string } & Record<string, unknown>;
-type Listener = (
-  message: Message,
-  sender: chrome.runtime.MessageSender,
-  sendResponse: (arg: unknown) => void,
-) => boolean | void;
 
 export type Destination = "background" | "root" | Frame;
 
@@ -52,8 +52,11 @@ export const KEYS = {
 
 export type KeyCode = keyof typeof KEYS;
 
+const isKeyCode = (code: string): code is KeyCode => Object.hasOwn(KEYS, code);
+export const KEY_CODES = Object.keys(KEYS).filter(isKeyCode);
+
 export function keyEvent(type: "keydown" | "keyup", code: KeyCode) {
-  return {
+  return partial<KeyboardEvent>({
     type,
     key: KEYS[code],
     code,
@@ -61,7 +64,7 @@ export function keyEvent(type: "keydown" | "keyup", code: KeyCode) {
     altKey: false,
     ctrlKey: false,
     metaKey: false,
-  } as KeyboardEvent;
+  });
 }
 
 /** One thing the user (or the frame's page) did in one frame. */
@@ -109,22 +112,23 @@ const makeCurrent = (w: World) => {
   activeElement: null,
   documentElement: { clientWidth: 800, clientHeight: 600 },
 };
-(globalThis as Record<string, unknown>).chrome = {
-  runtime: {
-    sendMessage: (message: Message) => {
-      const stroke = strokes.getStore();
-      if (stroke && message["@type"] === "RemoveHints")
-        stroke.removeSent = message.sessionId as number;
-      const w = currentWorld();
-      const reply = w.deliver("background", message, 0);
-      const attach = stroke?.attach;
-      if (attach && message["@type"] === "AttachHints") {
-        // WHY: registered first, so it runs before HinterClient sees the reply.
-        void reply.then(() => (attach.repliedAt = w.tick()));
-      }
-      return reply;
-    },
+export const fakeRuntime = {
+  sendMessage: (message: Message): Promise<unknown> => {
+    const stroke = strokes.getStore();
+    if (stroke && message["@type"] === "RemoveHints")
+      stroke.removeSent = sessionIdOf(message);
+    const w = currentWorld();
+    const reply = w.deliver("background", message, 0);
+    const attach = stroke?.attach;
+    if (attach && message["@type"] === "AttachHints") {
+      // WHY: registered first, so it runs before HinterClient sees the reply.
+      void reply.then(() => (attach.repliedAt = w.tick()));
+    }
+    return reply;
   },
+};
+(globalThis as Record<string, unknown>).chrome = {
+  runtime: fakeRuntime,
   tabs: {
     sendMessage: (
       _tabId: number,
@@ -137,7 +141,7 @@ const makeCurrent = (w: World) => {
         return w.deliver(itemAt(w.frames, options.frameId), message, 0);
       }
       if (message["@type"] === "SyncHintingState" && message.active !== true) {
-        w.countFalse(message.sessionId as number);
+        w.countFalse(sessionIdOf(message));
       }
       return Promise.all(w.frames.map((f) => w.deliver(f, message, 0)));
     },
@@ -166,14 +170,17 @@ const { router: backgroundRouter } =
 const { router: backgroundRectRouter } =
   await import("../../src/background/rect-aggregator.js");
 const framePaths = await import("../../src/background/frame-paths.js");
+type Blurer = ConstructorParameters<typeof KeyboardHandlerContentAll>[0];
+type View = ConstructorParameters<typeof HinterContentRoot>[1];
 
-const backgroundListener = Router.newRuntimeInstance()
-  .merge(backgroundRectRouter)
-  .merge(backgroundRouter)
-  .buildListener() as Listener;
+const backgroundListener = listenerOf(
+  Router.newRuntimeInstance()
+    .merge(backgroundRectRouter)
+    .merge(backgroundRouter),
+);
 
 function invokeListener(
-  listener: Listener,
+  listener: MessageListener,
   message: Message,
   frameId: number,
 ): Promise<unknown> {
@@ -181,7 +188,7 @@ function invokeListener(
     let answered = false;
     const async = listener(
       message,
-      { tab: { id: TAB_ID }, frameId } as chrome.runtime.MessageSender,
+      { tab: partial<chrome.tabs.Tab>({ id: TAB_ID }), frameId },
       (arg) => {
         answered = true;
         // WHY: Chrome serializes replies as JSON, which drops what JSON cannot hold, such as an Error's properties.
@@ -278,9 +285,12 @@ export class Frame {
   blacklisted = false;
   /** The hint letters of the frame's own settings. */
   hints = SETTINGS.hints;
-  readonly keys = new KeyboardHandlerContentAll(null as never, this.client);
+  readonly keys = new KeyboardHandlerContentAll(
+    fake<Blurer>({ blur: () => assert.fail("blur() was not expected") }),
+    this.client,
+  );
   readonly path: string[];
-  readonly listener: Listener;
+  readonly listener: MessageListener;
   /** SyncHintingState broadcasts a ManualBus has not delivered yet. */
   inbox: Message[] = [];
   /** The SyncHintingState broadcasts delivered to this frame. */
@@ -292,35 +302,36 @@ export class Frame {
     this.w = w;
     this.frameId = frameId;
     this.path = framePathOf(frameId);
-    this.listener = Router.newTabInstance()
-      .add("ExecuteActionInFrame", () => undefined)
-      .add("SyncHintingState", (state) => {
-        const { sessionId, active } = state;
-        this.heard.push({ at: w.tick(), sessionId, active });
-        if (this.client.syncHinting(state) && state.active)
-          this.send({ "@type": "ReportFramePath", path: this.path });
-      })
-      .add("AllRectsRequest", (request) => {
-        if (request.targetPath.join() !== this.path.join()) return;
-        this.send({
-          "@type": "ResponseRectsFragment",
-          sessionId: request.sessionId,
-          rects: [
-            {
-              id: { frameId: request.frameId, index: 0 },
-              rects: [],
-              descriptions: { short: "link" },
-            },
-          ],
-        });
-        if (this.frameId + 1 < frameCount)
+    this.listener = listenerOf(
+      Router.newTabInstance()
+        .add("ExecuteActionInFrame", () => undefined)
+        .add("SyncHintingState", (state) => {
+          const { sessionId, active } = state;
+          this.heard.push({ at: w.tick(), sessionId, active });
+          if (this.client.syncHinting(state) && state.active)
+            this.send({ "@type": "ReportFramePath", path: this.path });
+        })
+        .add("AllRectsRequest", (request) => {
+          if (request.targetPath.join() !== this.path.join()) return;
           this.send({
-            "@type": "AllRectsRequest",
-            ...request,
-            targetPath: framePathOf(this.frameId + 1),
+            "@type": "ResponseRectsFragment",
+            sessionId: request.sessionId,
+            rects: [
+              {
+                id: { frameId: request.frameId, index: 0 },
+                rects: [],
+                descriptions: { short: "link" },
+              },
+            ],
           });
-      })
-      .buildListener() as Listener;
+          if (this.frameId + 1 < frameCount)
+            this.send({
+              "@type": "AllRectsRequest",
+              ...request,
+              targetPath: framePathOf(this.frameId + 1),
+            });
+        }),
+    );
     this.recordClientCalls();
     this.setHints(SETTINGS.hints);
   }
@@ -425,7 +436,7 @@ export class World {
   private clock = 0;
   private hinter!: InstanceType<typeof HinterContentRoot>;
   /** content-root and content-all of the top frame, as one listener. */
-  private topListener!: Listener;
+  private topListener!: MessageListener;
   private rootHints: string | null = null;
 
   constructor(bus: Bus, frameCount: number) {
@@ -454,22 +465,22 @@ export class World {
       this.removals++;
       return action(id, options);
     };
-    const hinter = new HinterContentRoot(aggregator, this.view as never);
+    const hinter = new HinterContentRoot(aggregator, fake<View>(this.view));
     this.hinter = hinter;
-    const rootListener = Router.newTabInstance()
-      .add("ResponseRectsFragment", (m) => {
-        aggregator.handleRects(m.sessionId, m.rects);
-      })
-      .merge(buildHinterRouter(hinter))
-      .buildListener() as Listener;
+    const rootListener = listenerOf(
+      Router.newTabInstance()
+        .add("ResponseRectsFragment", (m) => {
+          aggregator.handleRects(m.sessionId, m.rects);
+        })
+        .merge(buildHinterRouter(hinter)),
+    );
     this.topListener = (message, sender, sendResponse) => {
       let respond = sendResponse;
       const stroke = strokes.getStore();
-      const id = message.sessionId as number;
       if (message["@type"] === "AttachHintsInTab") {
         respond = (arg) => {
-          const reply = arg as { response?: { sessionId: number } };
-          const accepted = reply.response?.sessionId;
+          const accepted =
+            arg.response === undefined ? undefined : sessionIdOf(arg.response);
           if (accepted !== undefined) {
             this.acceptedAt.set(accepted, this.tick());
             this.rootSession = {
@@ -484,11 +495,12 @@ export class World {
         };
       }
       if (message["@type"] === "BeginRemoveHintsInTab") {
+        const id = sessionIdOf(message);
         this.checkTargets("before BeginRemoveHintsInTab");
         if (!this.beginRemoves.has(id))
           this.beginRemoves.set(id, { at: this.tick(), stroke });
         respond = (arg) => {
-          if ((arg as { response?: unknown }).response === true) {
+          if (arg.response === true) {
             this.confirmed.set(id, (this.confirmed.get(id) ?? 0) + 1);
             if (this.rootSession?.id === id) this.rootSession.removing = true;
           }
@@ -499,10 +511,12 @@ export class World {
         rootListener(message, sender, respond) ??
         itemAt(this.frames, 0).listener(message, sender, respond);
       if (message["@type"] === "HitHintInTab") {
+        const id = sessionIdOf(message);
         const session = this.rootSession;
         const taken = session?.id === id && !session.removing;
         stroke?.arrivals.push({ at: this.tick(), sessionId: id, taken });
-        const key = message.key as string;
+        const { key } = message;
+        assert.ok(typeof key === "string");
         if (taken && (session.hints?.includes(key) ?? true))
           session.input += key;
         this.checkTargets("after HitHintInTab");

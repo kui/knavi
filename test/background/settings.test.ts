@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { callListener, listenerOf } from "../support/messages.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 type Store = Record<string, unknown>;
@@ -42,21 +43,10 @@ g.fetch = () =>
 const { router, onStorageChanged } =
   await import("../../src/background/settings");
 const settings = (await import("../../src/lib/settings")).default;
-const listener = router.buildListener();
+const listener = listenerOf(router);
 
-function call(type: string, payload: Store) {
-  return new Promise<unknown>((resolve, reject) => {
-    (
-      listener as unknown as (
-        m: Store,
-        s: chrome.runtime.MessageSender,
-        r: (arg: { error?: { message: string }; response?: unknown }) => void,
-      ) => void
-    )({ "@type": type, ...payload }, {}, (arg) =>
-      arg.error ? reject(new Error(arg.error.message)) : resolve(arg.response),
-    );
-  });
-}
+const call = (type: string, payload: Store) =>
+  callListener(listener, type, payload, {});
 
 function useArea(name: "sync" | "local") {
   stores.local._area = name === "local" ? "chrome-local" : "chrome-sync";

@@ -23,7 +23,11 @@ const DEFAULT_SETTINGS: Settings = {
   additionalSelectors: DEFAULT_ADDITIONAL_SELECTORS,
 };
 
-const SETTINGS_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
+export function isSettingName(name: string): name is keyof Settings {
+  return Object.hasOwn(DEFAULT_SETTINGS, name);
+}
+
+const SETTINGS_KEYS = Object.keys(DEFAULT_SETTINGS).filter(isSettingName);
 
 // WHY: storage can hold null for a key even though the types say it cannot.
 function isStored<T>(value: T | null | undefined): value is T {
@@ -54,7 +58,7 @@ class Storage {
        while we were computing defaults (the slow `fetchCss` in particular).
        This read-modify-write is not atomic, so a settings write landing right
        after install would otherwise be clobbered by our default. */
-    const keys = Object.keys(defaults) as (keyof Settings)[];
+    const keys = Object.keys(defaults).filter(isSettingName);
     const recheck = await this.storage.get<Partial<Settings>>(keys);
     const unset: Partial<Settings> = {};
     for (const key of keys) {
@@ -93,6 +97,7 @@ class Storage {
         result[name] = DEFAULT_SETTINGS[name];
       }
     }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- WHY: TypeScript cannot see that the loop sets every name.
     return result as Pick<Settings, K>;
   }
 

@@ -28,13 +28,13 @@ async function openPopup(
 ) {
   await page.addInitScript(
     ([url, ignore]) => {
-      interface PopupChrome {
-        tabs: { query(q: unknown): Promise<unknown[]> };
-        storage: { onChanged: { addListener(l: unknown): void } };
-      }
-      const c = (globalThis as unknown as { chrome: PopupChrome }).chrome;
-      c.tabs.query = () => Promise.resolve([{ id: 1, url }]);
-      if (ignore) c.storage.onChanged.addListener = () => undefined;
+      Object.assign(chrome.tabs, {
+        query: () => Promise.resolve([{ id: 1, url }]),
+      });
+      if (ignore)
+        Object.assign(chrome.storage.onChanged, {
+          addListener: () => undefined,
+        });
     },
     [PAGE_URL, ignoreStorageChanges] as const,
   );
@@ -81,25 +81,12 @@ test("the popup ignores blacklist changes in the storage area that is not active
   /* WHY: listeners run in the order they were added, so once this one sees
      the sync change, the popup's listener has been called with it. */
   await page.evaluate(() => {
-    interface PopupChrome {
-      storage: {
-        onChanged: {
-          addListener(l: (c: Record<string, unknown>, a: string) => void): void;
-        };
-      };
-    }
-    const g = globalThis as unknown as {
-      chrome: PopupChrome;
-      syncSeen?: boolean;
-    };
-    g.chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === "sync" && "blackList" in changes) g.syncSeen = true;
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "sync" && "blackList" in changes) window.syncSeen = true;
     });
   });
   await setSettings(context, { blackList: `${SITE_LINE}\n` }, "sync");
-  await page.waitForFunction(
-    () => (globalThis as unknown as { syncSeen?: boolean }).syncSeen,
-  );
+  await page.waitForFunction(() => window.syncSeen);
   await expect(siteButton(page)).toHaveText(/Blacklist site/);
   await expect(page.locator("#blacklist-url")).toHaveText(
     /Remove URL from blacklist/,

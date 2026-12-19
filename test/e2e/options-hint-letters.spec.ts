@@ -8,7 +8,7 @@ async function openOptions(page: Page, extensionId: string) {
   await page.waitForFunction(() => customElements.get("storage-form"));
   await page.evaluate(() => {
     const writes: StorageFormWriteEventDetail[] = [];
-    Object.assign(window, { writes });
+    window.writes = writes;
     document.addEventListener("storage-form-write", (e) => {
       writes.push(e.detail);
     });
@@ -24,11 +24,7 @@ async function writeOf(
   name: string,
   edit: () => Promise<void>,
 ): Promise<StorageFormWriteEventDetail> {
-  const writes = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { writes: StorageFormWriteEventDetail[] }).writes,
-    );
+  const writes = () => page.evaluate(() => window.writes ?? []);
   const before = (await writes()).length;
   await edit();
   const reporting = async () =>

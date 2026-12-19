@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { fake } from "../support/fakes.js";
 import fc from "fast-check";
 import { validateHintLetters } from "../../src/lib/hint-letters.js";
 
@@ -9,6 +10,8 @@ import { validateHintLetters } from "../../src/lib/hint-letters.js";
 (globalThis as Record<string, unknown>).document = { body: {} };
 
 const { HinterContentRoot } = await import("../../src/content-root/hinter.js");
+type Aggregator = ConstructorParameters<typeof HinterContentRoot>[0];
+type View = ConstructorParameters<typeof HinterContentRoot>[1];
 
 /**
  * Runs one hint session in which the rects arrive in batches of `sizes`, and
@@ -24,7 +27,11 @@ async function hintBatches(
     // eslint-disable-next-line @typescript-eslint/require-await
     async *aggregate() {
       for (const size of sizes) {
-        yield Array.from({ length: size }, () => ({}) as ElementRects);
+        yield Array.from({ length: size }, (_, index): ElementRects => ({
+          id: { frameId: 0, index },
+          rects: [],
+          descriptions: { short: "link" },
+        }));
       }
       done.resolve();
     },
@@ -36,7 +43,10 @@ async function hintBatches(
       batches.push(targets.map((t) => t.hint));
     },
   };
-  const hinter = new HinterContentRoot(aggregator as never, view as never);
+  const hinter = new HinterContentRoot(
+    fake<Aggregator>(aggregator),
+    fake<View>(view),
+  );
   hinter.setup(letters);
   hinter.attachHints();
   await done.promise;

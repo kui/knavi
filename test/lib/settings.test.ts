@@ -1,5 +1,6 @@
 import { beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { membersOf } from "../support/messages.js";
 import { itemAt } from "../../src/lib/arrays";
 import { READABLE_DEFAULTS } from "../../src/lib/settings-reader";
 import { AdditionalSelectors } from "../../src/lib/additional-selectors";
@@ -244,10 +245,7 @@ void describe("defaults", () => {
     assert.equal(defaults.css, DEFAULT_CSS);
     assert.deepEqual(
       Object.fromEntries(
-        Object.keys(READABLE_DEFAULTS).map((k) => [
-          k,
-          defaults[k as keyof Settings],
-        ]),
+        Object.keys(READABLE_DEFAULTS).map((k) => [k, membersOf(defaults)[k]]),
       ),
       READABLE_DEFAULTS,
     );

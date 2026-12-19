@@ -404,8 +404,9 @@ export function parseOverflowClipMargin(value: string): {
   let box: VisualBox = "padding-box";
   let length = 0;
   for (const token of value.trim().split(/\s+/)) {
-    if ((VISUAL_BOXES as readonly string[]).includes(token)) {
-      box = token as VisualBox;
+    const visualBox = VISUAL_BOXES.find((b) => b === token);
+    if (visualBox) {
+      box = visualBox;
     } else if (token.endsWith("px")) {
       length = parseFloat(token) || 0;
     }
@@ -428,7 +429,8 @@ function imagesOfArea(element: HTMLAreaElement): Element[] {
     filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
   );
   if (!(map instanceof HTMLMapElement)) return [];
-  const root = map.getRootNode() as Document | ShadowRoot;
+  const root = map.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return [];
   return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
 }
 

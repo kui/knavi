@@ -55,8 +55,8 @@ function canHostShadowRoot(element: Element): element is HTMLElement {
 
 /** Like `assignedSlot`, but also finds a `<slot>` in a closed shadow root. */
 export function assignedSlotOf(node: Node): HTMLSlotElement | null {
-  const slot = (node as Partial<Slottable>).assignedSlot;
-  if (slot) return slot;
+  if ("assignedSlot" in node && node.assignedSlot instanceof HTMLSlotElement)
+    return node.assignedSlot;
   const host = node.parentElement;
   if (!host || host.shadowRoot) return null;
   const root = shadowRootOf(host);

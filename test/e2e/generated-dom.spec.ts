@@ -43,11 +43,14 @@ async function show(page: Page, html: string): Promise<void> {
   }, html);
   await page.waitForFunction(
     () => {
+      // WHY: an element of another frame is not an instance of this window's HTMLIFrameElement.
+      const isFrame = (e: Element): e is HTMLIFrameElement =>
+        e.localName === "iframe";
       const isReady = (root: ParentNode): boolean =>
         [...root.querySelectorAll("*")].every((e) => {
           if (e.shadowRoot && !isReady(e.shadowRoot)) return false;
-          if (e.localName !== "iframe") return true;
-          const doc = (e as HTMLIFrameElement).contentDocument;
+          if (!isFrame(e)) return true;
+          const doc = e.contentDocument;
           // WHY: an iframe shows an initial about:blank document until its srcdoc loads.
           return (
             doc?.URL === "about:srcdoc" &&

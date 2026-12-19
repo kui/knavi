@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { listenerOf, membersOf, type Reply } from "../support/messages.js";
 import {
   Router,
   sendToRuntime,
@@ -7,43 +8,31 @@ import {
 } from "../../src/lib/chrome-messages";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
-type Listener = ReturnType<
-  ReturnType<typeof Router.newRuntimeInstance>["buildListener"]
->;
-
 /** Chrome serializes replies as JSON on their way to the sender. */
-function overTheWire(reply: unknown): unknown {
-  return reply === undefined ? undefined : JSON.parse(JSON.stringify(reply));
+function overTheWire(reply: Reply): unknown {
+  return JSON.parse(JSON.stringify(reply));
 }
 
 /** Route one message and collect what the listener answers, as the sender gets it. */
 async function route(router: { buildListener(): unknown }, type: string) {
-  const listener = router.buildListener() as Listener;
+  const listener = listenerOf(router);
   const replies: unknown[] = [];
-  const isAsync = listener(
-    { "@type": type } as unknown as Parameters<Listener>[0],
-    {},
-    (r) => replies.push(overTheWire(r)),
+  const isAsync = listener({ "@type": type }, {}, (r) =>
+    replies.push(overTheWire(r)),
   );
   const repliesOnReturn = replies.length;
   await nextMacrotask();
   return { isAsync, replies, repliesOnReturn };
 }
 
-function errorOf(replies: unknown[]): {
-  name: unknown;
-  message: unknown;
-  stack?: unknown;
-} {
+function errorOf(replies: unknown[]): Record<string, unknown> {
   assert.equal(replies.length, 1);
-  const { error } = replies[0] as {
-    error: { name: unknown; message: unknown };
-  };
-  return error;
+  return membersOf(membersOf(replies[0]).error);
 }
 
 function cyclic(proto: object | null = Object.prototype) {
-  const o = Object.create(proto) as Record<string, unknown>;
+  const o: Record<string, unknown> = {};
+  Object.setPrototypeOf(o, proto);
   o.self = o;
   return o;
 }
@@ -99,9 +88,9 @@ void describe("Router", () => {
       () => ["x"],
     );
     assert.throws(
-      // WHY: the types forbid this, so only a cast can reach the check.
-      () =>
-        router.add("MatchAdditionalSelectors" as never, (() => ["y"]) as never),
+      // WHY: the types forbid this, so only the expected error lets it compile.
+      // @ts-expect-error `router` already handles the type.
+      () => router.add("MatchAdditionalSelectors", () => ["y"]),
       /Already registered: type=MatchAdditionalSelectors/,
     );
   });
@@ -185,7 +174,10 @@ void describe("Router", () => {
     void test(`answers a rejection with ${name} as an error`, async () => {
       const router = Router.newRuntimeInstance().add(
         "MatchAdditionalSelectors",
-        () => Promise.reject(value as Error),
+        () =>
+          Promise.resolve().then(() => {
+            throw value;
+          }),
       );
       const { isAsync, replies } = await route(
         router,
@@ -207,7 +199,7 @@ void describe("Router", () => {
       },
     );
     const { replies } = await route(router, "MatchAdditionalSelectors");
-    assert.deepStrictEqual((errorOf(replies) as { cause?: unknown }).cause, {
+    assert.deepStrictEqual(errorOf(replies).cause, {
       name: "RangeError",
       message: "middle",
       stack: middle.stack,
@@ -227,7 +219,7 @@ void describe("Router", () => {
     const { replies } = await route(router, "MatchAdditionalSelectors");
     let depth = 0;
     for (let c: unknown = errorOf(replies); c !== undefined; depth++)
-      c = (c as { cause?: unknown }).cause;
+      c = membersOf(c).cause;
     assert.equal(depth, 10);
   });
 });

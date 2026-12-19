@@ -35,12 +35,14 @@ export function judge(hintedElements: HintedElement[]): Report {
   const partOf = (e: Element) => e.getAttribute("data-part") ?? e.outerHTML;
   const isFrame = (e: Element): e is HTMLIFrameElement =>
     e.localName === "iframe";
+  const isShadowRoot = (n: Node): n is ShadowRoot => "host" in n;
+  const isStyled = (e: Element): e is HTMLElement => "style" in e;
 
   function flatParent(e: Element): Element | null {
     if (e.assignedSlot) return e.assignedSlot;
     if (e.parentElement) return e.parentElement;
     const root = e.getRootNode();
-    if ("host" in root) return root.host as Element;
+    if (isShadowRoot(root)) return root.host;
     return e.ownerDocument.defaultView?.frameElement ?? null;
   }
 
@@ -162,7 +164,8 @@ export function judge(hintedElements: HintedElement[]): Report {
   function isolate(target: Element, all: Element[]) {
     for (const e of all) {
       const kept = contains(target, e) || (isFrame(e) && contains(e, target));
-      (e as HTMLElement).style.setProperty(
+      if (!isStyled(e)) throw new Error(`${e.localName} has no style`);
+      e.style.setProperty(
         "pointer-events",
         kept ? "auto" : "none",
         "important",
@@ -237,7 +240,7 @@ export function judge(hintedElements: HintedElement[]): Report {
   const all = elementsInFrames(document.body);
   const targets = all.filter((e) => e.matches("a, button"));
 
-  const hints = hintedElements.map((h) => {
+  const hints = hintedElements.flatMap((h) => {
     const element = resolve(h);
     const owner = ownerOf(element);
     const [rect] = h.rects;
@@ -248,13 +251,10 @@ export function judge(hintedElements: HintedElement[]): Report {
         part: partOf(element),
         detail: JSON.stringify(rect),
       });
-    return { owner, rect };
+    return owner ? [{ owner, rect }] : [];
   });
 
-  const byOwner = Map.groupBy(
-    hints.filter((h) => h.owner !== null),
-    (h) => h.owner as Element,
-  );
+  const byOwner = Map.groupBy(hints, (h) => h.owner);
   for (const [owner, own] of byOwner) {
     if (own.length > 1)
       violations.push({
