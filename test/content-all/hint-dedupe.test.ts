@@ -237,6 +237,22 @@ void describe("dropDuplicateHints: labels of real controls", () => {
     );
   });
 
+  void test("drops a heuristic node inside a label of a real control that wraps another real control", () => {
+    const label = new FakeNode();
+    const text = new FakeNode(label);
+    const link = new FakeNode(text);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(text, true, [rect(0, 20)]),
+        candidate(link, false, [rect(50, 20)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [link, input],
+    );
+  });
+
   void test("keeps a heuristic wrapper around a label of a real control", () => {
     const row = new FakeNode();
     const label = new FakeNode(row);

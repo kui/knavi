@@ -67,8 +67,10 @@ function coveredWrappers<C extends DedupeCandidate>(candidates: C[]): C[] {
 
 /**
  * Heuristic candidates that are a label of a real control, or that are inside
- * such a label and cover where the control's hint goes: the control's own hint
- * already does what clicking there does.
+ * such a label and either cover where the control's hint goes or wrap a real
+ * control (e.g. the label's text with a link in it): the control's own hint
+ * already does what clicking there does. Others inside the label are kept,
+ * because they may have a click handler of their own.
  */
 function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
   const controls = candidates
@@ -78,7 +80,13 @@ function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
     (candidate) =>
       candidate.heuristic &&
       controls.some(({ control, labels }) =>
-        standsInForLabel(candidate, control, labels),
+        labels.some(
+          (label) =>
+            target(candidate) === label ||
+            (containsComposed(label, target(candidate)) &&
+              (coversHintOf(candidate, control) ||
+                controls.some((c) => wraps(candidate, c.control)))),
+        ),
       ),
   );
 }
@@ -91,16 +99,10 @@ function supersedes(other: DedupeCandidate, heuristic: DedupeCandidate) {
   return !other.heuristic && containsComposed(inner, outer);
 }
 
-function standsInForLabel(
-  heuristic: DedupeCandidate,
-  control: DedupeCandidate,
-  labels: HTMLLabelElement[],
-): boolean {
-  const t = target(heuristic);
-  return labels.some(
-    (label) =>
-      t === label ||
-      (containsComposed(label, t) && coversHintOf(heuristic, control)),
+function wraps(outer: DedupeCandidate, inner: DedupeCandidate): boolean {
+  return (
+    target(outer) !== target(inner) &&
+    containsComposed(target(outer), target(inner))
   );
 }
 
