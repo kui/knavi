@@ -150,8 +150,9 @@ export function judge(hintedElements: HintedElement[]): Report {
 
   // WHY: knavi does not see what a parent frame draws over a target (https://github.com/kui/knavi/issues/334).
   function isReachable(target: Element, rect: Rect): boolean {
-    for (let y = 0.5; y < rect.height; y++)
-      for (let x = 0.5; x < rect.width; x++)
+    // WHY: next to a scrollbar, a visible strip can be so thin that only whole pixels reach it.
+    for (let y = 0.5; y < rect.height; y += 0.5)
+      for (let x = 0.5; x < rect.width; x += 0.5)
         if (contains(target, hitInFrameOf(target, rect.x + x, rect.y + y)))
           return true;
     return false;
