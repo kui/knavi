@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { fake } from "../support/fakes.js";
 
 class FakeNode {
   readonly parent: FakeNode | null;
@@ -35,8 +36,8 @@ interface Candidate {
 
 function candidate(element: FakeNode, actualTarget?: FakeNode): Candidate {
   return {
-    element: element as unknown as Element,
-    actualTarget: actualTarget as unknown as Element | undefined,
+    element: fake<Element>(element),
+    actualTarget: actualTarget && fake<Element>(actualTarget),
   };
 }
 

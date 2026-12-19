@@ -11,14 +11,14 @@ import {
 } from "../../src/dom/rects.js";
 
 // WHY: Node has no DOMRectReadOnly; the helpers only use fromRect and its edges.
-globalThis.DOMRectReadOnly ??= {
+(globalThis as Record<string, unknown>).DOMRectReadOnly ??= {
   fromRect: ({ x = 0, y = 0, width = 0, height = 0 } = {}) => ({
     left: x,
     top: y,
     right: x + width,
     bottom: y + height,
   }),
-} as unknown as typeof DOMRectReadOnly;
+};
 
 function box(
   x: number,

@@ -1,21 +1,20 @@
 import { beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import type { SingleLetter } from "../../src/lib/strings.js";
+import { letter } from "../support/fakes.js";
+import type { Message } from "../support/messages.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 let sent: string[] = [];
-let messages: unknown[] = [];
+let messages: Message[] = [];
 let releaseRemove: () => void = () => undefined;
 let releaseAttach: () => void = () => undefined;
 let failAttach = false;
 let nextSessionId = 1;
 (globalThis as Record<string, unknown>).chrome = {
   runtime: {
-    sendMessage: async (msg: {
-      "@type": string;
-      key?: string;
-      sessionId?: number;
-    }) => {
+    sendMessage: async (
+      msg: Message & { key?: string; sessionId?: number },
+    ) => {
       const fail = failAttach;
       messages.push(msg);
       // WHY: record at send time so the order reflects when each message was sent.
@@ -45,11 +44,8 @@ const { default: HinterClient, TabSession } =
   await import("../../src/lib/hinter-client.js");
 /** The token of the latest AttachHints sent. */
 const ownToken = () => {
-  const attach = messages.findLast(
-    (m): m is { "@type": "AttachHints"; token: string } =>
-      (m as { "@type": string })["@type"] === "AttachHints",
-  );
-  assert.ok(attach);
+  const attach = messages.findLast((m) => m["@type"] === "AttachHints");
+  assert.ok(typeof attach?.token === "string");
   return attach.token;
 };
 const options = {
@@ -130,10 +126,7 @@ void describe("HinterClient", () => {
     const attaching = client.attachHints();
     // WHY: the keyboard handler routes letters to hitHint only when isHinting.
     assert.equal(client.isHinting, true);
-    const hits = [
-      client.hitHint("a" as SingleLetter),
-      client.hitHint("s" as SingleLetter),
-    ];
+    const hits = [client.hitHint(letter("a")), client.hitHint(letter("s"))];
     await nextMacrotask();
     assert.deepEqual(sent, ["RemoveHints"]);
 
@@ -206,7 +199,7 @@ void describe("HinterClient", () => {
   void test("removeHints right after hitHint is sent after the queued key", async () => {
     const client = new HinterClient();
     const attaching = client.attachHints();
-    const hit = client.hitHint("a" as SingleLetter);
+    const hit = client.hitHint(letter("a"));
     const removing = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
     await nextMacrotask();
@@ -333,7 +326,7 @@ void describe("HinterClient", () => {
     });
     assert.equal(client.isHinting, true);
     assert.equal(client.ownsSession, false);
-    const hit = client.hitHint("a" as SingleLetter);
+    const hit = client.hitHint(letter("a"));
 
     releaseAttach();
     await attaching;
@@ -416,7 +409,7 @@ void describe("HinterClient", () => {
       token: ownToken(),
     });
     assert.equal(client.isHinting, false);
-    await assert.rejects(client.hitHint("a" as SingleLetter));
+    await assert.rejects(client.hitHint(letter("a")));
 
     releaseAttach();
     await attaching;
@@ -469,7 +462,7 @@ void describe("HinterClient", () => {
     });
     const removeSecond = client.removeHints(options, false);
     assert.equal(client.isHinting, false);
-    await assert.rejects(client.hitHint("a" as SingleLetter));
+    await assert.rejects(client.hitHint(letter("a")));
 
     releaseAttach();
     await first;
@@ -491,8 +484,8 @@ void describe("HinterClient", () => {
     ]);
     assert.deepEqual(
       messages
-        .filter((m) => (m as { "@type": string })["@type"] === "RemoveHints")
-        .map((m) => (m as { sessionId: number }).sessionId),
+        .filter((m) => m["@type"] === "RemoveHints")
+        .map((m) => m.sessionId),
       [1, 2],
     );
   });
@@ -555,7 +548,7 @@ void describe("HinterClient", () => {
     });
     assert.equal(client.ownsSession, true);
     assert.equal(client.hintLetters, "asdf");
-    const hit = client.hitHint("a" as SingleLetter);
+    const hit = client.hitHint(letter("a"));
 
     releaseAttach();
     await Promise.all([attaching, hit]);
@@ -567,7 +560,7 @@ void describe("HinterClient", () => {
     failAttach = true;
     const client = new HinterClient();
     const attaching = client.attachHints();
-    const hit = client.hitHint("a" as SingleLetter);
+    const hit = client.hitHint(letter("a"));
     const cycling = client.cycleHint();
     await nextMacrotask();
     releaseAttach();
@@ -613,7 +606,7 @@ void describe("HinterClient", () => {
   void test("rejects input while no session is live", async () => {
     const client = new HinterClient();
     for (const send of [
-      () => client.hitHint("a" as SingleLetter),
+      () => client.hitHint(letter("a")),
       () => client.cycleHint(),
       () => client.removeHints(options, false),
     ])
@@ -683,7 +676,7 @@ void describe("HinterClient", () => {
       hintLetters: null,
       token: "other",
     });
-    await client.hitHint("a" as SingleLetter);
+    await client.hitHint(letter("a"));
     await client.cycleHint();
     const removeOptions = { ...options, shiftKey: true };
     const removing = client.removeHints(removeOptions, true);

@@ -14,7 +14,7 @@ import { assertLettersReachTheirSession } from "./letter-invariant.js";
  * nested in one another.
  */
 
-const { KEYS, SETTINGS, World, errors, keyEvent, schedulerBus } =
+const { KEYS, KEY_CODES, SETTINGS, World, errors, keyEvent, schedulerBus } =
   await import("./fake-bus.js");
 type World = InstanceType<typeof World>;
 
@@ -67,7 +67,7 @@ type Action =
 const keyAction: fc.Arbitrary<KeyAction> = fc.record({
   frame: fc.integer({ min: 0, max: FRAME_COUNT - 1 }),
   type: fc.constantFrom("keydown", "keyup", "blur"),
-  code: fc.constantFrom(...(Object.keys(KEYS) as KeyCode[])),
+  code: fc.constantFrom(...KEY_CODES),
 });
 
 const letterAction: fc.Arbitrary<LetterAction> = fc.record({

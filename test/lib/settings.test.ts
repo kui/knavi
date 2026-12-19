@@ -1,5 +1,6 @@
 import { beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { membersOf } from "../support/messages.js";
 import { itemAt } from "../../src/lib/arrays";
 import { READABLE_DEFAULTS } from "../../src/lib/settings-reader";
 import { AdditionalSelectors } from "../../src/lib/additional-selectors";
@@ -47,7 +48,8 @@ g.fetch = (url: string) => {
   return Promise.resolve({ text: () => Promise.resolve(DEFAULT_CSS) });
 };
 
-const settings = (await import("../../src/lib/settings")).default;
+const { default: settings, isSettingName } =
+  await import("../../src/lib/settings");
 
 const ALL_KEYS = [
   ...Object.keys(READABLE_DEFAULTS),
@@ -244,13 +246,16 @@ void describe("defaults", () => {
     assert.equal(defaults.css, DEFAULT_CSS);
     assert.deepEqual(
       Object.fromEntries(
-        Object.keys(READABLE_DEFAULTS).map((k) => [
-          k,
-          defaults[k as keyof Settings],
-        ]),
+        Object.keys(READABLE_DEFAULTS).map((k) => [k, membersOf(defaults)[k]]),
       ),
       READABLE_DEFAULTS,
     );
+  });
+
+  void it("are what isSettingName() accepts", () => {
+    assert.deepEqual(ALL_KEYS.filter(isSettingName), ALL_KEYS);
+    assert.equal(isSettingName("unknown"), false);
+    assert.equal(isSettingName("toString"), false);
   });
 
   void it("has additional selectors that parse and match their examples", async () => {

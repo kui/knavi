@@ -2,12 +2,14 @@ import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 import { itemAt } from "../../src/lib/arrays.js";
+import { fake } from "../support/fakes.js";
+import type { Message } from "../support/messages.js";
 
-const sentToRuntime: { type: string; payload: unknown }[] = [];
+const sentToRuntime: { type: string; payload: Message }[] = [];
 
 (globalThis as Record<string, unknown>).chrome = {
   runtime: {
-    sendMessage: (msg: { "@type": string }) => {
+    sendMessage: (msg: Message) => {
       sentToRuntime.push({ type: msg["@type"], payload: msg });
       return Promise.resolve({ response: undefined });
     },
@@ -23,10 +25,10 @@ function makeFramePath(
   iframe: HTMLIFrameElement | undefined,
   ownPath = PARENT_PATH,
 ): FramePath {
-  return {
+  return fake<FramePath>({
     matches: (p: string[]) => p.join() === ownPath.join(),
     findChild: () => iframe,
-  } as unknown as FramePath;
+  });
 }
 
 function makeRectJson(
@@ -49,10 +51,10 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
   });
 
   void test("propagates null rect as-is when input rect is null", async () => {
-    const iframe = {
+    const iframe = fake<HTMLIFrameElement>({
       tagName: "IFRAME",
       isConnected: true,
-    } as unknown as HTMLIFrameElement;
+    });
 
     new BlurerContentAll(makeFramePath(iframe)).handleBlurRelay(
       PARENT_PATH,
@@ -65,21 +67,18 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
     const sent = itemAt(sentToRuntime, 0);
     assert.equal(sent.type, "BlurUp");
     // INVARIANT: null rect must be forwarded, not swallowed
-    assert.equal((sent.payload as Record<string, unknown>).rect, null);
-    assert.deepEqual(
-      (sent.payload as Record<string, unknown>).path,
-      PARENT_PATH,
-    );
+    assert.equal(sent.payload.rect, null);
+    assert.deepEqual(sent.payload.path, PARENT_PATH);
   });
 
   void test("propagates null rect when iframe has no renderable content rect", async () => {
     // WHY: getClientRects returns an empty iterable (zero-size / display:none iframe).
-    const iframe = {
+    const iframe = fake<HTMLIFrameElement>({
       tagName: "IFRAME",
       isConnected: true,
-      getClientRects: () => [] as DOMRect[],
+      getClientRects: () => [],
       computedStyleMap: () => ({ get: () => undefined }),
-    } as unknown as HTMLIFrameElement;
+    });
 
     new BlurerContentAll(makeFramePath(iframe)).handleBlurRelay(
       PARENT_PATH,
@@ -91,14 +90,14 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
     assert.equal(sentToRuntime.length, 1);
     const sent = itemAt(sentToRuntime, 0);
     assert.equal(sent.type, "BlurUp");
-    assert.equal((sent.payload as Record<string, unknown>).rect, null);
+    assert.equal(sent.payload.rect, null);
   });
 
   void test("ignores a relay addressed to another frame's path", async () => {
-    const iframe = {
+    const iframe = fake<HTMLIFrameElement>({
       tagName: "IFRAME",
       isConnected: true,
-    } as unknown as HTMLIFrameElement;
+    });
 
     new BlurerContentAll(makeFramePath(iframe)).handleBlurRelay(
       ["3"],

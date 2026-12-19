@@ -77,19 +77,16 @@ async function expectHintsStyled(
  */
 async function spaceReachesPage(page: Page): Promise<boolean> {
   await page.evaluate(() => {
-    const g = globalThis as unknown as { __spaceSeen?: boolean };
-    if (g.__spaceSeen === undefined) {
+    if (window.spaceSeen === undefined) {
       document.addEventListener("keydown", (e) => {
-        if (e.code === "Space") g.__spaceSeen = true;
+        if (e.code === "Space") window.spaceSeen = true;
       });
     }
-    g.__spaceSeen = false;
+    window.spaceSeen = false;
   });
   await page.keyboard.down("Space");
   await page.keyboard.up("Space");
-  return page.evaluate(
-    () => (globalThis as unknown as { __spaceSeen?: boolean }).__spaceSeen,
-  ) as Promise<boolean>;
+  return page.evaluate(() => window.spaceSeen === true);
 }
 
 /**
@@ -115,26 +112,14 @@ test.describe("settings read directly from storage", () => {
   }) => {
     const sw = serviceWorkerOf(context);
     await sw.evaluate(() => {
-      interface SW {
-        chrome: {
-          runtime: {
-            onMessage: {
-              addListener(l: (m: { "@type"?: string }) => void): void;
-            };
-          };
-        };
-        __seen: string[];
-      }
-      const g = globalThis as unknown as SW;
-      g.__seen = [];
-      g.chrome.runtime.onMessage.addListener((m) => {
-        g.__seen.push(String(m["@type"]));
+      const types: string[] = [];
+      self.messageTypes = types;
+      chrome.runtime.onMessage.addListener((m: { "@type"?: string }) => {
+        types.push(String(m["@type"]));
       });
     });
     const readSeen = async () => {
-      const seen = await sw.evaluate(
-        () => (globalThis as unknown as { __seen?: string[] }).__seen,
-      );
+      const seen = await sw.evaluate(() => self.messageTypes);
       // WHY: the spy lives on this worker instance; fail loudly if it was lost.
       if (!Array.isArray(seen)) throw new Error("message spy was lost");
       return seen;
@@ -338,10 +323,7 @@ test.describe("settings missing from storage", () => {
     page,
   }) => {
     await serviceWorkerOf(context).evaluate(async () => {
-      interface SW {
-        chrome: { storage: { sync: { remove(k: string): Promise<void> } } };
-      }
-      await (globalThis as unknown as SW).chrome.storage.sync.remove("css");
+      await chrome.storage.sync.remove("css");
     });
     await gotoTest(page, "input.html");
     await attachHints(page);

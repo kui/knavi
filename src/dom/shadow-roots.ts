@@ -53,10 +53,21 @@ function canHostShadowRoot(element: Element): element is HTMLElement {
   );
 }
 
+/* WHY: an element the page moved here from another frame, and what it leads to,
+   keep that frame's classes, so `instanceof` is false for them. */
+export function isDocumentOrShadowRoot(
+  node: Node,
+): node is Document | ShadowRoot {
+  return "activeElement" in node;
+}
+
+function isSlottable(node: Node): node is Node & Slottable {
+  return "assignedSlot" in node;
+}
+
 /** Like `assignedSlot`, but also finds a `<slot>` in a closed shadow root. */
 export function assignedSlotOf(node: Node): HTMLSlotElement | null {
-  const slot = (node as Partial<Slottable>).assignedSlot;
-  if (slot) return slot;
+  if (isSlottable(node) && node.assignedSlot) return node.assignedSlot;
   const host = node.parentElement;
   if (!host || host.shadowRoot) return null;
   const root = shadowRootOf(host);

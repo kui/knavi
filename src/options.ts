@@ -1,6 +1,6 @@
 import * as storageForm from "storage-form";
 import * as keyInput from "key-input-elements";
-import settings from "./lib/settings";
+import settings, { isSettingName } from "./lib/settings";
 import { waitUntil } from "./dom/animations";
 import { printError } from "./lib/errors";
 import { KEY_LABELS, computeKeyConflicts } from "./lib/key-conflicts";
@@ -211,10 +211,10 @@ function initRestoreButton(body: HTMLElement) {
         )) {
           if (!isValueContainer(target)) {
             console.warn("unknown element: ", target);
-          } else if (!(target as HTMLInputElement).name) {
+          } else if (!target.name) {
             throw new Error("name is not specified");
-          } else if (target.name in defaultSettingValues) {
-            target.value = defaultSettingValues[target.name as keyof Settings];
+          } else if (isSettingName(target.name)) {
+            target.value = defaultSettingValues[target.name];
             dispatchChangeEvent(target);
           } else {
             throw new Error(`unknown setting name: ${target.name}`);
@@ -275,11 +275,6 @@ function findStorageUsageTemplate(): HTMLTemplateElement {
   return template;
 }
 
-interface AreaHandlerElement extends HTMLElement {
-  name: string;
-  areaHandler: unknown;
-}
-
 class KnaviStorageUsageElement extends HTMLElement {
   constructor() {
     super();
@@ -296,8 +291,7 @@ class KnaviStorageUsageElement extends HTMLElement {
     if (name !== null) {
       if (!this.shadowRoot) throw new Error("unexpected null");
       for (const element of this.shadowRoot.querySelectorAll("*")) {
-        if (!("areaHandler" in element)) continue;
-        (element as AreaHandlerElement).name = name;
+        if ("areaHandler" in element && "name" in element) element.name = name;
       }
     }
   }

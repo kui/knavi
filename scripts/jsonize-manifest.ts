@@ -1,18 +1,10 @@
 #!/usr/bin/env -S npx tsx
 
 import manifest from "../src/manifest";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import type { Pkg } from "../types/npm";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { readPackageJson } from "./package-json";
 
 export function jsonizeManifest(): string {
-  const pkg = JSON.parse(
-    readFileSync(path.join(__dirname, "..", "package.json"), "utf8"),
-  ) as Pkg;
-  return JSON.stringify(manifest(pkg), null, 2);
+  return JSON.stringify(manifest(readPackageJson()), null, 2);
 }
 
 if (import.meta.main) {

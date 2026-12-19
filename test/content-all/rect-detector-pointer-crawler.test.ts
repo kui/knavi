@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { partial } from "../support/fakes.js";
 import { itemAt } from "../../src/lib/arrays.js";
 import { PointerCrawler } from "../../src/content-all/rect-detector-pointer-crawler.js";
 
@@ -20,7 +21,7 @@ function sampledPoints(r: R): [number, number][] {
   const points: [number, number][] = [];
   const crawler = new PointerCrawler((x, y) => {
     points.push([x, y]);
-    return {} as Element;
+    return partial<Element>({});
   });
   for (const _ of crawler.crawl(r));
   return points;
@@ -106,8 +107,8 @@ void describe("PointerCrawler", () => {
   });
 
   void test("yields each hit element once, including null", () => {
-    const a = {} as Element;
-    const b = {} as Element;
+    const a = partial<Element>({});
+    const b = partial<Element>({});
     const hits = [a, a, null, b, a, null];
     let i = 0;
     const crawler = new PointerCrawler(() => itemAt(hits, i++ % hits.length));
@@ -118,7 +119,7 @@ void describe("PointerCrawler", () => {
     let calls = 0;
     const crawler = new PointerCrawler(() => {
       calls++;
-      return {} as Element;
+      return partial<Element>({});
     });
     crawler.crawl(rect(0, 0, 40, 40)).next();
     assert.equal(calls, 1);

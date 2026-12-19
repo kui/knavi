@@ -27,37 +27,26 @@ type RectsMessage = { sessionId: number } & (
     }
 );
 
-interface Recorded {
+export interface Recorded {
   frameId: number;
   message: RectsMessage;
-}
-
-interface RecorderGlobal {
-  knaviRecorded?: Recorded[];
-  chrome: {
-    runtime: {
-      onMessage: {
-        addListener(
-          f: (message: RectsMessage, sender: { frameId: number }) => void,
-        ): void;
-      };
-    };
-  };
 }
 
 /* WHY: chips alone do not tell when the last frame has answered, nor which of
    two targets at the same place a chip is for. */
 export async function startRecording(context: BrowserContext): Promise<void> {
   await serviceWorkerOf(context).evaluate(() => {
-    const g = globalThis as unknown as RecorderGlobal;
-    if (g.knaviRecorded) {
-      g.knaviRecorded = [];
+    if (self.knaviRecorded) {
+      self.knaviRecorded = [];
       return;
     }
-    g.knaviRecorded = [];
-    g.chrome.runtime.onMessage.addListener((message, { frameId }) => {
-      g.knaviRecorded?.push({ frameId, message });
-    });
+    self.knaviRecorded = [];
+    chrome.runtime.onMessage.addListener(
+      (message: RectsMessage, { frameId }) => {
+        if (frameId === undefined) return;
+        self.knaviRecorded?.push({ frameId, message });
+      },
+    );
   });
 }
 
@@ -68,9 +57,7 @@ export async function recordedHints(page: Page): Promise<HintedElement[]> {
   await expect
     .poll(
       async () => {
-        const recorded = await sw.evaluate(
-          () => (globalThis as unknown as RecorderGlobal).knaviRecorded ?? [],
-        );
+        const recorded = await sw.evaluate(() => self.knaviRecorded ?? []);
         hinted = collect(recorded);
         return hinted !== undefined;
       },
