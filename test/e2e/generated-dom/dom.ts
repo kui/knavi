@@ -18,7 +18,7 @@ interface Box {
   y: number;
   width: number;
   height: number;
-  position: "absolute" | "relative" | "static" | "fixed";
+  position: "absolute" | "relative" | "static" | "sticky" | "fixed";
 }
 
 export type DomNode =
@@ -41,7 +41,7 @@ const px = (min: number, max: number) =>
 
 const position = fc.oneof(
   { arbitrary: fc.constant("absolute" as const), weight: 5 },
-  { arbitrary: fc.constantFrom("relative", "static"), weight: 3 },
+  { arbitrary: fc.constantFrom("relative", "static", "sticky"), weight: 4 },
   { arbitrary: fc.constant("fixed" as const), weight: 1 },
 );
 
@@ -147,6 +147,10 @@ function hasIframe(nodes: DomNode[]): boolean {
   );
 }
 
+/* WHY: a sticky element stays inside its parent, so the box around the tree has
+   to be the same in every wrapper, and the same as <body> of generated-dom.html. */
+const ROOT_STYLE = `display: flow-root; min-height: ${VIEWPORT.height}px`;
+
 const FRAME_STYLE =
   "<style>html { overflow: hidden } body { margin: 0 }</style>";
 
@@ -214,15 +218,19 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
   }
 }
 
-/* WHY: cropByParent() in rect-detector.ts does not support a fixed element in
-   a transformed one, so it is generated as an absolute one. */
+/* WHY: a fixed element in a transformed one is not cropped by it
+   (https://github.com/kui/knavi/issues/332), so it is generated as absolute. */
 function boxStyle(box: Box, transformed: boolean): string {
   const pos =
     box.position === "fixed" && transformed ? "absolute" : box.position;
+  const margin = `margin: ${box.y}px 0 0 ${box.x}px`;
+  // WHY: sticking on one axis only lets its container clip it on the other one.
   const offset =
     pos === "static"
-      ? `margin: ${box.y}px 0 0 ${box.x}px`
-      : `left: ${box.x}px; top: ${box.y}px`;
+      ? margin
+      : pos === "sticky"
+        ? `${margin}; top: 0`
+        : `left: ${box.x}px; top: ${box.y}px`;
   return (
     `display: block; box-sizing: border-box; position: ${pos}; ${offset}; ` +
     `width: ${box.width}px; height: ${box.height}px`
@@ -240,7 +248,7 @@ function iframe(attributes: string, content: string): string {
 }
 
 export function wrapInShadowRoot(html: string): string {
-  return `<div>${shadowRoot(html)}</div>`;
+  return `<div style="${ROOT_STYLE}">${shadowRoot(html)}</div>`;
 }
 
 const WRAPPER_STYLE =
@@ -250,7 +258,7 @@ const WRAPPER_STYLE =
 export function wrapInIframe(html: string): string {
   return iframe(
     `${PART_ATTRIBUTE}="${WRAPPER_PART}" style="${WRAPPER_STYLE}; border: 0"`,
-    html,
+    `<div style="${ROOT_STYLE}">${html}</div>`,
   );
 }
 
@@ -262,7 +270,7 @@ export function wrapInScrolledContainer(html: string): string {
     `height: ${VIEWPORT.height + 2 * scroll}px`;
   const inner =
     `position: absolute; left: ${scroll}px; top: ${scroll}px; ` +
-    `width: ${VIEWPORT.width}px; height: ${VIEWPORT.height}px`;
+    `width: ${VIEWPORT.width}px; ${ROOT_STYLE}`;
   return (
     `<div ${PART_ATTRIBUTE}="${WRAPPER_PART}" ${SCROLL_ATTRIBUTE}="${scroll},${scroll}" ` +
     `style="${WRAPPER_STYLE}; overflow: auto; scrollbar-width: none">` +
