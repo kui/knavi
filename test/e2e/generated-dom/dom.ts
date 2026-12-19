@@ -147,10 +147,6 @@ function hasIframe(nodes: DomNode[]): boolean {
   );
 }
 
-/* WHY: a sticky element stays inside its parent, so the box around the tree has
-   to be the same in every wrapper, and the same as <body> of generated-dom.html. */
-const ROOT_STYLE = `display: flow-root; min-height: ${VIEWPORT.height}px`;
-
 const FRAME_STYLE =
   "<style>html { overflow: hidden } body { margin: 0 }</style>";
 
@@ -160,7 +156,14 @@ interface RenderContext {
   transformed: boolean;
 }
 
-export function toHtml(
+/* WHY: a sticky element stays inside its parent, so the tree brings a box that
+   is the same in the page and in every wrapper. */
+export function treeToHtml(tree: DomNode[]): string {
+  const style = `display: flow-root; min-height: ${VIEWPORT.height}px`;
+  return `<div style="${style}">${toHtml(tree)}</div>`;
+}
+
+function toHtml(
   nodes: DomNode[],
   context: RenderContext = { path: "", transformed: false },
 ): string {
@@ -248,7 +251,7 @@ function iframe(attributes: string, content: string): string {
 }
 
 export function wrapInShadowRoot(html: string): string {
-  return `<div style="${ROOT_STYLE}">${shadowRoot(html)}</div>`;
+  return `<div>${shadowRoot(html)}</div>`;
 }
 
 const WRAPPER_STYLE =
@@ -258,7 +261,7 @@ const WRAPPER_STYLE =
 export function wrapInIframe(html: string): string {
   return iframe(
     `${PART_ATTRIBUTE}="${WRAPPER_PART}" style="${WRAPPER_STYLE}; border: 0"`,
-    `<div style="${ROOT_STYLE}">${html}</div>`,
+    html,
   );
 }
 
@@ -270,7 +273,7 @@ export function wrapInScrolledContainer(html: string): string {
     `height: ${VIEWPORT.height + 2 * scroll}px`;
   const inner =
     `position: absolute; left: ${scroll}px; top: ${scroll}px; ` +
-    `width: ${VIEWPORT.width}px; ${ROOT_STYLE}`;
+    `width: ${VIEWPORT.width}px; height: ${VIEWPORT.height}px`;
   return (
     `<div ${PART_ATTRIBUTE}="${WRAPPER_PART}" ${SCROLL_ATTRIBUTE}="${scroll},${scroll}" ` +
     `style="${WRAPPER_STYLE}; overflow: auto; scrollbar-width: none">` +
