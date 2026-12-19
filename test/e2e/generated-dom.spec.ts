@@ -18,6 +18,11 @@ import { recordedHints, startRecording } from "./generated-dom/recorder";
 const DEFAULT_RUNS = 25;
 const envRuns = process.env.KNAVI_GENERATED_DOM_RUNS ?? "";
 const NUM_RUNS = envRuns === "" ? DEFAULT_RUNS : Number(envRuns);
+if (!Number.isInteger(NUM_RUNS) || NUM_RUNS < 1) {
+  throw new Error(
+    `KNAVI_GENERATED_DOM_RUNS is not a positive integer: ${envRuns}`,
+  );
+}
 
 /* WHY: a fixed seed by default, so that CI does not fail on a rare tree that
    the pull request has nothing to do with. A raised run count looks for one. */
@@ -86,7 +91,6 @@ async function waitForChips(page: Page, count: number): Promise<void> {
   );
 }
 
-/** Shows `html`, hints it once and checks every hint. */
 async function hintAndJudge(
   page: Page,
   name: string,
@@ -180,4 +184,8 @@ test("hints on a generated DOM match what can be pointed at, also when wrapped",
     },
   );
   console.debug(`${NUM_RUNS} trees: ${hinted} hints, ${required} required`);
+  expect(
+    required,
+    "links and buttons that had to have a hint, over all trees",
+  ).toBeGreaterThan(0);
 });

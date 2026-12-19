@@ -14,10 +14,8 @@ export interface Report {
   required: number;
 }
 
-/**
- * Judges the hints of the current document by `elementFromPoint` alone. Runs in
- * the page, so it can use nothing outside itself; it leaves the styles changed.
- */
+/* WHY: page.evaluate() runs this in the page, so it can use nothing outside
+   itself. Do not use code of `src/` in it: it has to judge independently. */
 export function judge(hintedElements: HintedElement[]): Report {
   /** The grid step for deciding what a person can see of a target. */
   const STEP = 2;
@@ -150,10 +148,7 @@ export function judge(hintedElements: HintedElement[]): Report {
     return hit(fx, fy, target.ownerDocument);
   }
 
-  /**
-   * Whether any point of `rect` reaches `target`, not counting what its parent
-   * frames draw over it (https://github.com/kui/knavi/issues/334).
-   */
+  // WHY: knavi does not see what a parent frame draws over a target (https://github.com/kui/knavi/issues/334).
   function isReachable(target: Element, rect: Rect): boolean {
     for (let y = 0.5; y < rect.height; y++)
       for (let x = 0.5; x < rect.width; x++)
@@ -201,10 +196,8 @@ export function judge(hintedElements: HintedElement[]): Report {
     });
   }
 
-  /**
-   * Whether a hint is due. knavi hit-tests 4 x 4 points and the centre of the
-   * unclipped part (fewer when it is small), so it may miss a small visible spot.
-   */
+  /* WHY: knavi hit-tests at most 4 x 4 points and the centre of the unclipped
+     part, so it may miss a target of which only a small spot is visible. */
   function isDue(visible: boolean[][], unclipped: boolean[][]): boolean {
     const box = unclippedBox(unclipped);
     const width = box.columns * STEP;

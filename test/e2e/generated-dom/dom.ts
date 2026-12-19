@@ -214,9 +214,8 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
   }
 }
 
-/* WHY: knavi does not support a transformed ancestor as the containing block
-   of a fixed element (see cropByParent() in rect-detector.ts), so a fixed box
-   in one is generated as an absolute one. */
+/* WHY: cropByParent() in rect-detector.ts does not support a fixed element in
+   a transformed one, so it is generated as an absolute one. */
 function boxStyle(box: Box, transformed: boolean): string {
   const pos =
     box.position === "fixed" && transformed ? "absolute" : box.position;

@@ -45,10 +45,8 @@ interface RecorderGlobal {
   };
 }
 
-/**
- * Records the messages that carry the hinted rects: chips alone do not tell when
- * the last frame has answered, nor which of two targets at one place they are for.
- */
+/* WHY: chips alone do not tell when the last frame has answered, nor which of
+   two targets at the same place a chip is for. */
 export async function startRecording(context: BrowserContext): Promise<void> {
   await serviceWorkerOf(context).evaluate(() => {
     const g = globalThis as unknown as RecorderGlobal;
