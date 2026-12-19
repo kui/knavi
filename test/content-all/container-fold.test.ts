@@ -22,9 +22,8 @@ class FakeShadowRoot extends FakeNode {
 class FakeLabel extends FakeNode {
   control: FakeNode | null = null;
 }
-// WHY: the code checks `instanceof ShadowRoot`, `HTMLSlotElement`, `Element` and `HTMLLabelElement`, which Node.js lacks.
+// WHY: the code checks `instanceof ShadowRoot`, `Element` and `HTMLLabelElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
-(globalThis as Record<string, unknown>).HTMLSlotElement = FakeNode;
 (globalThis as Record<string, unknown>).Element = FakeNode;
 (globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 

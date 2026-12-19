@@ -48,7 +48,8 @@ g.fetch = (url: string) => {
   return Promise.resolve({ text: () => Promise.resolve(DEFAULT_CSS) });
 };
 
-const settings = (await import("../../src/lib/settings")).default;
+const { default: settings, isSettingName } =
+  await import("../../src/lib/settings");
 
 const ALL_KEYS = [
   ...Object.keys(READABLE_DEFAULTS),
@@ -249,6 +250,12 @@ void describe("defaults", () => {
       ),
       READABLE_DEFAULTS,
     );
+  });
+
+  void it("are what isSettingName() accepts", () => {
+    assert.deepEqual(ALL_KEYS.filter(isSettingName), ALL_KEYS);
+    assert.equal(isSettingName("unknown"), false);
+    assert.equal(isSettingName("toString"), false);
   });
 
   void it("has additional selectors that parse and match their examples", async () => {

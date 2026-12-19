@@ -13,6 +13,7 @@ import {
   labelsForHiddenControl,
   labelsOf,
 } from "../dom/labels";
+import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
@@ -430,7 +431,7 @@ function imagesOfArea(element: HTMLAreaElement): Element[] {
   );
   if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode();
-  if (!(root instanceof Document || root instanceof ShadowRoot)) return [];
+  if (!isDocumentOrShadowRoot(root)) return [];
   return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
 }
 

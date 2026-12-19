@@ -172,9 +172,8 @@ test.describe("page-visible messages", () => {
     page,
   }) => {
     await page.addInitScript(() => {
-      const received: unknown[] = [];
-      window.received = received;
-      window.addEventListener("message", (e) => received.push(e.data));
+      const w = Object.assign(window, { received: new Array<unknown>() });
+      window.addEventListener("message", (e) => w.received.push(e.data));
     });
     await gotoTest(page, "cross-origin-iframe.html");
     await hitButton(
@@ -189,9 +188,8 @@ test.describe("page-visible messages", () => {
     page,
   }) => {
     await page.addInitScript(() => {
-      const received: unknown[] = [];
-      window.received = received;
-      window.addEventListener("message", (e) => received.push(e.data));
+      const w = Object.assign(window, { received: new Array<unknown>() });
+      window.addEventListener("message", (e) => w.received.push(e.data));
     });
     await gotoTest(page, "shadow-iframe.html");
     const child = page.locator("iframe >> nth=0").contentFrame();

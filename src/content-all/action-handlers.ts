@@ -5,6 +5,7 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
@@ -115,10 +116,7 @@ HANDLERS.push({
     if (target === document.body) return false;
     // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
     const root = target.getRootNode();
-    return (
-      (root instanceof Document || root instanceof ShadowRoot) &&
-      root.activeElement === target
-    );
+    return isDocumentOrShadowRoot(root) && root.activeElement === target;
   },
   handle(target) {
     if (hasMethod(target, "blur")) {

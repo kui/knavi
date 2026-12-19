@@ -44,6 +44,11 @@ const NON_TEXT_INPUT_TYPES = new Set([
   "range",
 ]);
 
+// WHY: `instanceof` is false for an element the page moved here from another frame.
+function isElement(target: EventTarget): target is Element {
+  return "getAttribute" in target;
+}
+
 export function isEditable(element: EventTarget) {
   if (element instanceof HTMLInputElement)
     return (
@@ -62,7 +67,7 @@ export function isEditable(element: EventTarget) {
     if ("disabled" in element && Boolean(element.disabled)) return false;
     if ("readOnly" in element && Boolean(element.readOnly)) return false;
     if (
-      element instanceof Element &&
+      isElement(element) &&
       (element.getAttribute("aria-disabled") === "true" ||
         element.getAttribute("aria-readonly") === "true")
     )

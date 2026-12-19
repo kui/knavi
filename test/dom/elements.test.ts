@@ -20,20 +20,9 @@ class FakeTextarea implements EventTarget {
   }
   removeEventListener() {}
 }
-class FakeElement extends EventTarget {
-  private readonly attributes: ReadonlyMap<string, string>;
-  constructor(attributes: ReadonlyMap<string, string>) {
-    super();
-    this.attributes = attributes;
-  }
-  getAttribute(name: string) {
-    return this.attributes.get(name) ?? null;
-  }
-}
 // WHY: patch globals before importing the module so instanceof checks work in Node.js.
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 (globalThis as Record<string, unknown>).HTMLTextAreaElement = FakeTextarea;
-(globalThis as Record<string, unknown>).Element = FakeElement;
 
 const { isEditable } = await import("../../src/dom/elements.js");
 
@@ -117,7 +106,8 @@ void describe("isEditable", () => {
         attrs.set("aria-disabled", overrides["aria-disabled"]);
       if (overrides["aria-readonly"] !== undefined)
         attrs.set("aria-readonly", overrides["aria-readonly"]);
-      return Object.assign(new FakeElement(attrs), {
+      return Object.assign(new EventTarget(), {
+        getAttribute: (name: string) => attrs.get(name) ?? null,
         selectionStart: 0,
         disabled: overrides.disabled,
         readOnly: overrides.readOnly,

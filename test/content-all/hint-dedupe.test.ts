@@ -30,9 +30,8 @@ class FakeShadowRoot extends FakeNode {
 class FakeInput extends FakeNode {
   type = "checkbox";
 }
-// WHY: the code checks `instanceof ShadowRoot`, `HTMLSlotElement` and `HTMLInputElement`, which Node.js lacks.
+// WHY: the code checks `instanceof ShadowRoot` and `HTMLInputElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
-(globalThis as Record<string, unknown>).HTMLSlotElement = FakeNode;
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 
 const { dropDuplicateHints } =
