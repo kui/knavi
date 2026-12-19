@@ -76,7 +76,9 @@ function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
             target(candidate) === label ||
             (containsComposed(label, target(candidate)) &&
               (coversHintOf(candidate, control) ||
-                controls.some((c) => wraps(candidate, c.control)))),
+                controls.some((c) =>
+                  containsComposed(target(candidate), target(c.control)),
+                ))),
         ),
       ),
   );
@@ -88,13 +90,6 @@ function supersedes(other: DedupeCandidate, heuristic: DedupeCandidate) {
   const outer = target(heuristic);
   if (containsComposed(outer, inner)) return true;
   return !other.heuristic && containsComposed(inner, outer);
-}
-
-function wraps(outer: DedupeCandidate, inner: DedupeCandidate): boolean {
-  return (
-    target(outer) !== target(inner) &&
-    containsComposed(target(outer), target(inner))
-  );
 }
 
 function coversHintOf(

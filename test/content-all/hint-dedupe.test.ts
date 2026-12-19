@@ -164,6 +164,28 @@ void describe("dropDuplicateHints: wrappers covered by a checkbox", () => {
       [input],
     ));
 
+  for (const [side, x] of [
+    ["left", -10],
+    ["right", 10],
+  ] as const)
+    void test(`keeps a heuristic wrapper reaching beyond the checkbox only on the ${side}`, () =>
+      assert.deepEqual(
+        survivors(
+          candidate(wrapper, true, [rect(x)]),
+          candidate(input, false, [rect(0)]),
+        ),
+        [wrapper, input],
+      ));
+
+  void test("drops a heuristic wrapper covered by one of the checkbox's rects", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [rect(0)]),
+        candidate(input, false, [rect(0), rect(0, 30)]),
+      ),
+      [input],
+    ));
+
   void test("keeps a heuristic wrapper when a checkbox covers only one of its rects", () =>
     assert.deepEqual(
       survivors(
@@ -208,6 +230,19 @@ void describe("dropDuplicateHints: labels of real controls", () => {
       survivors(
         candidate(label, true, [rect(0)]),
         candidate(input, false, [rect(0, 1)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("drops a heuristic label of a real control away from the control's hint", () => {
+    const label = new FakeNode();
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(label, true, [rect(200)]),
+        candidate(input, false, [rect(0)]),
       ),
       [input],
     );
