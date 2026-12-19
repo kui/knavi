@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type * as RectDetectorModule from "../../src/content-all/rect-detector";
+import type * as ViewportsModule from "../../src/content-root/viewports";
 import type * as ElementsModule from "../../src/dom/elements";
 import { itemAt } from "../../src/lib/arrays";
 import type * as CacheModule from "../../src/lib/cache";
@@ -10,6 +11,7 @@ import type * as CacheModule from "../../src/lib/cache";
 /** The modules under `src/` that tests load, by path without the extension. */
 interface Modules {
   "content-all/rect-detector": typeof RectDetectorModule;
+  "content-root/viewports": typeof ViewportsModule;
   "dom/elements": typeof ElementsModule;
   "lib/cache": typeof CacheModule;
 }
