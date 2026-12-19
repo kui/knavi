@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { wait } from "../../src/lib/promises";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
+import { getEventListeners } from "node:events";
 
 /** Settles to "resolved", the rejection reason, or "pending". */
 async function state(p: Promise<void>) {
@@ -74,5 +75,14 @@ void describe("wait", () => {
     controller.abort(new Error("stop"));
     await state(p);
     assert.equal(clear.mock.callCount(), 1);
+  });
+
+  void it("removes its abort listener from the signal once it resolves", async () => {
+    const controller = new AbortController();
+    const p = wait(100, controller.signal);
+    assert.equal(getEventListeners(controller.signal, "abort").length, 1);
+    mock.timers.tick(100);
+    assert.equal(await state(p), "resolved");
+    assert.equal(getEventListeners(controller.signal, "abort").length, 0);
   });
 });
