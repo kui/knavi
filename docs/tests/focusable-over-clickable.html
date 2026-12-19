@@ -1,0 +1,43 @@
+<style>
+  .clickable {
+    position: relative;
+    width: 100px;
+    height: 30px;
+    margin: 40px 0 70px 40px;
+    background-color: lightgray;
+    cursor: pointer;
+  }
+  .clickable > * {
+    box-sizing: border-box;
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    width: 130px;
+    height: 60px;
+    margin: 0;
+    cursor: default;
+  }
+</style>
+
+<p>
+  A control that a hint only focuses covers its <code>cursor: pointer</code>
+  parent. Focusing it does not click the parent, so both get a hint.
+</p>
+
+<div id="around-text" class="clickable"><input id="text" type="text" /></div>
+<div id="around-tabindex" class="clickable">
+  <div id="tabindex" tabindex="0">Focusable</div>
+</div>
+<div id="around-scroller" class="clickable">
+  <div id="scroller" style="overflow: auto">
+    <div style="height: 200px">Scrollable</div>
+  </div>
+</div>
+
+<script>
+  for (const clickable of document.querySelectorAll(".clickable")) {
+    clickable.addEventListener("click", () => {
+      clickable.dataset.clicked = "1";
+    });
+  }
+</script>

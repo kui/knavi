@@ -1,0 +1,128 @@
+<style>
+  .row {
+    margin: 30px 0 30px 40px;
+  }
+  input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    z-index: 1;
+  }
+
+  .button-base {
+    display: inline-flex;
+    position: relative;
+    padding: 9px;
+    cursor: pointer;
+  }
+  .button-base input,
+  .switch-base input {
+    cursor: inherit;
+  }
+
+  .switch {
+    display: inline-flex;
+    position: relative;
+    width: 58px;
+    height: 38px;
+    overflow: hidden;
+  }
+  .switch-base {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 9px;
+    cursor: pointer;
+  }
+  .switch-base:has(:checked) {
+    transform: translateX(20px);
+  }
+  .switch-base input {
+    left: -100%;
+    width: 300%;
+  }
+  .thumb {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: salmon;
+  }
+
+  .pretty {
+    display: inline-block;
+    position: relative;
+    padding: 4px;
+    background-color: lightgray;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+</style>
+
+<p>
+  A transparent checkbox or radio is laid over the drawn control and no visible
+  <code>&lt;label&gt;</code> is associated with it. Each control gets exactly
+  one hint, and hitting it toggles the input.
+</p>
+
+<p>The wrapper has <code>cursor: pointer</code>.</p>
+<div class="row">
+  <span class="button-base">
+    <input id="pointer-wrapper" type="checkbox" />
+    <svg width="24" height="24"><rect width="24" height="24" /></svg>
+  </span>
+</div>
+
+<p>The input is larger than its <code>cursor: pointer</code> wrapper.</p>
+<div class="row">
+  <span class="switch">
+    <span class="switch-base">
+      <input id="switch" type="checkbox" />
+      <span class="thumb"></span>
+    </span>
+  </span>
+</div>
+<div class="row">
+  <span class="switch">
+    <span class="switch-base">
+      <input id="checked-switch" type="checkbox" checked />
+      <span class="thumb"></span>
+    </span>
+  </span>
+</div>
+
+<p>
+  The <code>&lt;label&gt;</code> next to the input has no <code>for</code>
+  attribute.
+</p>
+<div class="row">
+  <div class="pretty">
+    <input id="unassociated-label" type="checkbox" />
+    <div><label>Default</label></div>
+  </div>
+</div>
+<div class="row">
+  <div class="pretty">
+    <input id="radio" type="radio" />
+    <div><label>Radio</label></div>
+  </div>
+</div>
+
+<p>The associated <code>&lt;label&gt;</code> is visually hidden.</p>
+<div class="row">
+  <div class="pretty">
+    <input id="hidden-label" type="checkbox" />
+    <label class="visually-hidden" for="hidden-label">Hidden label</label>
+    <div>Drawn text</div>
+  </div>
+</div>

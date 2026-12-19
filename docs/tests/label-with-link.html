@@ -1,0 +1,27 @@
+<style>
+  label {
+    display: flex;
+    align-items: center;
+    width: 228px;
+    height: 56px;
+    margin-left: 40px;
+    background-color: lightgray;
+    cursor: pointer;
+  }
+  input {
+    opacity: 0;
+  }
+</style>
+
+<p>
+  A <code>cursor: pointer</code> label of a transparent checkbox wraps its text,
+  which contains a link, in an element. The checkbox gets one hint, at the
+  label, and the link gets one.
+</p>
+
+<label id="label" for="checkbox">
+  <div id="text">
+    I agree that <a id="link" href="#clicked">Link</a> is fine
+  </div>
+</label>
+<input id="checkbox" type="checkbox" />

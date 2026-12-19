@@ -5,9 +5,14 @@ import {
   containsComposed,
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
+  traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
-import { labelsForHiddenControl, labelsOf } from "../dom/labels";
+import {
+  isCheckboxOrRadio,
+  labelsForHiddenControl,
+  labelsOf,
+} from "../dom/labels";
 import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
@@ -72,9 +77,13 @@ export class RectDetector {
 
   detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
     return this.cache.getOr(e, (key) => {
-      const rects = this.detectVisibles(key);
+      const rects = this.detectInBoxes(this.boxesInViewport(key));
       if (rects.length > 0) return rects;
-      return labelsForHiddenControl(key).flatMap((label) => this.detect(label));
+      const labelRects = labelsForHiddenControl(key).flatMap((label) =>
+        this.detect(label),
+      );
+      if (labelRects.length > 0) return labelRects;
+      return this.detectInBoxes(this.transparentBoxesInViewport(key));
     });
   }
 
@@ -85,14 +94,15 @@ export class RectDetector {
   mayDetect(e: Element): boolean {
     return (
       this.boxesInViewport(e).length > 0 ||
-      labelsForHiddenControl(e).some((label) => this.mayDetect(label))
+      labelsForHiddenControl(e).some((label) => this.mayDetect(label)) ||
+      this.transparentBoxesInViewport(e).length > 0
     );
   }
 
-  private detectVisibles(
-    element: Element,
+  private detectInBoxes(
+    boxes: VisibleBox[],
   ): RectJSON<"element-border", "actual-viewport">[] {
-    for (const box of this.boxesInViewport(element)) {
+    for (const box of boxes) {
       const rects = this.detectInBox(box);
       if (rects.length > 0) return rects;
     }
@@ -116,14 +126,28 @@ export class RectDetector {
     });
   }
 
+  // WHY: a transparent ancestor likely hides the drawn control too, so only the input's own opacity is ignored.
+  private transparentBoxesInViewport(element: Element): VisibleBox[] {
+    if (!isCheckboxOrRadio(element) || !this.isTransparent(element)) return [];
+    for (const ancestor of traverseComposedParent(element))
+      if (this.isTransparent(ancestor)) return [];
+    const rects = this.rectsInViewport(element, null, { checkOpacity: false });
+    return rects.length > 0 ? [{ element, area: null, rects }] : [];
+  }
+
+  private isTransparent(element: Element): boolean {
+    return computedValue(this.styleFetcher.get(element), "opacity") === "0";
+  }
+
   /** The rects of `boxElement`, or of `area` on it when given. */
   private rectsInViewport(
     boxElement: Element,
     area: HTMLAreaElement | null,
+    { checkOpacity } = { checkOpacity: true },
   ): RectJSON<"element-border", "layout-viewport">[] {
     let timerEnd = this.timers.start("checkVisibility");
     const isVisible = boxElement.checkVisibility({
-      checkOpacity: true,
+      checkOpacity,
       checkVisibilityCSS: true,
     });
     timerEnd();
@@ -173,13 +197,8 @@ export class RectDetector {
       this.styleFetcher.get(element),
       "position",
     );
-    /* WHY: fixed/sticky elements are positioned relative to the viewport (or
-       a transformed ancestor), so parent-overflow cropping doesn't apply.
-       We don't yet handle the "transform" property in an ancestor changing
-       the containing block. See
-       https://developer.mozilla.org/en-US/docs/Web/CSS/position#fixed_positioning */
-    if (elementPosition === "fixed" || elementPosition === "sticky")
-      return rect;
+    // WHY: known gap: a fixed element whose containing block is an ancestor (e.g. a transformed one) is clipped, but is not cropped here.
+    if (elementPosition === "fixed") return rect;
 
     let parent: Element | null;
     if (element.parentNode instanceof ShadowRoot) {

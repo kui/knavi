@@ -1,23 +1,28 @@
 import { containsComposed } from "../dom/elements";
-import { labelsOf } from "../dom/labels";
+import { isCheckboxOrRadio, labelsOf } from "../dom/labels";
+
+type Rect = RectJSON<"element-border", "root-viewport">;
+
+// WHY: cropped rects carry rounding errors, so edges that coincide may differ slightly.
+const SUBPIXEL_PX = 0.5;
 
 export interface DedupeCandidate {
   element: Element;
   actualTarget?: Element;
-  rects: RectJSON<"element-border", "root-viewport">[];
+  rects: Rect[];
   heuristic: boolean;
 }
 
 /**
  * Drop heuristic (`cursor`-based) candidates whose hint would do the same as
- * another candidate's. Both rules judge the original list, so a candidate one
- * rule drops still counts when the other rule looks for what supersedes.
+ * another's. Every rule sees the original list, including what others drop.
  */
 export function dropDuplicateHints<C extends DedupeCandidate>(
   candidates: C[],
 ): C[] {
   const dropped = new Set([
     ...nestedSameRectsDuplicates(candidates),
+    ...coveredWrappers(candidates),
     ...labelStandIns(candidates),
   ]);
   return candidates.filter((c) => !dropped.has(c));
@@ -40,11 +45,24 @@ function nestedSameRectsDuplicates<C extends DedupeCandidate>(
   );
 }
 
-/**
- * Heuristic candidates that are a label of a real control, or that are inside
- * such a label and cover where the control's hint goes: the control's own hint
- * already does what clicking there does.
- */
+// WHY: only checkboxes and radios, since a hint for e.g. a text input focuses it and does not replace a click on the wrapper.
+function coveredWrappers<C extends DedupeCandidate>(candidates: C[]): C[] {
+  const inputs = candidates.filter(
+    (c) => !c.heuristic && isCheckboxOrRadio(c.element),
+  );
+  return candidates.filter(
+    (candidate) =>
+      candidate.heuristic &&
+      inputs.some(
+        (input) =>
+          candidate.rects.every((r) =>
+            input.rects.some((outer) => containsRect(outer, r)),
+          ) && containsComposed(target(candidate), target(input)),
+      ),
+  );
+}
+
+// WHY: an element in a label is kept unless it covers the control's hint or wraps another control, since it may have its own click handler.
 function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
   const controls = candidates
     .filter((c) => !c.heuristic)
@@ -53,7 +71,15 @@ function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
     (candidate) =>
       candidate.heuristic &&
       controls.some(({ control, labels }) =>
-        standsInForLabel(candidate, control, labels),
+        labels.some(
+          (label) =>
+            target(candidate) === label ||
+            (containsComposed(label, target(candidate)) &&
+              (coversHintOf(candidate, control) ||
+                controls.some((c) =>
+                  containsComposed(target(candidate), target(c.control)),
+                ))),
+        ),
       ),
   );
 }
@@ -66,19 +92,6 @@ function supersedes(other: DedupeCandidate, heuristic: DedupeCandidate) {
   return !other.heuristic && containsComposed(inner, outer);
 }
 
-function standsInForLabel(
-  heuristic: DedupeCandidate,
-  control: DedupeCandidate,
-  labels: HTMLLabelElement[],
-): boolean {
-  const t = target(heuristic);
-  return labels.some(
-    (label) =>
-      t === label ||
-      (containsComposed(label, t) && coversHintOf(heuristic, control)),
-  );
-}
-
 function coversHintOf(
   heuristic: DedupeCandidate,
   control: DedupeCandidate,
@@ -87,6 +100,16 @@ function coversHintOf(
     heuristic.rects.some(
       (r) => r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height,
     ),
+  );
+}
+
+function containsRect(outer: Rect, inner: Rect): boolean {
+  const slack = SUBPIXEL_PX;
+  return (
+    outer.x <= inner.x + slack &&
+    outer.y <= inner.y + slack &&
+    inner.x + inner.width <= outer.x + outer.width + slack &&
+    inner.y + inner.height <= outer.y + outer.height + slack
   );
 }
 
