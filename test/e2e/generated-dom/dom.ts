@@ -18,7 +18,7 @@ interface Box {
   y: number;
   width: number;
   height: number;
-  position: "absolute" | "relative" | "static" | "fixed";
+  position: "absolute" | "relative" | "static" | "sticky" | "fixed";
 }
 
 export type DomNode =
@@ -41,7 +41,7 @@ const px = (min: number, max: number) =>
 
 const position = fc.oneof(
   { arbitrary: fc.constant("absolute" as const), weight: 5 },
-  { arbitrary: fc.constantFrom("relative", "static"), weight: 3 },
+  { arbitrary: fc.constantFrom("relative", "static", "sticky"), weight: 4 },
   { arbitrary: fc.constant("fixed" as const), weight: 1 },
 );
 
@@ -156,7 +156,14 @@ interface RenderContext {
   transformed: boolean;
 }
 
-export function toHtml(
+/* WHY: a sticky element stays inside its parent, so the tree brings a box that
+   is the same in the page and in every wrapper. */
+export function treeToHtml(tree: DomNode[]): string {
+  const style = `display: flow-root; min-height: ${VIEWPORT.height}px`;
+  return `<div style="${style}">${toHtml(tree)}</div>`;
+}
+
+function toHtml(
   nodes: DomNode[],
   context: RenderContext = { path: "", transformed: false },
 ): string {
@@ -214,15 +221,19 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
   }
 }
 
-/* WHY: cropByParent() in rect-detector.ts does not support a fixed element in
-   a transformed one, so it is generated as an absolute one. */
+/* WHY: a fixed element in a transformed one is not cropped by it
+   (https://github.com/kui/knavi/issues/332), so it is generated as absolute. */
 function boxStyle(box: Box, transformed: boolean): string {
   const pos =
     box.position === "fixed" && transformed ? "absolute" : box.position;
+  const margin = `margin: ${box.y}px 0 0 ${box.x}px`;
+  // WHY: sticking on one axis only lets its container clip it on the other one.
   const offset =
     pos === "static"
-      ? `margin: ${box.y}px 0 0 ${box.x}px`
-      : `left: ${box.x}px; top: ${box.y}px`;
+      ? margin
+      : pos === "sticky"
+        ? `${margin}; top: 0`
+        : `left: ${box.x}px; top: ${box.y}px`;
   return (
     `display: block; box-sizing: border-box; position: ${pos}; ${offset}; ` +
     `width: ${box.width}px; height: ${box.height}px`

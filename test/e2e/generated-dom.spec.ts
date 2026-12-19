@@ -7,7 +7,7 @@ import {
   WRAPPER_PART,
   domTree,
   hasFixed,
-  toHtml,
+  treeToHtml,
   wrapInIframe,
   wrapInScrolledContainer,
   wrapInShadowRoot,
@@ -141,7 +141,7 @@ test("hints on a generated DOM match what can be pointed at, also when wrapped",
 
   await fc.assert(
     fc.asyncProperty(domTree, async (tree) => {
-      const html = toHtml(tree);
+      const html = treeToHtml(tree);
       await page.setViewportSize(VIEWPORT);
       const plain = await hintAndJudge(page, "plain", html);
       hinted += Object.keys(plain.hinted).length;
