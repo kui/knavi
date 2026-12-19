@@ -8,11 +8,12 @@ export const layout = {
     };
   },
   sizes(): Sizes {
-    const documentElement = document.documentElement;
-    return {
-      height: documentElement.clientHeight,
-      width: documentElement.clientWidth,
-    };
+    // WHY: not document.scrollingElement, which is null in quirks mode when <body> itself scrolls.
+    const element =
+      document.compatMode === "BackCompat"
+        ? document.body
+        : document.documentElement;
+    return { height: element.clientHeight, width: element.clientWidth };
   },
   rect(): RectJSON<"layout-viewport", "initial-containing-block"> {
     return { ...this.offsets(), ...this.sizes() };

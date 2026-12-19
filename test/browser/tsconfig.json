@@ -9,6 +9,7 @@
   "references": [
     { "path": "../../src/tsconfig.lib.json" },
     { "path": "../../src/tsconfig.dom.json" },
-    { "path": "../../src/tsconfig.content-all.json" }
+    { "path": "../../src/tsconfig.content-all.json" },
+    { "path": "../../src/tsconfig.content-root.json" }
   ]
 }
