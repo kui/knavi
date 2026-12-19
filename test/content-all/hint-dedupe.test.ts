@@ -26,8 +26,12 @@ class FakeShadowRoot extends FakeNode {
     this.host = host;
   }
 }
-// WHY: containsComposed checks `instanceof ShadowRoot`, which Node.js lacks.
+class FakeInput extends FakeNode {
+  type = "checkbox";
+}
+// WHY: the code checks `instanceof ShadowRoot` and `HTMLInputElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
+(globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 
 const { dropDuplicateHints } =
   await import("../../src/content-all/hint-dedupe.js");
@@ -138,11 +142,11 @@ void describe("dropDuplicateHints: nested candidates with the same rects", () =>
   });
 });
 
-void describe("dropDuplicateHints: wrappers covered by a real control", () => {
+void describe("dropDuplicateHints: wrappers covered by a checkbox", () => {
   const wrapper = new FakeNode();
-  const input = new FakeNode(wrapper);
+  const input = new FakeInput(wrapper);
 
-  void test("drops a heuristic wrapper within the rects of a real control inside it", () =>
+  void test("drops a heuristic wrapper within the rects of a checkbox inside it", () =>
     assert.deepEqual(
       survivors(
         candidate(wrapper, true, [rect(10)]),
@@ -151,7 +155,7 @@ void describe("dropDuplicateHints: wrappers covered by a real control", () => {
       [input],
     ));
 
-  void test("drops a heuristic wrapper reaching beyond the control by a rounding error", () =>
+  void test("drops a heuristic wrapper reaching beyond the checkbox by a rounding error", () =>
     assert.deepEqual(
       survivors(
         candidate(wrapper, true, [{ ...rect(0), width: 100.01 }]),
@@ -160,7 +164,7 @@ void describe("dropDuplicateHints: wrappers covered by a real control", () => {
       [input],
     ));
 
-  void test("keeps a heuristic wrapper when a real control covers only one of its rects", () =>
+  void test("keeps a heuristic wrapper when a checkbox covers only one of its rects", () =>
     assert.deepEqual(
       survivors(
         candidate(wrapper, true, [rect(0), rect(0, 30)]),
@@ -169,7 +173,21 @@ void describe("dropDuplicateHints: wrappers covered by a real control", () => {
       [wrapper, input],
     ));
 
-  void test("keeps a heuristic candidate covered by a real control outside it", () => {
+  void test("keeps a heuristic wrapper covered by another kind of real control", () => {
+    const other = new FakeNode(wrapper);
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [rect(10)]),
+        candidate(other, false, [{ ...rect(0), width: 300 }]),
+      ),
+      [wrapper, other],
+    );
+  });
+
+  void test("keeps a checkbox that is itself heuristic, as a disabled one is", () =>
+    assert.deepEqual(survivors(candidate(input, true)), [input]));
+
+  void test("keeps a heuristic candidate covered by a checkbox outside it", () => {
     const sibling = new FakeNode();
     assert.deepEqual(
       survivors(

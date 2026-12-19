@@ -126,11 +126,7 @@ export class RectDetector {
     });
   }
 
-  /**
-   * The box of a checkbox or radio that is transparent itself, as when it is
-   * laid over the control the page draws. One inside a transparent ancestor
-   * has none, because the drawn control is then likely hidden too.
-   */
+  // WHY: a transparent ancestor likely hides the drawn control too, so only the input's own opacity is ignored.
   private transparentBoxesInViewport(element: Element): VisibleBox[] {
     if (!isCheckboxOrRadio(element) || !this.isTransparent(element)) return [];
     for (const ancestor of traverseComposedParent(element))

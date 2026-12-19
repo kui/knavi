@@ -1,5 +1,5 @@
 import { containsComposed } from "../dom/elements";
-import { labelsOf } from "../dom/labels";
+import { isCheckboxOrRadio, labelsOf } from "../dom/labels";
 
 type Rect = RectJSON<"element-border", "root-viewport">;
 
@@ -15,8 +15,7 @@ export interface DedupeCandidate {
 
 /**
  * Drop heuristic (`cursor`-based) candidates whose hint would do the same as
- * another candidate's. All rules judge the original list, so a candidate one
- * rule drops still counts when another rule looks for what supersedes.
+ * another's. Every rule sees the original list, including what others drop.
  */
 export function dropDuplicateHints<C extends DedupeCandidate>(
   candidates: C[],
@@ -46,32 +45,24 @@ function nestedSameRectsDuplicates<C extends DedupeCandidate>(
   );
 }
 
-/**
- * Heuristic candidates that contain a real control whose rects cover theirs
- * (e.g. a transparent checkbox laid over its wrapper): a real mouse click
- * anywhere on them would hit the control.
- */
+// WHY: only checkboxes and radios, since a hint for e.g. a text input focuses it and does not replace a click on the wrapper.
 function coveredWrappers<C extends DedupeCandidate>(candidates: C[]): C[] {
-  const controls = candidates.filter((c) => !c.heuristic);
+  const inputs = candidates.filter(
+    (c) => !c.heuristic && isCheckboxOrRadio(c.element),
+  );
   return candidates.filter(
     (candidate) =>
       candidate.heuristic &&
-      controls.some(
-        (control) =>
+      inputs.some(
+        (input) =>
           candidate.rects.every((r) =>
-            control.rects.some((outer) => containsRect(outer, r)),
-          ) && containsComposed(target(candidate), target(control)),
+            input.rects.some((outer) => containsRect(outer, r)),
+          ) && containsComposed(target(candidate), target(input)),
       ),
   );
 }
 
-/**
- * Heuristic candidates that are a label of a real control, or that are inside
- * such a label and either cover where the control's hint goes or wrap a real
- * control (e.g. the label's text with a link in it): the control's own hint
- * already does what clicking there does. Others inside the label are kept,
- * because they may have a click handler of their own.
- */
+// WHY: an element in a label is kept unless it covers the control's hint or wraps another control, since it may have its own click handler.
 function labelStandIns<C extends DedupeCandidate>(candidates: C[]): C[] {
   const controls = candidates
     .filter((c) => !c.heuristic)
