@@ -201,13 +201,8 @@ export class RectDetector {
       this.styleFetcher.get(element),
       "position",
     );
-    /* WHY: fixed/sticky elements are positioned relative to the viewport (or
-       a transformed ancestor), so parent-overflow cropping doesn't apply.
-       We don't yet handle the "transform" property in an ancestor changing
-       the containing block. See
-       https://developer.mozilla.org/en-US/docs/Web/CSS/position#fixed_positioning */
-    if (elementPosition === "fixed" || elementPosition === "sticky")
-      return rect;
+    // WHY: known gap: a fixed element whose containing block is an ancestor (e.g. a transformed one) is clipped, but is not cropped here.
+    if (elementPosition === "fixed") return rect;
 
     let parent: Element | null;
     if (element.parentNode instanceof ShadowRoot) {

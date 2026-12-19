@@ -334,6 +334,18 @@ test.describe("overflow clipping", () => {
   });
 });
 
+test("a sticky element sticking out of its overflow: hidden parent is cropped", async ({
+  page,
+}) => {
+  await page.setContent(`
+    <div style="position: absolute; left: 100px; top: 40px; width: 200px; height: 100px; overflow: hidden">
+      <a href="#" style="display: block; position: sticky; top: 0; margin-left: -50px; width: 120px; height: 30px"></a>
+    </div>`);
+  expect(await detect(page, "a")).toEqual([
+    near({ x: 100, y: 40, width: 70, height: 30 }),
+  ]);
+});
+
 test.describe("transparent checkboxes", () => {
   const transparentInput = (type: string, style = "") =>
     `<input type="${type}" style="position: absolute; left: 40px; top: 40px; width: 30px; height: 20px; margin: 0; opacity: 0; ${style}">`;
