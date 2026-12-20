@@ -302,10 +302,10 @@ export function getContentRects(
   }));
 }
 
-const EDGES = ["top", "left", "bottom", "right"] as const;
-type Edges<T> = Record<(typeof EDGES)[number], T>;
+type Edge = "top" | "left" | "bottom" | "right";
+type Edges<T> = Record<Edge, T>;
 
-function mapEdges<T>(valueOf: (edge: (typeof EDGES)[number]) => T): Edges<T> {
+function mapEdges<T>(valueOf: (edge: Edge) => T): Edges<T> {
   return {
     top: valueOf("top"),
     left: valueOf("left"),
@@ -324,7 +324,7 @@ function everyZeroOrPxUnit(
 
 function getCSSValuesForEachEdges(
   style: StylePropertyMapReadOnly,
-  propertyName: (side: (typeof EDGES)[number]) => string,
+  propertyName: (side: Edge) => string,
 ): Edges<CSSStyleValue> {
   return mapEdges(
     (edge) => style.get(propertyName(edge)) ?? new CSSUnitValue(0, "px"),

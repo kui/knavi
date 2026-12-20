@@ -1,6 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { fake, partial } from "../support/fakes.js";
+import { partial } from "../support/fakes.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 import { itemAt } from "../../src/lib/arrays.js";
 
@@ -48,7 +48,7 @@ const SETTINGS = {
 type Blurer = ConstructorParameters<typeof KeyboardHandlerContentAll>[0];
 type Hinter = ConstructorParameters<typeof KeyboardHandlerContentAll>[1];
 
-const unusedBlurer = fake<Blurer>({
+const unusedBlurer = partial<Blurer>({
   blur: () => assert.fail("blur() was not expected"),
 });
 
@@ -98,7 +98,10 @@ void describe("KeyboardHandlerContentAll", () => {
 
   beforeEach(() => {
     hinter = makeFakeHinter();
-    handler = new KeyboardHandlerContentAll(unusedBlurer, fake<Hinter>(hinter));
+    handler = new KeyboardHandlerContentAll(
+      unusedBlurer,
+      partial<Hinter>(hinter),
+    );
     handler.setup(SETTINGS, [], handler.newBlacklistTicket());
   });
 
@@ -203,7 +206,7 @@ void describe("KeyboardHandlerContentAll", () => {
           return true;
         },
       }),
-      fake<Hinter>(hinter),
+      partial<Hinter>(hinter),
     );
     handler.setup(
       { ...SETTINGS, blurKey: "Escape" },

@@ -21,7 +21,7 @@ const sentTypes: string[] = [];
 };
 
 import { itemAt } from "../../src/lib/arrays.js";
-import { fake, letter } from "../support/fakes.js";
+import { partial, letter } from "../support/fakes.js";
 
 const { HinterContentRoot } = await import("../../src/content-root/hinter.js");
 const { RectAggregatorClient } =
@@ -92,7 +92,7 @@ void describe("HinterContentRoot", () => {
   beforeEach(() => {
     view = makeView();
     aggregator = new RectAggregatorClient();
-    hinter = new HinterContentRoot(aggregator, fake<View>(view));
+    hinter = new HinterContentRoot(aggregator, partial<View>(view));
   });
 
   const firstTargetOf = (batch: number) =>
@@ -143,7 +143,7 @@ void describe("HinterContentRoot", () => {
 
   void test("a new content-root's ids exceed an older one's", async (t) => {
     const now = t.mock.method(Date, "now", () => 1000);
-    const old = new HinterContentRoot(aggregator, fake<View>(view));
+    const old = new HinterContentRoot(aggregator, partial<View>(view));
     old.setup("asdf");
     let last = 0;
     for (let i = 0; i < 3; i++) {
@@ -152,17 +152,17 @@ void describe("HinterContentRoot", () => {
     }
     // WHY: a new top document loads at least a moment after the old one's sessions.
     now.mock.mockImplementation(() => 2000);
-    const next = new HinterContentRoot(aggregator, fake<View>(view));
+    const next = new HinterContentRoot(aggregator, partial<View>(view));
     next.setup("asdf");
     assert.ok(next.attachHints() > last);
   });
 
   void test("a content-root restored after another document's sessions issues larger ids", async (t) => {
     const now = t.mock.method(Date, "now", () => 1000);
-    const restored = new HinterContentRoot(aggregator, fake<View>(view));
+    const restored = new HinterContentRoot(aggregator, partial<View>(view));
     restored.setup("asdf");
     now.mock.mockImplementation(() => 2000);
-    const other = new HinterContentRoot(aggregator, fake<View>(view));
+    const other = new HinterContentRoot(aggregator, partial<View>(view));
     other.setup("asdf");
     const otherId = other.attachHints();
     await other.removeHints(otherId, OPTIONS, false);
@@ -295,8 +295,8 @@ void describe("HinterContentRoot", () => {
       action: () => Promise.resolve(),
     };
     const root = new HinterContentRoot(
-      fake<Aggregator>(failing),
-      fake<View>(view),
+      partial<Aggregator>(failing),
+      partial<View>(view),
     );
     root.setup("asdf");
     const id = root.attachHints();

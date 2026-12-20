@@ -36,6 +36,12 @@ interface FakeWindow {
   postMessage(data: unknown, targetOrigin: string): void;
 }
 
+const assignment = (path: string[], source: FakeWindow) =>
+  fake<MessageEvent>({ data: { "@type": ASSIGNMENT, path }, source });
+
+const iframeOf = (contentWindow: FakeWindow, contentDocument?: object | null) =>
+  fake<HTMLIFrameElement>({ contentWindow, contentDocument });
+
 function makeWindow(parent?: FakeWindow): FakeWindow {
   const w: FakeWindow = {
     get parent() {
@@ -160,12 +166,7 @@ void describe("FramePath.current", () => {
     });
     setGlobals(child);
     const framePath = new FramePath();
-    framePath.handleMessage(
-      fake<MessageEvent>({
-        data: { "@type": ASSIGNMENT, path: ["0", "s2"] },
-        source: top,
-      }),
-    );
+    framePath.handleMessage(assignment(["0", "s2"], top));
     assert.deepEqual(framePath.current(), ["0", "s2"]);
   });
 
@@ -174,12 +175,7 @@ void describe("FramePath.current", () => {
     const child = addChild(top);
     setGlobals(child);
     const framePath = new FramePath();
-    framePath.handleMessage(
-      fake<MessageEvent>({
-        data: { "@type": ASSIGNMENT, path: ["5"] },
-        source: makeWindow(),
-      }),
-    );
+    framePath.handleMessage(assignment(["5"], makeWindow()));
     assert.deepEqual(framePath.current(), ["0"]);
   });
 });
@@ -205,12 +201,7 @@ void describe("FramePath.handleMessage", () => {
       ],
     });
     const assign = (framePath: InstanceType<typeof FramePath>) =>
-      framePath.handleMessage(
-        fake<MessageEvent>({
-          data: { "@type": ASSIGNMENT, path: ["s0"] },
-          source: top,
-        }),
-      );
+      framePath.handleMessage(assignment(["s0"], top));
     return { grandchild, assign };
   }
 
@@ -260,20 +251,12 @@ void describe("FramePath.handleMessage", () => {
     const top = makeWindow();
     const frame = addChild(top);
     const shadowChild = makeWindow(frame);
-    const iframe = fake<HTMLIFrameElement>({
-      contentWindow: shadowChild,
-      contentDocument: null,
-    });
+    const iframe = iframeOf(shadowChild, null);
     setGlobals(frame, documentWithShadowIframes([iframe]));
     const framePath = new FramePath();
     framePath.handleHintingState(true);
     await nextMacrotask();
-    framePath.handleMessage(
-      fake<MessageEvent>({
-        data: { "@type": ASSIGNMENT, path: ["s0", "0"] },
-        source: top,
-      }),
-    );
+    framePath.handleMessage(assignment(["s0", "0"], top));
     assert.equal(shadowChild.posted.length, 1);
   });
 
@@ -287,12 +270,7 @@ void describe("FramePath.handleMessage", () => {
     });
     setGlobals(frame);
     const framePath = new FramePath();
-    framePath.handleMessage(
-      fake<MessageEvent>({
-        data: { "@type": ASSIGNMENT, path: [] },
-        source: top,
-      }),
-    );
+    framePath.handleMessage(assignment([], top));
     assert.equal(framePath.current(), undefined);
   });
 });
@@ -317,14 +295,14 @@ void describe("FramePath.childPaths", () => {
     addChild(top);
     const child = addChild(top);
     setGlobals(top);
-    const iframe = fake<HTMLIFrameElement>({ contentWindow: child });
+    const iframe = iframeOf(child);
     assert.deepEqual(new FramePath().childPaths([iframe])[0], ["1"]);
   });
 
   void test("names an iframe in a shadow root by its shadow index", () => {
     const top = makeWindow();
     const child = makeWindow(top);
-    const iframe = fake<HTMLIFrameElement>({ contentWindow: child });
+    const iframe = iframeOf(child);
     setGlobals(top, documentWithShadowIframes([{}, iframe]));
     assert.deepEqual(new FramePath().childPaths([iframe])[0], ["s1"]);
   });
@@ -387,12 +365,8 @@ void describe("FramePath.findChild", () => {
     const top = makeWindow();
     const light = addChild(top);
     const shadow = makeWindow(top); // WHY: not in top.frames
-    const lightIframe = fake<HTMLIFrameElement>({
-      contentWindow: light,
-    });
-    const shadowIframe = fake<HTMLIFrameElement>({
-      contentWindow: shadow,
-    });
+    const lightIframe = iframeOf(light);
+    const shadowIframe = iframeOf(shadow);
     setGlobals(top, {
       querySelectorAll: () => [
         { shadowRoot: { querySelectorAll: () => [{}, shadowIframe] } },
@@ -426,9 +400,7 @@ void describe("FramePath.findChild", () => {
     const top = makeWindow();
     const closedChild = makeWindow(top);
     const openChild = makeWindow(top);
-    const closedIframe = fake<HTMLIFrameElement>({
-      contentWindow: closedChild,
-    });
+    const closedIframe = iframeOf(closedChild);
     const openFake: { contentWindow: FakeWindow; ownerDocument?: unknown } = {
       contentWindow: openChild,
     };
@@ -485,10 +457,7 @@ void describe("FramePath.announce", () => {
     const top = makeWindow();
     const lightChild = addChild(top);
     const shadowChild = makeWindow(top);
-    const iframe = fake<HTMLIFrameElement>({
-      contentWindow: shadowChild,
-      contentDocument: null,
-    });
+    const iframe = iframeOf(shadowChild, null);
     setGlobals(top, documentWithShadowIframes([iframe]));
     await new FramePath().announce();
     assert.deepEqual(shadowChild.posted, [
@@ -500,10 +469,7 @@ void describe("FramePath.announce", () => {
   void test("does not post to a same-origin shadow iframe", async () => {
     const top = makeWindow();
     const shadowChild = makeWindow(top);
-    const iframe = fake<HTMLIFrameElement>({
-      contentWindow: shadowChild,
-      contentDocument: {},
-    });
+    const iframe = iframeOf(shadowChild, {});
     setGlobals(top, documentWithShadowIframes([iframe]));
     await new FramePath().announce();
     assert.deepEqual(shadowChild.posted, []);
@@ -513,8 +479,7 @@ void describe("FramePath.announce", () => {
     const top = makeWindow();
     const closedChild = makeWindow(top);
     const openChild = makeWindow(top);
-    const iframe = (w: FakeWindow) =>
-      fake<HTMLIFrameElement>({ contentWindow: w, contentDocument: {} });
+    const iframe = (w: FakeWindow) => iframeOf(w, {});
     setGlobals(
       top,
       documentWithClosedAndOpenShadowIframes(
@@ -540,12 +505,7 @@ void describe("FramePath.announce", () => {
     setGlobals(frame);
     const framePath = new FramePath();
     framePath.handleHintingState(false);
-    framePath.handleMessage(
-      fake<MessageEvent>({
-        data: { "@type": ASSIGNMENT, path: ["s0"] },
-        source: top,
-      }),
-    );
+    framePath.handleMessage(assignment(["s0"], top));
     await framePath.announce();
     assert.deepEqual(
       sentToRuntime.map((m) => m.payload.path),

@@ -2,7 +2,7 @@ import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 import { itemAt } from "../../src/lib/arrays.js";
-import { fake } from "../support/fakes.js";
+import { fake, partial } from "../support/fakes.js";
 import type { Message } from "../support/messages.js";
 
 const sentToRuntime: { type: string; payload: Message }[] = [];
@@ -25,7 +25,7 @@ function makeFramePath(
   iframe: HTMLIFrameElement | undefined,
   ownPath = PARENT_PATH,
 ): FramePath {
-  return fake<FramePath>({
+  return partial<FramePath>({
     matches: (p: string[]) => p.join() === ownPath.join(),
     findChild: () => iframe,
   });
@@ -51,7 +51,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
   });
 
   void test("propagates null rect as-is when input rect is null", async () => {
-    const iframe = fake<HTMLIFrameElement>({
+    const iframe = partial<HTMLIFrameElement>({
       tagName: "IFRAME",
       isConnected: true,
     });
@@ -94,7 +94,7 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
   });
 
   void test("ignores a relay addressed to another frame's path", async () => {
-    const iframe = fake<HTMLIFrameElement>({
+    const iframe = partial<HTMLIFrameElement>({
       tagName: "IFRAME",
       isConnected: true,
     });

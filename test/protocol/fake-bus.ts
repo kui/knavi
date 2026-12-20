@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type fc from "fast-check";
 import { itemAt } from "../../src/lib/arrays.js";
-import { fake, partial } from "../support/fakes.js";
+import { partial } from "../support/fakes.js";
 import {
   listenerOf,
   sessionIdOf,
@@ -286,7 +286,7 @@ export class Frame {
   /** The hint letters of the frame's own settings. */
   hints = SETTINGS.hints;
   readonly keys = new KeyboardHandlerContentAll(
-    fake<Blurer>({ blur: () => assert.fail("blur() was not expected") }),
+    partial<Blurer>({ blur: () => assert.fail("blur() was not expected") }),
     this.client,
   );
   readonly path: string[];
@@ -465,7 +465,7 @@ export class World {
       this.removals++;
       return action(id, options);
     };
-    const hinter = new HinterContentRoot(aggregator, fake<View>(this.view));
+    const hinter = new HinterContentRoot(aggregator, partial<View>(this.view));
     this.hinter = hinter;
     const rootListener = listenerOf(
       Router.newTabInstance()

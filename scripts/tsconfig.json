@@ -3,8 +3,9 @@
   "compilerOptions": {
     "erasableSyntaxOnly": true,
     "lib": ["ESNext"],
-    "types": ["node", "chrome"]
+    "types": ["node", "chrome"],
+    "resolveJsonModule": true
   },
-  "include": [".", "../src/manifest.ts", "../types"],
+  "include": [".", "../src/manifest.ts", "../package.json", "../types"],
   "references": [{ "path": "../src/tsconfig.background.json" }]
 }

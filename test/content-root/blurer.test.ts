@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { fake } from "../support/fakes.js";
+import { partial } from "../support/fakes.js";
 
 // WHY: BlurerContentRoot is loaded in the root frame only, so parent === window here.
 (globalThis as Record<string, unknown>).parent = globalThis;
@@ -40,7 +40,7 @@ void describe("BlurerContentRoot.handleBlurRoot", () => {
       activeElement: makeActiveElement(blurred),
     };
 
-    const blurer = new BlurerContentRoot(fake<BlurView>(view));
+    const blurer = new BlurerContentRoot(partial<BlurView>(view));
     blurer.handleBlurRoot({
       type: "element-border",
       origin: "layout-viewport",
@@ -66,7 +66,7 @@ void describe("BlurerContentRoot.handleBlurRoot", () => {
       activeElement: makeActiveElement(blurred),
     };
 
-    const blurer = new BlurerContentRoot(fake<BlurView>(view));
+    const blurer = new BlurerContentRoot(partial<BlurView>(view));
     blurer.handleBlurRoot(null);
 
     assert.equal(blurred.count, 1, "blur() must be called even with null rect");
@@ -84,7 +84,7 @@ void describe("BlurerContentRoot.handleBlurRoot", () => {
       activeElement: null,
     };
 
-    const blurer = new BlurerContentRoot(fake<BlurView>(view));
+    const blurer = new BlurerContentRoot(partial<BlurView>(view));
     blurer.handleBlurRoot(null);
 
     assert.equal(view.calls.length, 0);

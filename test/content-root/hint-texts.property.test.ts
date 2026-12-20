@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { fake } from "../support/fakes.js";
+import { partial } from "../support/fakes.js";
 import fc from "fast-check";
 import { validateHintLetters } from "../../src/lib/hint-letters.js";
 
@@ -44,8 +44,8 @@ async function hintBatches(
     },
   };
   const hinter = new HinterContentRoot(
-    fake<Aggregator>(aggregator),
-    fake<View>(view),
+    partial<Aggregator>(aggregator),
+    partial<View>(view),
   );
   hinter.setup(letters);
   hinter.attachHints();

@@ -1,9 +1,9 @@
 #!/usr/bin/env -S npx tsx
 
-import { readPackageJson } from "./package-json";
+import pkg from "../package.json" with { type: "json" };
 
 export function version(): string {
-  return readPackageJson().version;
+  return pkg.version;
 }
 
 if (import.meta.main) {
