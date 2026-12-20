@@ -31,7 +31,7 @@ export const ACTIONS = {
 
 export type ActionId = keyof typeof ACTIONS;
 
-export const ACTION_IDS = Object.keys(ACTIONS) as ActionId[];
+export const ACTION_IDS = Object.keys(ACTIONS).filter(isActionId);
 
 function isActionId(id: string): id is ActionId {
   return Object.hasOwn(ACTIONS, id);

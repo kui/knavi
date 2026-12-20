@@ -58,6 +58,11 @@ that kind. Existing fakes such as `FakeNode` in
 `test/content-all/hint-dedupe.test.ts` stay, but do not extend them to model
 more browser behavior; cover that in a browser unit test.
 
+Type a fake with the helpers in `test/support/fakes.ts` instead of a cast,
+which `typescript/no-unsafe-type-assertion` rejects: `partial<T>()` checks the
+names and types of the members, and `fake<T>()` only the names, for members
+that are fakes themselves.
+
 ### Message ordering across frames
 
 Hint session messages between frames, the background and content-root

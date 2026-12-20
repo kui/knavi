@@ -9,6 +9,19 @@ interface FramePathAssignment {
   path: string[];
 }
 
+function isFramePathAssignment(data: unknown): data is FramePathAssignment {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    "@type" in data &&
+    data["@type"] === ASSIGNMENT_TYPE &&
+    "path" in data &&
+    Array.isArray(data.path) &&
+    data.path.length > 0 &&
+    data.path.every((s) => typeof s === "string")
+  );
+}
+
 /**
  * A frame's address within its tab: one segment per hop from the top frame.
  *   - "<n>": `window.frames[n]` of the parent.
@@ -89,16 +102,10 @@ export class FramePath {
    * running.
    */
   handleMessage(e: MessageEvent): void {
-    const data = e.data as Partial<FramePathAssignment> | null | undefined;
-    if (data?.["@type"] !== ASSIGNMENT_TYPE) return;
+    const data: unknown = e.data;
+    if (!isFramePathAssignment(data)) return;
     if (parent === window || e.source !== parent) return;
     const { path } = data;
-    if (
-      !Array.isArray(path) ||
-      path.length === 0 ||
-      !path.every((s) => typeof s === "string")
-    )
-      return;
     this.assigned = path;
     const computed = computeOwnPath();
     /* WHY: a child keeps its assignment across sessions, so it must hear this
@@ -233,7 +240,7 @@ function segmentInParent(child: Window): string | undefined {
        first in the parent's `shadowIframes()`. */
     const shadowIndex = listIframesInShadowRoots(
       iframe.ownerDocument,
-    ).open.indexOf(iframe as HTMLIFrameElement);
+    ).open.findIndex((i) => i === iframe);
     return shadowIndex >= 0 ? encodeSegment(true, shadowIndex) : undefined;
   } catch {
     return undefined;

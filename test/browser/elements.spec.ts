@@ -276,3 +276,67 @@ test.describe("traverseComposedParent", () => {
     ]);
   });
 });
+
+test.describe("an element the page moved here from a same-origin iframe", () => {
+  /** Moves `#moved` out of an iframe after the iframe's own code has touched its whole tree. */
+  async function moveFromIframe(page: Page, html: string) {
+    await page.setContent("<iframe></iframe>");
+    await page.evaluate((srcdoc) => {
+      const iframe = document.querySelector("iframe");
+      const d = iframe?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      d.body.setHTMLUnsafe(srcdoc);
+      const moved = d.querySelector("#moved");
+      if (!moved) throw new Error("No #moved");
+      const tree = [...(moved.shadowRoot?.querySelectorAll("*") ?? [])];
+      document.body.append(moved);
+      // WHY: the test checks nothing if the tree got this frame's classes after all.
+      if ([moved, ...tree].some((e) => e instanceof Element))
+        throw new Error("The moved tree belongs to this frame's realm");
+    }, html);
+  }
+
+  const HOST = `
+    <div id="moved">
+      <template shadowrootmode="open">
+        <button id="shadow-button"><slot></slot></button>
+      </template>
+      <span id="span"></span>
+    </div>`;
+
+  test("is still contained in the slot's ancestors", async ({ page }) => {
+    await moveFromIframe(page, HOST);
+    expect(
+      await contains(page, element("shadow-button"), element("span")),
+    ).toBe(true);
+  });
+
+  test("still offers Blur inside its shadow root", async ({ page }) => {
+    await moveFromIframe(page, HOST);
+    const handlers = await loadModule(page, "content-all/action-handlers");
+    const cache = await loadModule(page, "lib/cache");
+    const button = page.locator("#shadow-button");
+    await button.focus();
+    expect(
+      await button.evaluate(
+        (e, { m, c }) => {
+          const styles = new c.CachedFetcher((x: Element) =>
+            x.computedStyleMap(),
+          );
+          return new m.ActionFinder([], styles).find(e)?.descriptions.short;
+        },
+        { m: handlers, c: cache },
+      ),
+    ).toBe("Blur");
+  });
+
+  test("is not editable when ARIA says it is read-only", async ({ page }) => {
+    await moveFromIframe(page, '<input id="moved" aria-readonly="true">');
+    const elements = await loadModule(page, "dom/elements");
+    expect(
+      await page
+        .locator("#moved")
+        .evaluate((e, m) => m.isEditable(e), elements),
+    ).toBe(false);
+  });
+});

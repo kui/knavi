@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -16,12 +15,6 @@ const CONTROLS = [
   { input: "#covered-for", hintAt: "#covered-for" },
   { input: "#plain", hintAt: "#plain" },
 ];
-
-async function isChecked(page: Page, selector: string): Promise<boolean> {
-  return page
-    .locator(selector)
-    .evaluate((e) => (e as HTMLInputElement).checked);
-}
 
 for (const fixture of [
   "custom-checkbox.html",
@@ -48,13 +41,13 @@ for (const fixture of [
 
     for (const { input, hintAt } of CONTROLS) {
       test(`hitting the hint for ${input} toggles it`, async ({ page }) => {
-        expect(await isChecked(page, input)).toBe(false);
+        expect(await page.locator(input).isChecked()).toBe(false);
         await attachHints(page);
         for (const ch of await findHintFor(page, hintAt)) {
           await page.keyboard.press(ch);
         }
         await page.keyboard.up("Space");
-        await expect.poll(() => isChecked(page, input)).toBe(true);
+        await expect.poll(() => page.locator(input).isChecked()).toBe(true);
       });
     }
   });

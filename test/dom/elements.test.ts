@@ -106,19 +106,12 @@ void describe("isEditable", () => {
         attrs.set("aria-disabled", overrides["aria-disabled"]);
       if (overrides["aria-readonly"] !== undefined)
         attrs.set("aria-readonly", overrides["aria-readonly"]);
-      return {
+      return Object.assign(new EventTarget(), {
+        getAttribute: (name: string) => attrs.get(name) ?? null,
         selectionStart: 0,
         disabled: overrides.disabled,
         readOnly: overrides.readOnly,
-        getAttribute(name: string) {
-          return attrs.get(name) ?? null;
-        },
-        addEventListener() {},
-        dispatchEvent() {
-          return true;
-        },
-        removeEventListener() {},
-      } as unknown as EventTarget;
+      });
     }
 
     void test("custom element with selectionStart is editable", () =>
@@ -140,13 +133,17 @@ void describe("isEditable", () => {
   void describe("contenteditable", () => {
     void test("contenteditable element is editable", () =>
       assert.equal(
-        isEditable({ isContentEditable: true } as unknown as EventTarget),
+        isEditable(
+          Object.assign(new EventTarget(), { isContentEditable: true }),
+        ),
         true,
       ));
 
     void test("non-contenteditable element is not editable", () =>
       assert.equal(
-        isEditable({ isContentEditable: false } as unknown as EventTarget),
+        isEditable(
+          Object.assign(new EventTarget(), { isContentEditable: false }),
+        ),
         false,
       ));
   });

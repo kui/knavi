@@ -1,4 +1,8 @@
-import type { Pkg } from "../types/npm";
+interface Pkg {
+  name: string;
+  version: string;
+  description: string;
+}
 
 export default function manifest(pkg: Pkg): chrome.runtime.ManifestV3 {
   return {

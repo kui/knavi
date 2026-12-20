@@ -3,7 +3,7 @@
   "compilerOptions": {
     "erasableSyntaxOnly": true,
     "lib": ["ESNext", "DOM"],
-    "types": ["node"]
+    "types": ["node", "chrome"]
   },
   "include": ["."]
 }

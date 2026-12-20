@@ -104,10 +104,6 @@ test.describe("hints inside closed shadow roots", () => {
     const hint = await findHintFor(page, "x-btn");
     for (const ch of hint) await page.keyboard.press(ch);
     await page.keyboard.up("Space");
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as { clicked?: boolean }).clicked),
-      )
-      .toBe(true);
+    await expect.poll(() => page.evaluate(() => window.clicked)).toBe(true);
   });
 });

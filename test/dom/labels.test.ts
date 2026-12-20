@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { partial } from "../support/fakes.js";
 
 class FakeInput {
   type = "text";
@@ -15,7 +16,7 @@ const { isLabelOf, labelsForHiddenControl, labelsOf } =
   await import("../../src/dom/labels.js");
 
 function el(value: object): Element {
-  return value as unknown as Element;
+  return partial<Element>(value);
 }
 
 void describe("labelsOf", () => {

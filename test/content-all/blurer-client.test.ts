@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { partial } from "../support/fakes.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const sentToRuntime: { type: string; payload: unknown }[] = [];
@@ -35,9 +36,11 @@ void describe("BlurerClient.blur", () => {
   void test("handles the key and blurs locally when the frame's path is unknown", async () => {
     let blurred = false;
     setGlobals({ blur: () => (blurred = true) });
-    const client = new BlurerClient({
-      current: () => undefined,
-    } as unknown as FramePath);
+    const client = new BlurerClient(
+      partial<FramePath>({
+        current: () => undefined,
+      }),
+    );
 
     assert.equal(client.blur(), true);
     await nextMacrotask();
@@ -48,9 +51,11 @@ void describe("BlurerClient.blur", () => {
 
   void test("leaves the key to the page when the path is unknown and nothing has focus", () => {
     setGlobals(body);
-    const client = new BlurerClient({
-      current: () => undefined,
-    } as unknown as FramePath);
+    const client = new BlurerClient(
+      partial<FramePath>({
+        current: () => undefined,
+      }),
+    );
 
     assert.equal(client.blur(), false);
     assert.equal(sentToRuntime.length, 0);

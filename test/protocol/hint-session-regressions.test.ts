@@ -1,7 +1,7 @@
 import { describe, test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { itemAt } from "../../src/lib/arrays.js";
-import type { SingleLetter } from "../../src/lib/strings.js";
+import { letter as singleLetter } from "../support/fakes.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 /**
@@ -12,7 +12,7 @@ import { setImmediate as nextMacrotask } from "node:timers/promises";
 
 const { assertLettersReachTheirSession } =
   await import("./letter-invariant.js");
-const { ManualBus, SETTINGS, World, errors, keyEvent } =
+const { ManualBus, SETTINGS, World, errors, fakeRuntime, keyEvent } =
   await import("./fake-bus.js");
 type World = InstanceType<typeof World>;
 type Frame = World["frames"][number];
@@ -175,7 +175,7 @@ void describe("hint session ordering across frames", () => {
     A.client.attachHints().catch(() => undefined);
     await settle();
     staleFalse.forEach((m) => A.receive(m));
-    const hit = A.client.hitHint("a" as SingleLetter);
+    const hit = A.client.hitHint(singleLetter("a"));
     release();
     await hit;
     await settle();
@@ -292,14 +292,11 @@ void describe("hint session ordering across frames", () => {
 
   /** Runs `run` when the next AttachHints reply arrives, before the client sees it. */
   function onNextAttachReply(run: () => void) {
-    const runtime = chrome.runtime as unknown as {
-      sendMessage: (message: { "@type": string }) => Promise<unknown>;
-    };
-    const send = runtime.sendMessage;
-    runtime.sendMessage = (message) => {
+    const send = fakeRuntime.sendMessage;
+    fakeRuntime.sendMessage = (message) => {
       const reply = send(message);
       if (message["@type"] === "AttachHints") {
-        runtime.sendMessage = send;
+        fakeRuntime.sendMessage = send;
         void reply.then(run);
       }
       return reply;

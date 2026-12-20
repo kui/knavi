@@ -232,6 +232,7 @@ export class Router<
   ): Router<M, Exclude<RegisteredTypes | T, void>> {
     this.assertUnregistered(type);
     this.handlers.set(type, handler);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- WHY: RegisteredTypes exists only in the types, so no check can prove it.
     return this as Router<M, Exclude<RegisteredTypes | T, void>>;
   }
 
@@ -246,6 +247,7 @@ export class Router<
     for (const [type, handler] of router.handlers) {
       this.handlers.set(type, handler);
     }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- WHY: RegisteredTypes exists only in the types, so no check can prove it.
     return this as Router<M, Exclude<RegisteredTypes | T, void>>;
   }
 

@@ -120,19 +120,13 @@ test.describe("slotted content in a shadow control", () => {
       expect(await countHintsFor(page, "x-btn")).toBe(1);
       expect(await page.locator(".hint").count()).toBe(1);
 
-      expect(
-        await page.evaluate(() => (window as { clicked?: boolean }).clicked),
-      ).toBeUndefined();
+      expect(await page.evaluate(() => window.clicked)).toBeUndefined();
 
       const hintText = await findHintFor(page, "x-btn");
       for (const ch of hintText) await page.keyboard.press(ch);
       await page.keyboard.up("Space");
 
-      await expect
-        .poll(() =>
-          page.evaluate(() => (window as { clicked?: boolean }).clicked),
-        )
-        .toBe(true);
+      await expect.poll(() => page.evaluate(() => window.clicked)).toBe(true);
     });
 });
 
@@ -153,11 +147,7 @@ test.describe("slotted label with its own pointer cursor", () => {
     await page.keyboard.up("Space");
 
     await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as { clickedTarget?: string }).clickedTarget,
-        ),
-      )
+      .poll(() => page.evaluate(() => window.clickedTarget))
       .toBe("button");
   });
 });

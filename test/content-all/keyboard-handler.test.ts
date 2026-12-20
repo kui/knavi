@@ -1,5 +1,6 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { partial } from "../support/fakes.js";
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 import { itemAt } from "../../src/lib/arrays.js";
 
@@ -44,6 +45,13 @@ const SETTINGS = {
   cycleKey: "Tab",
 };
 
+type Blurer = ConstructorParameters<typeof KeyboardHandlerContentAll>[0];
+type Hinter = ConstructorParameters<typeof KeyboardHandlerContentAll>[1];
+
+const unusedBlurer = partial<Blurer>({
+  blur: () => assert.fail("blur() was not expected"),
+});
+
 function makeFakeHinter() {
   return {
     isHinting: false,
@@ -73,7 +81,7 @@ function makeFakeHinter() {
 }
 
 function keyEvent(type: "keydown" | "keyup", key: string, code: string) {
-  return {
+  return partial<KeyboardEvent>({
     type,
     key,
     code,
@@ -81,7 +89,7 @@ function keyEvent(type: "keydown" | "keyup", key: string, code: string) {
     altKey: false,
     ctrlKey: false,
     metaKey: false,
-  } as KeyboardEvent;
+  });
 }
 
 void describe("KeyboardHandlerContentAll", () => {
@@ -90,7 +98,10 @@ void describe("KeyboardHandlerContentAll", () => {
 
   beforeEach(() => {
     hinter = makeFakeHinter();
-    handler = new KeyboardHandlerContentAll(null as never, hinter as never);
+    handler = new KeyboardHandlerContentAll(
+      unusedBlurer,
+      partial<Hinter>(hinter),
+    );
     handler.setup(SETTINGS, [], handler.newBlacklistTicket());
   });
 
@@ -189,13 +200,13 @@ void describe("KeyboardHandlerContentAll", () => {
   void test("blur key blurs while not hinting", () => {
     const blurred: string[] = [];
     handler = new KeyboardHandlerContentAll(
-      {
+      partial<Blurer>({
         blur: () => {
           blurred.push("blur");
           return true;
         },
-      } as never,
-      hinter as never,
+      }),
+      partial<Hinter>(hinter),
     );
     handler.setup(
       { ...SETTINGS, blurKey: "Escape" },
@@ -400,7 +411,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
   void test("a late SyncHintingState(true) of the previous session does not stop the magic key release from ending the new one", async () => {
     sent.length = 0;
     const hinter = new HinterClient();
-    const handler = new KeyboardHandlerContentAll(null as never, hinter);
+    const handler = new KeyboardHandlerContentAll(unusedBlurer, hinter);
     handler.setup(SETTINGS, [], handler.newBlacklistTicket());
 
     handler.handleKeydown(keyEvent("keydown", " ", "Space"));
@@ -440,7 +451,7 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
 
   function setUp() {
     const hinter = new HinterClient();
-    const handler = new KeyboardHandlerContentAll(null as never, hinter);
+    const handler = new KeyboardHandlerContentAll(unusedBlurer, hinter);
     const settings = { ...SETTINGS, stickyKey: "KeyQ", cancelKey: "Escape" };
     const load = (hints: string) =>
       handler.setup({ ...settings, hints }, [], handler.newBlacklistTicket());
@@ -461,14 +472,16 @@ void describe("KeyboardHandlerContentAll with the real HinterClient", () => {
       hinterClient: hinter,
       keyboardHandler: handler,
       readSettings: () =>
-        new Promise((resolve) => {
+        new Promise<Settings>((resolve) => {
           reads.push((changed) =>
             resolve({
               ...settings,
               blackList: "",
               disabledActions: "",
+              css: "",
+              additionalSelectors: "{}",
               ...changed,
-            } as never),
+            }),
           );
         }),
       url: () => "https://example.com/",

@@ -172,8 +172,7 @@ test.describe("page-visible messages", () => {
     page,
   }) => {
     await page.addInitScript(() => {
-      const w = window as unknown as { received: unknown[] };
-      w.received = [];
+      const w = Object.assign(window, { received: new Array<unknown>() });
       window.addEventListener("message", (e) => w.received.push(e.data));
     });
     await gotoTest(page, "cross-origin-iframe.html");
@@ -182,19 +181,14 @@ test.describe("page-visible messages", () => {
       page.frameLocator("#child").frameLocator("iframe").locator("button"),
     );
     await page.keyboard.up("Space");
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { received: unknown[] }).received,
-      ),
-    ).toEqual([]);
+    expect(await page.evaluate(() => window.received)).toEqual([]);
   });
 
   test("moving focus into a cross-origin iframe in a shadow root posts nothing to it", async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      const w = window as unknown as { received: unknown[] };
-      w.received = [];
+      const w = Object.assign(window, { received: new Array<unknown>() });
       window.addEventListener("message", (e) => w.received.push(e.data));
     });
     await gotoTest(page, "shadow-iframe.html");
@@ -202,12 +196,8 @@ test.describe("page-visible messages", () => {
     await child.locator("#child-button").click();
     await page.locator("body").click({ position: { x: 1, y: 1 } });
     await child.locator("#child-button").click();
-    expect(
-      await child
-        .locator("body")
-        .evaluate(
-          () => (window as unknown as { received: unknown[] }).received,
-        ),
-    ).toEqual([]);
+    expect(await child.locator("body").evaluate(() => window.received)).toEqual(
+      [],
+    );
   });
 });

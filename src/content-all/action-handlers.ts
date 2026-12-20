@@ -5,17 +5,11 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
-
-/** Type guard that narrows `o` to having a callable method `name`. */
-function hasMethod<K extends string>(
-  o: object,
-  name: K,
-): o is Record<K, (...args: never[]) => unknown> {
-  return name in o && typeof (o as Record<K, unknown>)[name] === "function";
-}
+import { hasMethod } from "../lib/objects";
 
 type StyleFetcher = CachedFetcher<Element, StylePropertyMapReadOnly>;
 
@@ -121,8 +115,8 @@ HANDLERS.push({
   isSupported(target) {
     if (target === document.body) return false;
     // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
-    const root = target.getRootNode() as Partial<DocumentOrShadowRoot>;
-    return root.activeElement === target;
+    const root = target.getRootNode();
+    return isDocumentOrShadowRoot(root) && root.activeElement === target;
   },
   handle(target) {
     if (hasMethod(target, "blur")) {
