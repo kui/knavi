@@ -32,7 +32,7 @@
   "author": "Keiichiro Ui<keiichiro.ui@gmail.com>",
   "license": "MIT",
   "devDependencies": {
-    "@ast-grep/cli": "^0.51.3",
+    "@ast-grep/cli": "^0.51.4",
     "@playwright/test": "^1.66.0",
     "@prettier/plugin-xml": "^3.4.2",
     "@resvg/resvg-js": "^2.6.2",
@@ -52,7 +52,7 @@
     "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.2",
     "storage-form": "^3.0.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2"
   },
   "repository": "git@github.com:kui/knavi.git",
