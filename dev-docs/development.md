@@ -47,16 +47,13 @@ a test belongs in, what may be faked, and how to wait in Playwright tests.
   (see [ast-grep/rules/README.md](../ast-grep/rules/README.md)). Modules under
   `src/{name}/` export handler functions or objects, and the entry point wires
   them up.
-- An ast-grep rule (`require-comment-rationale`) requires every source comment
-  to either start with `WHY:` / `HACK:` / `SAFETY:` / `INVARIANT:`, or qualify
-  for one of the built-in exemptions (JSDoc blocks, tooling directives, etc.;
-  see [ast-grep/rules/README.md](../ast-grep/rules/README.md)). This exists to
-  stop comments that merely restate what the code already says.
-- A rationale prefix does not make a comment worth keeping. Do not write
-  comments that explain what an API, manifest key, or platform feature does
-  (e.g. what `match_origin_as_fallback` covers): that belongs to its
-  documentation. Comment only on project-specific reasons the code and the
-  docs cannot convey; otherwise write no comment.
+- Comment only on project-specific reasons that the code and the platform's
+  documentation cannot convey. Do not explain what an API, manifest key, or
+  platform feature does (e.g. what `match_origin_as_fallback` covers), even
+  with a `WHY:` prefix. The `require-comment-rationale` lint rules check only
+  the form of a comment; see
+  [ast-grep/rules/README.md](../ast-grep/rules/README.md) for the prefixes and
+  exemptions.
 - Model values (data that is copied, spread, compared, or sent in messages or
   storage, such as `RectJSON` and the helpers in `src/dom/rects.ts`) as plain
   objects typed by interfaces, with helper functions, not classes. Use a class
