@@ -103,10 +103,34 @@ test.describe("pointer-events: none elements", () => {
       name: "a pointable part of a <use>d symbol",
       html: `<svg style="display: none"><symbol id="s"><rect width="40" height="40" pointer-events="all"/></symbol></svg><svg id="t" width="40" height="40" style="${NONE}"><use href="#s"/></svg>`,
     },
-    {
-      name: "a pointable slider thumb",
-      html: `<style>#t::-webkit-slider-thumb { pointer-events: auto }</style><input id="t" type="range" style="${NONE}">`,
-    },
+    ...[
+      { part: "::-webkit-slider-thumb", tag: "input", attrs: "type=range" },
+      {
+        part: "::-webkit-media-controls-panel",
+        tag: "audio",
+        attrs: "controls",
+      },
+      {
+        part: "::-webkit-media-controls-panel",
+        tag: "video",
+        attrs: "controls",
+      },
+      { part: "::details-content", tag: "details", attrs: "open" },
+      { part: "::-webkit-meter-bar", tag: "meter", attrs: "" },
+      {
+        part: "::-webkit-progress-bar",
+        tag: "progress",
+        attrs: `style="appearance: none"`,
+      },
+      {
+        part: "::picker-icon",
+        tag: "select",
+        attrs: `style="appearance: base-select; width: 20px"`,
+      },
+    ].map(({ part, tag, attrs }) => ({
+      name: `a pointable ${tag}${part}`,
+      html: `<style>#t { ${NONE} } #t${part} { pointer-events: auto }</style><${tag} id="t" ${attrs}>text</${tag}>`,
+    })),
     {
       name: "pointable content in its shadow tree",
       html: `<div id="t" style="${NONE}"><template shadowrootmode="open"><b style="pointer-events: auto">text</b></template></div>`,

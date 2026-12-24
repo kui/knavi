@@ -43,7 +43,6 @@ const OPAQUE_CONTENT_NAMES = new Set([
   "progress",
   "select",
   "slot",
-  "textarea",
   "use",
   "video",
 ]);
@@ -161,8 +160,7 @@ export class RectDetector {
     { checkOpacity } = { checkOpacity: true },
   ): RectJSON<"element-border", "layout-viewport">[] {
     // WHY: this runs for every element of the page, so off-screen ones are dropped first and the steps are not timed: a timer costs about as much as a step.
-    if (!area && !overlaps(boxElement.getBoundingClientRect(), this.viewport))
-      return [];
+    if (!overlaps(boxElement.getBoundingClientRect(), this.viewport)) return [];
     const isVisible = boxElement.checkVisibility({
       checkOpacity,
       checkVisibilityCSS: true,
@@ -377,7 +375,7 @@ export class RectDetector {
     return false;
   }
 
-  /** True when no hit test can return `element` or anything inside it. */
+  /** True when `element` and all its content have `pointer-events: none`, as far as script can tell. */
   private ignoresPointer(element: Element): boolean {
     return (
       computedValue(this.styleFetcher.get(element), "pointer-events") ===
