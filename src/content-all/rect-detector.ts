@@ -73,6 +73,7 @@ export class RectDetector {
     Element,
     RectJSON<"element-padding", "layout-viewport"> | null
   >();
+  private readonly ignoresPointerCache = new Cache<Element, boolean>();
   private readonly pointerCrawler = new PointerCrawler();
 
   private readonly timers = new Timers("RectDetector");
@@ -377,15 +378,19 @@ export class RectDetector {
 
   /** True when `element` and all its content have `pointer-events: none`, as far as script can tell. */
   private ignoresPointer(element: Element): boolean {
-    return (
-      computedValue(this.styleFetcher.get(element), "pointer-events") ===
-        "none" &&
-      !OPAQUE_CONTENT_NAMES.has(element.localName) &&
-      !shadowRootOf(element) &&
-      ["::before", "::after"].every(
-        (pseudo) => getComputedStyle(element, pseudo).pointerEvents === "none",
-      ) &&
-      [...element.children].every((child) => this.ignoresPointer(child))
+    return this.ignoresPointerCache.getOr(
+      element,
+      () =>
+        // WHY: not computedValue(), because a child its parent does not render (e.g. one a script added to a <textarea>) has no computed value.
+        this.styleFetcher.get(element).get("pointer-events")?.toString() ===
+          "none" &&
+        !OPAQUE_CONTENT_NAMES.has(element.localName) &&
+        !shadowRootOf(element) &&
+        ["::before", "::after", "::backdrop"].every(
+          (pseudo) =>
+            getComputedStyle(element, pseudo).pointerEvents === "none",
+        ) &&
+        [...element.children].every((child) => this.ignoresPointer(child)),
     );
   }
 

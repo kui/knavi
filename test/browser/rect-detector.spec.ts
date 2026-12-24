@@ -90,6 +90,32 @@ test.describe("pointer-events: none elements", () => {
     expect(await detect(page, "#t")).toEqual([]);
   });
 
+  for (const tag of ["textarea", "img"]) {
+    test(`a child that <${tag}> does not render is no error`, async ({
+      page,
+    }) => {
+      await page.setContent(
+        `<div id="t" style="${NONE}">text<${tag} src="data:," alt="alt"></${tag}></div>`,
+      );
+      await page
+        .locator(tag)
+        .evaluate((e) => e.append(document.createElement("b")));
+      expect(await detect(page, "#t")).toEqual([]);
+    });
+  }
+
+  test("a modal dialog with a pointable ::backdrop keeps its rect", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<style>#t::backdrop { pointer-events: auto }</style><dialog id="t" style="${NONE}">text</dialog>`,
+    );
+    await page.locator("dialog").evaluate((e: HTMLDialogElement) => {
+      e.showModal();
+    });
+    await expectWholeBox(page, "#t");
+  });
+
   for (const { name, html } of [
     {
       name: "a pointable descendant",
