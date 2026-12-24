@@ -176,6 +176,43 @@ test("a rect is cropped by the viewport and relative to it", async ({
   ).toEqual([{ x: 0, y: 0, width: 80, height: 30 }]);
 });
 
+test.describe("a link showing 10 px inside a viewport away from the origin", () => {
+  const viewport = { x: 100, y: 100, width: 200, height: 200 };
+  for (const { edge, left, top, visible } of [
+    {
+      edge: "left",
+      left: 30,
+      top: 160,
+      visible: { x: 0, y: 60, width: 10, height: 80 },
+    },
+    {
+      edge: "right",
+      left: 290,
+      top: 160,
+      visible: { x: 190, y: 60, width: 10, height: 80 },
+    },
+    {
+      edge: "top",
+      left: 160,
+      top: 30,
+      visible: { x: 60, y: 0, width: 80, height: 10 },
+    },
+    {
+      edge: "bottom",
+      left: 160,
+      top: 290,
+      visible: { x: 60, y: 190, width: 80, height: 10 },
+    },
+  ]) {
+    test(`at the ${edge} edge has its visible part`, async ({ page }) => {
+      await page.setContent(
+        `<a href="#" id="t" style="position: absolute; left: ${left}px; top: ${top}px; width: 80px; height: 80px"></a>`,
+      );
+      expect(await detect(page, "#t", viewport)).toEqual([near(visible)]);
+    });
+  }
+});
+
 test.describe("overflow clipping", () => {
   test.describe("by an overflow: hidden ancestor", () => {
     test.beforeEach(async ({ page }) => {
