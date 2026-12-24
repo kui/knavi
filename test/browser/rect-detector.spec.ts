@@ -75,6 +75,58 @@ test.describe("covered elements", () => {
   });
 });
 
+test.describe("pointer-events: none elements", () => {
+  const NONE = "pointer-events: none";
+
+  test("an icon has no rect and is not hit-tested", async ({ page }) => {
+    await page.setContent(
+      `<button><svg id="t" width="40" height="40" style="${NONE}"><path d="M0 0H40V40H0Z"/></svg></button>`,
+    );
+    await page.evaluate(() => {
+      document.elementFromPoint = () => {
+        throw new Error("hit-tested");
+      };
+    });
+    expect(await detect(page, "#t")).toEqual([]);
+  });
+
+  for (const { name, html } of [
+    {
+      name: "a pointable descendant",
+      html: `<div id="t" style="${NONE}"><p><b style="pointer-events: auto">text</b></p></div>`,
+    },
+    ...["before", "after"].map((pseudo) => ({
+      name: `a pointable ::${pseudo}`,
+      html: `<style>#t::${pseudo} { content: "text"; pointer-events: auto }</style><div id="t" style="${NONE}"></div>`,
+    })),
+    {
+      name: "a pointable part of a <use>d symbol",
+      html: `<svg style="display: none"><symbol id="s"><rect width="40" height="40" pointer-events="all"/></symbol></svg><svg id="t" width="40" height="40" style="${NONE}"><use href="#s"/></svg>`,
+    },
+    {
+      name: "a pointable slider thumb",
+      html: `<style>#t::-webkit-slider-thumb { pointer-events: auto }</style><input id="t" type="range" style="${NONE}">`,
+    },
+    {
+      name: "pointable content in its shadow tree",
+      html: `<div id="t" style="${NONE}"><template shadowrootmode="open"><b style="pointer-events: auto">text</b></template></div>`,
+    },
+    {
+      name: "pointable slotted content",
+      html: `<div><template shadowrootmode="open"><div id="t" style="${NONE}"><slot></slot></div></template><b style="pointer-events: auto">text</b></div>`,
+    },
+    {
+      name: "a pointable label",
+      html: `<label>text <button id="t" style="${NONE}">button</button></label>`,
+    },
+  ]) {
+    test(`an element with ${name} keeps its rect`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${html}`);
+      await expectWholeBox(page, "#t");
+    });
+  }
+});
+
 test.describe("elements visible only along an edge", () => {
   for (const id of [
     "top-strip",

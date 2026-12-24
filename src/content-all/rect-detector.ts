@@ -13,7 +13,7 @@ import {
   labelsForHiddenControl,
   labelsOf,
 } from "../dom/labels";
-import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
+import { isDocumentOrShadowRoot, shadowRootOf } from "../dom/shadow-roots";
 import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
@@ -33,6 +33,20 @@ const NON_CLIPPING_DISPLAYS = new Set([
 ]);
 
 const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
+
+// WHY: page CSS can make a part inside these pointable (e.g. a slider's thumb, a <use>'s symbol) and script cannot read that part's style.
+const OPAQUE_CONTENT_NAMES = new Set([
+  "audio",
+  "details",
+  "input",
+  "meter",
+  "progress",
+  "select",
+  "slot",
+  "textarea",
+  "use",
+  "video",
+]);
 
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
 type VisualBox = (typeof VISUAL_BOXES)[number];
@@ -146,12 +160,13 @@ export class RectDetector {
     area: HTMLAreaElement | null,
     { checkOpacity } = { checkOpacity: true },
   ): RectJSON<"element-border", "layout-viewport">[] {
-    let timerEnd = this.timers.start("checkVisibility");
+    // WHY: this runs for every element of the page, so off-screen ones are dropped first and the steps are not timed: a timer costs about as much as a step.
+    if (!area && !overlaps(boxElement.getBoundingClientRect(), this.viewport))
+      return [];
     const isVisible = boxElement.checkVisibility({
       checkOpacity,
       checkVisibilityCSS: true,
     });
-    timerEnd();
     if (!isVisible) return [];
 
     const rects = area
@@ -160,9 +175,7 @@ export class RectDetector {
     return rects.flatMap((rect) => {
       if (isSmallRect(rect)) return [];
 
-      timerEnd = this.timers.start("viewport intersection");
       const croppedRect = intersection("element-border", rect, this.viewport);
-      timerEnd();
       return croppedRect && !isSmallRect(croppedRect) ? [croppedRect] : [];
     });
   }
@@ -354,11 +367,28 @@ export class RectDetector {
     element: Element,
     rect: RectJSON<"element-border", "layout-viewport">,
   ) {
-    const targets = [element, ...labelsOf(element)];
+    const labels = labelsOf(element);
+    // WHY: an icon with `pointer-events: none` would otherwise cost a hit test for every sample point.
+    if (labels.length === 0 && this.ignoresPointer(element)) return false;
+    const targets = [element, ...labels];
     for (const e of this.pointerCrawler.crawl(rect)) {
       if (targets.some((t) => containsComposed(t, e))) return true;
     }
     return false;
+  }
+
+  /** True when no hit test can return `element` or anything inside it. */
+  private ignoresPointer(element: Element): boolean {
+    return (
+      computedValue(this.styleFetcher.get(element), "pointer-events") ===
+        "none" &&
+      !OPAQUE_CONTENT_NAMES.has(element.localName) &&
+      !shadowRootOf(element) &&
+      ["::before", "::after"].every(
+        (pseudo) => getComputedStyle(element, pseudo).pointerEvents === "none",
+      ) &&
+      [...element.children].every((child) => this.ignoresPointer(child))
+    );
   }
 
   private isImagePointable(
@@ -377,6 +407,13 @@ export class RectDetector {
     this.timers.print();
     this.pointerCrawler.printMetrics();
   }
+}
+
+function overlaps(
+  { left, top, right, bottom }: DOMRectReadOnly,
+  { x, y, width, height }: RectJSON<"actual-viewport", "layout-viewport">,
+): boolean {
+  return right > x && bottom > y && left < x + width && top < y + height;
 }
 
 function extendToViewport(
