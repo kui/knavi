@@ -47,6 +47,14 @@ const OPAQUE_CONTENT_NAMES = new Set([
   "video",
 ]);
 
+const POINTABLE_PSEUDO_ELEMENTS = [
+  "::before",
+  "::after",
+  "::backdrop",
+  "::scroll-button(*)",
+  "::scroll-marker",
+];
+
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
 type VisualBox = (typeof VISUAL_BOXES)[number];
 
@@ -386,9 +394,11 @@ export class RectDetector {
           "none" &&
         !OPAQUE_CONTENT_NAMES.has(element.localName) &&
         !shadowRootOf(element) &&
-        ["::before", "::after", "::backdrop"].every(
-          (pseudo) =>
-            getComputedStyle(element, pseudo).pointerEvents === "none",
+        POINTABLE_PSEUDO_ELEMENTS.every((pseudo) =>
+          // WHY: "" means that the element cannot have this pseudo-element, or that this Chrome version does not support it.
+          ["none", ""].includes(
+            getComputedStyle(element, pseudo).pointerEvents,
+          ),
         ) &&
         [...element.children].every((child) => this.ignoresPointer(child)),
     );

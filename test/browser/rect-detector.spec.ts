@@ -125,6 +125,14 @@ test.describe("pointer-events: none elements", () => {
       name: `a pointable ::${pseudo}`,
       html: `<style>#t::${pseudo} { content: "text"; pointer-events: auto }</style><div id="t" style="${NONE}"></div>`,
     })),
+    ...["left", "right", "up", "down"].map((side) => ({
+      name: `a pointable ::scroll-button(${side})`,
+      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px } #t::scroll-button(${side}) { content: "b"; pointer-events: auto; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px }</style><div id="t"><p style="width: 300px; height: 300px">text</p></div>`,
+    })),
+    {
+      name: "a pointable ::scroll-marker of an item",
+      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px; scroll-marker-group: after } #t::scroll-marker-group { position: absolute; left: 20px; top: 20px } #t p { height: 100px } #t p::scroll-marker { content: "m"; pointer-events: auto; display: block; width: 60px; height: 30px }</style><div id="t"><p>a</p><p>b</p></div>`,
+    },
     {
       name: "a pointable part of a <use>d symbol",
       html: `<svg style="display: none"><symbol id="s"><rect width="40" height="40" pointer-events="all"/></symbol></svg><svg id="t" width="40" height="40" style="${NONE}"><use href="#s"/></svg>`,
