@@ -176,19 +176,21 @@ instead.
 
 ## Tests for changed conditions
 
-Any change that adds or changes a condition needs the same check for each
-condition, whether it is a fix, a feature, a refactoring or a speedup. A passing
-test run does not show that a test covers the condition.
+Any change that adds or changes a condition in `src/` needs the same check for
+each condition, whether it is a fix, a feature, a refactoring or a speedup. A
+passing test run does not show that a test covers the condition.
 
 List the conditions that the pull request adds or changes. Break them one at a
 time (remove it, move its boundary, invert it), run the tests, and confirm that
 one fails. If none does, add a test for the behavior that depends on the
-condition. When you change the conditions again, for example after a review,
-break all of them again: an earlier condition that now applies first can stop a
-test from reaching the one it was written for.
+condition. List in the pull request what you broke. When you change the
+conditions again, for example after a review, break all of them again: an earlier
+condition that now applies first can stop a test from reaching the one it was
+written for.
 
-Some conditions never change the result, such as one that only saves time. Say
-so in the pull request, and give a measurement for a speedup.
+Some conditions never change the result, such as one that only saves time, so no
+test can fail. List them in the pull request too, with the reason, and give a
+measurement for a speedup.
 
 ## Waiting in Playwright tests
 
