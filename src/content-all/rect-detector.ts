@@ -51,7 +51,6 @@ const POINTABLE_PSEUDO_ELEMENTS = [
   "::before",
   "::after",
   "::backdrop",
-  "::scroll-button(*)",
   "::scroll-marker",
 ];
 
@@ -394,7 +393,7 @@ export class RectDetector {
           "none" &&
         !OPAQUE_CONTENT_NAMES.has(element.localName) &&
         !shadowRootOf(element) &&
-        !hasScrollMarkerGroup(element) &&
+        !this.mayScroll(element) &&
         POINTABLE_PSEUDO_ELEMENTS.every((pseudo) =>
           // WHY: "" means that the element cannot have this pseudo-element, or that this Chrome version does not support it.
           ["none", ""].includes(
@@ -402,6 +401,14 @@ export class RectDetector {
           ),
         ) &&
         [...element.children].every((child) => this.ignoresPointer(child)),
+    );
+  }
+
+  // WHY: script cannot read the style of every CSS scroll button and marker, so ignoresPointer() rules out the elements that can have them.
+  private mayScroll(element: Element): boolean {
+    return (
+      !(element instanceof SVGElement) &&
+      computedValue(this.styleFetcher.get(element), "overflow-x") !== "visible"
     );
   }
 
@@ -464,15 +471,6 @@ export function parseOverflowClipMargin(value: string): {
     }
   }
   return { box, length };
-}
-
-// WHY: script cannot read the style of a `::column::scroll-marker`, so the markers are not checked one by one.
-function hasScrollMarkerGroup(element: Element): boolean {
-  // WHY: not computedStyleMap(), which throws for a property that this Chrome version does not support.
-  const group = getComputedStyle(element).getPropertyValue(
-    "scroll-marker-group",
-  );
-  return group !== "" && group !== "none";
 }
 
 function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {

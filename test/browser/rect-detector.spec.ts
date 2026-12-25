@@ -125,10 +125,10 @@ test.describe("pointer-events: none elements", () => {
       name: `a pointable ::${pseudo}`,
       html: `<style>#t::${pseudo} { content: "text"; pointer-events: auto }</style><div id="t" style="${NONE}"></div>`,
     })),
-    ...["left", "right", "up", "down"].map((side) => ({
-      name: `a pointable ::scroll-button(${side})`,
-      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px } #t::scroll-button(${side}) { content: "b"; pointer-events: auto; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px }</style><div id="t"><p style="width: 300px; height: 300px">text</p></div>`,
-    })),
+    {
+      name: "one pointable ::scroll-button()",
+      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px } #t::scroll-button(*) { content: "b"; position: absolute; top: 20px; width: 40px; height: 60px } #t::scroll-button(left) { left: 10px; pointer-events: auto } #t::scroll-button(right) { left: 60px; pointer-events: none }</style><div id="t"><p style="width: 300px; height: 300px">text</p></div>`,
+    },
     {
       name: "a pointable ::scroll-marker-group",
       html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px; scroll-marker-group: after } #t::scroll-marker-group { pointer-events: auto; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px } #t p { height: 100px } #t p::scroll-marker { content: ""; display: block; width: 5px; height: 5px }</style><div id="t"><p>a</p><p>b</p></div>`,
