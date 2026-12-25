@@ -78,17 +78,26 @@ test.describe("covered elements", () => {
 test.describe("pointer-events: none elements", () => {
   const NONE = "pointer-events: none";
 
-  test("an icon has no rect and is not hit-tested", async ({ page }) => {
-    await page.setContent(
-      `<button><svg id="t" width="40" height="40" style="${NONE}"><path d="M0 0H40V40H0Z"/></svg></button>`,
-    );
-    await page.evaluate(() => {
-      document.elementFromPoint = () => {
-        throw new Error("hit-tested");
-      };
+  for (const { name, icon } of [
+    {
+      name: "an <svg> icon",
+      icon: `<svg id="t" width="40" height="40" style="${NONE}"><path d="M0 0H40V40H0Z"/></svg>`,
+    },
+    {
+      name: "an HTML icon",
+      icon: `<span id="t" style="${NONE}"><i>text</i></span>`,
+    },
+  ]) {
+    test(`${name} has no rect and is not hit-tested`, async ({ page }) => {
+      await page.setContent(`<button>${icon}</button>`);
+      await page.evaluate(() => {
+        document.elementFromPoint = () => {
+          throw new Error("hit-tested");
+        };
+      });
+      expect(await detect(page, "#t")).toEqual([]);
     });
-    expect(await detect(page, "#t")).toEqual([]);
-  });
+  }
 
   test("a child that <img> does not render is no error", async ({ page }) => {
     await page.setContent(
