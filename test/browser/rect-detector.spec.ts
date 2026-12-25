@@ -75,6 +75,127 @@ test.describe("covered elements", () => {
   });
 });
 
+test.describe("pointer-events: none elements", () => {
+  const NONE = "pointer-events: none";
+
+  test("an icon has no rect and is not hit-tested", async ({ page }) => {
+    await page.setContent(
+      `<button><svg id="t" width="40" height="40" style="${NONE}"><path d="M0 0H40V40H0Z"/></svg></button>`,
+    );
+    await page.evaluate(() => {
+      document.elementFromPoint = () => {
+        throw new Error("hit-tested");
+      };
+    });
+    expect(await detect(page, "#t")).toEqual([]);
+  });
+
+  test("a child that <img> does not render is no error", async ({ page }) => {
+    await page.setContent(
+      `<div id="t" style="${NONE}">text<img src="data:," alt="alt" style="overflow: visible"></div>`,
+    );
+    await page
+      .locator("img")
+      .evaluate((e) => e.append(document.createElement("b")));
+    expect(await detect(page, "#t")).toEqual([]);
+  });
+
+  test("a form with an input named children is no error", async ({ page }) => {
+    await page.setContent(
+      `<div id="t" style="${NONE}"><form><input name="children"></form></div>`,
+    );
+    expect(await detect(page, "#t")).toEqual([]);
+  });
+
+  test("a modal dialog with a pointable ::backdrop keeps its rect", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<style>#t::backdrop { pointer-events: auto }</style><dialog id="t" style="${NONE}; overflow: visible">text</dialog>`,
+    );
+    await page.locator("dialog").evaluate((e: HTMLDialogElement) => {
+      e.showModal();
+    });
+    await expectWholeBox(page, "#t");
+  });
+
+  for (const { name, html } of [
+    {
+      name: "a pointable descendant",
+      html: `<div id="t" style="${NONE}"><p><b style="pointer-events: auto">text</b></p></div>`,
+    },
+    ...["before", "after"].map((pseudo) => ({
+      name: `a pointable ::${pseudo}`,
+      html: `<style>#t::${pseudo} { content: "text"; pointer-events: auto }</style><div id="t" style="${NONE}"></div>`,
+    })),
+    ...["up", "down", "left", "right"].map((side) => ({
+      name: `only its ::scroll-button(${side}) pointable`,
+      html: `<style>#t { ${NONE}; width: 100px; height: 100px } #t::scroll-button(*) { content: "b"; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px } #t::scroll-button(${side}) { pointer-events: auto; z-index: 1 }</style><div id="t"></div>`,
+    })),
+    {
+      name: "a pointable ::scroll-marker-group",
+      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px; scroll-marker-group: after } #t::scroll-marker-group { pointer-events: auto; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px } #t p { height: 100px } #t p::scroll-marker { content: ""; display: block; width: 5px; height: 5px }</style><div id="t"><p>a</p><p>b</p></div>`,
+    },
+    {
+      name: "a pointable ::column::scroll-marker",
+      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px; columns: 1; scroll-marker-group: after } #t::scroll-marker-group { position: absolute; left: 20px; top: 20px } #t::column::scroll-marker { content: "m"; pointer-events: auto; display: block; width: 60px; height: 30px }</style><div id="t"><p style="height: 400px">text</p></div>`,
+    },
+    {
+      name: "a pointable ::scroll-marker of its own",
+      html: `<style>#scroller { overflow: auto; width: 100px; height: 100px; scroll-marker-group: after } #scroller::scroll-marker-group { position: absolute; left: 20px; top: 20px } #t { ${NONE}; height: 80px } #t::scroll-marker { content: "m"; pointer-events: auto; display: block; width: 60px; height: 60px }</style><div id="scroller"><div id="t">text</div></div>`,
+    },
+    {
+      name: "a pointable part of a <use>d symbol",
+      html: `<svg style="display: none"><symbol id="s"><rect width="40" height="40" pointer-events="all"/></symbol></svg><svg id="t" width="40" height="40" style="${NONE}"><use href="#s"/></svg>`,
+    },
+    ...[
+      { part: "::-webkit-slider-thumb", tag: "input", attrs: "type=range" },
+      {
+        part: "::-webkit-media-controls-panel",
+        tag: "audio",
+        attrs: "controls",
+      },
+      {
+        part: "::-webkit-media-controls-panel",
+        tag: "video",
+        attrs: "controls",
+      },
+      { part: "::details-content", tag: "details", attrs: "open" },
+      { part: "::-webkit-meter-bar", tag: "meter", attrs: "" },
+      {
+        part: "::-webkit-progress-bar",
+        tag: "progress",
+        attrs: `style="appearance: none"`,
+      },
+      {
+        part: "::picker-icon",
+        tag: "select",
+        attrs: `style="appearance: base-select; width: 20px"`,
+      },
+    ].map(({ part, tag, attrs }) => ({
+      name: `a pointable ${tag}${part}`,
+      html: `<style>#t { ${NONE}; overflow: visible } #t${part} { pointer-events: auto }</style><${tag} id="t" ${attrs}>text</${tag}>`,
+    })),
+    {
+      name: "pointable content in its shadow tree",
+      html: `<div id="t" style="${NONE}"><template shadowrootmode="open"><b style="pointer-events: auto">text</b></template></div>`,
+    },
+    {
+      name: "pointable slotted content",
+      html: `<div><template shadowrootmode="open"><div id="t" style="${NONE}"><slot></slot></div></template><b style="pointer-events: auto">text</b></div>`,
+    },
+    {
+      name: "a pointable label",
+      html: `<label>text <button id="t" style="${NONE}">button</button></label>`,
+    },
+  ]) {
+    test(`an element with ${name} keeps its rect`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${html}`);
+      await expectWholeBox(page, "#t");
+    });
+  }
+});
+
 test.describe("elements visible only along an edge", () => {
   for (const id of [
     "top-strip",
@@ -122,6 +243,43 @@ test("a rect is cropped by the viewport and relative to it", async ({
   expect(
     await detect(page, "a", { x: 100, y: 50, width: 200, height: 100 }),
   ).toEqual([{ x: 0, y: 0, width: 80, height: 30 }]);
+});
+
+test.describe("a link showing 10 px inside a viewport away from the origin", () => {
+  const viewport = { x: 100, y: 100, width: 200, height: 200 };
+  for (const { edge, left, top, visible } of [
+    {
+      edge: "left",
+      left: 30,
+      top: 160,
+      visible: { x: 0, y: 60, width: 10, height: 80 },
+    },
+    {
+      edge: "right",
+      left: 290,
+      top: 160,
+      visible: { x: 190, y: 60, width: 10, height: 80 },
+    },
+    {
+      edge: "top",
+      left: 160,
+      top: 30,
+      visible: { x: 60, y: 0, width: 80, height: 10 },
+    },
+    {
+      edge: "bottom",
+      left: 160,
+      top: 290,
+      visible: { x: 60, y: 190, width: 80, height: 10 },
+    },
+  ]) {
+    test(`at the ${edge} edge has its visible part`, async ({ page }) => {
+      await page.setContent(
+        `<a href="#" id="t" style="position: absolute; left: ${left}px; top: ${top}px; width: 80px; height: 80px"></a>`,
+      );
+      expect(await detect(page, "#t", viewport)).toEqual([near(visible)]);
+    });
+  }
 });
 
 test.describe("overflow clipping", () => {
