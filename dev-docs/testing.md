@@ -176,9 +176,9 @@ instead.
 
 ## Tests for changed conditions
 
-Any other change that adds or changes a condition, such as a feature, a
-refactoring or a speedup, needs the same check. A passing test run does not show
-that a test covers the condition.
+Any change that adds or changes a condition needs the same check for each
+condition, whether it is a fix, a feature, a refactoring or a speedup. A passing
+test run does not show that a test covers the condition.
 
 List the conditions that the pull request adds or changes. Break them one at a
 time (remove it, move its boundary, invert it), run the tests, and confirm that
