@@ -1,6 +1,7 @@
 - Read `dev-docs/development.md` before changing code. It has the setup, build and test commands and the code conventions (event-hook wiring, source comments, scripts) that apply to every change.
 - Do not implement handling for DOM changes after hinting starts (hints misplaced, missing, or on empty space because elements or iframes were added, removed, or moved, or because a frame's content script started or its document was replaced after the session started). It is intended behavior, so do not report it in a review either; see "DOM changes after hinting starts" in `dev-docs/development.md`.
 - For a bug fix, add a test, confirm that it fails without the fix, and say so in the PR. See "Regression tests for fixes" in `dev-docs/testing.md`.
+- For any other change that adds or changes a condition in `src/`, break each such condition, confirm that a test fails, and say in the PR which ones you broke. See "Tests for changed conditions" in `dev-docs/testing.md`.
 - Before opening or updating a PR, run `npm run check` (lint and unit tests, as CI runs them). If the change affects what the E2E tests cover, also run `npm run build && npm run test:e2e`.
 - Write issues and issue comments, PRs, commit messages, code comments, and docs in English.
 - `docs/` is the GitHub Pages source and holds the E2E test pages (`docs/tests/`). Put developer documentation in `dev-docs/`, not in `docs/`.

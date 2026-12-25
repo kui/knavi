@@ -174,6 +174,22 @@ If no test can reproduce the bug (for example, it needs a real site or user
 action that a fixture page cannot set up), say why in the pull request
 instead.
 
+## Tests for changed conditions
+
+Any other change that adds or changes a condition, such as a feature, a
+refactoring or a speedup, needs the same check. A passing test run does not show
+that a test covers the condition.
+
+List the conditions that the pull request adds or changes. Break them one at a
+time (remove it, move its boundary, invert it), run the tests, and confirm that
+one fails. If none does, add a test for the behavior that depends on the
+condition. When you change the conditions again, for example after a review,
+break all of them again: an earlier condition that now applies first can stop a
+test from reaching the one it was written for.
+
+Some conditions never change the result, such as one that only saves time. Say
+so in the pull request, and give a measurement for a speedup.
+
 ## Waiting in Playwright tests
 
 Never sleep for a fixed time in `test/browser/` or `test/e2e/`; the
