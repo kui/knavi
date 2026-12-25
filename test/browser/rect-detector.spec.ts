@@ -90,25 +90,28 @@ test.describe("pointer-events: none elements", () => {
     expect(await detect(page, "#t")).toEqual([]);
   });
 
-  for (const tag of ["textarea", "img"]) {
-    test(`a child that <${tag}> does not render is no error`, async ({
-      page,
-    }) => {
-      await page.setContent(
-        `<div id="t" style="${NONE}">text<${tag} src="data:," alt="alt"></${tag}></div>`,
-      );
-      await page
-        .locator(tag)
-        .evaluate((e) => e.append(document.createElement("b")));
-      expect(await detect(page, "#t")).toEqual([]);
-    });
-  }
+  test("a child that <img> does not render is no error", async ({ page }) => {
+    await page.setContent(
+      `<div id="t" style="${NONE}">text<img src="data:," alt="alt" style="overflow: visible"></div>`,
+    );
+    await page
+      .locator("img")
+      .evaluate((e) => e.append(document.createElement("b")));
+    expect(await detect(page, "#t")).toEqual([]);
+  });
+
+  test("a form with an input named children is no error", async ({ page }) => {
+    await page.setContent(
+      `<div id="t" style="${NONE}"><form><input name="children"></form></div>`,
+    );
+    expect(await detect(page, "#t")).toEqual([]);
+  });
 
   test("a modal dialog with a pointable ::backdrop keeps its rect", async ({
     page,
   }) => {
     await page.setContent(
-      `<style>#t::backdrop { pointer-events: auto }</style><dialog id="t" style="${NONE}">text</dialog>`,
+      `<style>#t::backdrop { pointer-events: auto }</style><dialog id="t" style="${NONE}; overflow: visible">text</dialog>`,
     );
     await page.locator("dialog").evaluate((e: HTMLDialogElement) => {
       e.showModal();
@@ -125,10 +128,10 @@ test.describe("pointer-events: none elements", () => {
       name: `a pointable ::${pseudo}`,
       html: `<style>#t::${pseudo} { content: "text"; pointer-events: auto }</style><div id="t" style="${NONE}"></div>`,
     })),
-    {
-      name: "one pointable ::scroll-button()",
-      html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px } #t::scroll-button(*) { content: "b"; position: absolute; top: 20px; width: 40px; height: 60px } #t::scroll-button(left) { left: 10px; pointer-events: auto } #t::scroll-button(right) { left: 60px; pointer-events: none }</style><div id="t"><p style="width: 300px; height: 300px">text</p></div>`,
-    },
+    ...["up", "down", "left", "right"].map((side) => ({
+      name: `only its ::scroll-button(${side}) pointable`,
+      html: `<style>#t { ${NONE}; width: 100px; height: 100px } #t::scroll-button(*) { content: "b"; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px } #t::scroll-button(${side}) { pointer-events: auto; z-index: 1 }</style><div id="t"></div>`,
+    })),
     {
       name: "a pointable ::scroll-marker-group",
       html: `<style>#t { ${NONE}; overflow: auto; width: 100px; height: 100px; scroll-marker-group: after } #t::scroll-marker-group { pointer-events: auto; position: absolute; left: 20px; top: 20px; width: 60px; height: 60px } #t p { height: 100px } #t p::scroll-marker { content: ""; display: block; width: 5px; height: 5px }</style><div id="t"><p>a</p><p>b</p></div>`,
@@ -171,7 +174,7 @@ test.describe("pointer-events: none elements", () => {
       },
     ].map(({ part, tag, attrs }) => ({
       name: `a pointable ${tag}${part}`,
-      html: `<style>#t { ${NONE} } #t${part} { pointer-events: auto }</style><${tag} id="t" ${attrs}>text</${tag}>`,
+      html: `<style>#t { ${NONE}; overflow: visible } #t${part} { pointer-events: auto }</style><${tag} id="t" ${attrs}>text</${tag}>`,
     })),
     {
       name: "pointable content in its shadow tree",

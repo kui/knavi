@@ -38,6 +38,8 @@ const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
 const OPAQUE_CONTENT_NAMES = new Set([
   "audio",
   "details",
+  // WHY: an <input name="children"> in a form replaces the form's `children`.
+  "form",
   "input",
   "meter",
   "progress",
@@ -51,6 +53,11 @@ const POINTABLE_PSEUDO_ELEMENTS = [
   "::before",
   "::after",
   "::backdrop",
+  // WHY: not `::scroll-button(*)`, which reports only one of the buttons.
+  "::scroll-button(up)",
+  "::scroll-button(down)",
+  "::scroll-button(left)",
+  "::scroll-button(right)",
   "::scroll-marker",
 ];
 
@@ -388,7 +395,7 @@ export class RectDetector {
     return this.ignoresPointerCache.getOr(
       element,
       () =>
-        // WHY: not computedValue(), because a child its parent does not render (e.g. one a script added to a <textarea>) has no computed value.
+        // WHY: not computedValue(), because a child its parent does not render (e.g. one a script added to an <img> that shows its alt text) has no computed value.
         this.styleFetcher.get(element).get("pointer-events")?.toString() ===
           "none" &&
         !OPAQUE_CONTENT_NAMES.has(element.localName) &&
@@ -404,7 +411,7 @@ export class RectDetector {
     );
   }
 
-  // WHY: script cannot read the style of every CSS scroll button and marker, so ignoresPointer() rules out the elements that can have them.
+  // WHY: script cannot read the style of `::scroll-marker-group` and `::column::scroll-marker`, so ignoresPointer() rules out the elements that can have them.
   private mayScroll(element: Element): boolean {
     return (
       !(element instanceof SVGElement) &&
