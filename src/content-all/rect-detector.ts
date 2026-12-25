@@ -394,6 +394,7 @@ export class RectDetector {
           "none" &&
         !OPAQUE_CONTENT_NAMES.has(element.localName) &&
         !shadowRootOf(element) &&
+        !hasScrollMarkerGroup(element) &&
         POINTABLE_PSEUDO_ELEMENTS.every((pseudo) =>
           // WHY: "" means that the element cannot have this pseudo-element, or that this Chrome version does not support it.
           ["none", ""].includes(
@@ -463,6 +464,15 @@ export function parseOverflowClipMargin(value: string): {
     }
   }
   return { box, length };
+}
+
+// WHY: script cannot read the style of a `::column::scroll-marker`, so the markers are not checked one by one.
+function hasScrollMarkerGroup(element: Element): boolean {
+  // WHY: not computedStyleMap(), which throws for a property that this Chrome version does not support.
+  const group = getComputedStyle(element).getPropertyValue(
+    "scroll-marker-group",
+  );
+  return group !== "" && group !== "none";
 }
 
 function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
