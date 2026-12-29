@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
-import type fc from "fast-check";
+import type * as fc from "fast-check";
 import { itemAt } from "../../src/lib/arrays.js";
 import { partial } from "../support/fakes.js";
 import {

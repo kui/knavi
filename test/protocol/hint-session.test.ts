@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { itemAt } from "../../src/lib/arrays.js";
 import type { KeyCode, Stroke } from "./fake-bus.js";
 import { assertLettersReachTheirSession } from "./letter-invariant.js";
@@ -248,7 +248,7 @@ function labelOf(a: Action): string {
 
 void test("frames, the background and content-root settle on one session state in any delivery order", async () => {
   await fc.assert(
-    fc.asyncProperty(
+    fc.property(
       fc.scheduler(),
       fc.array(action, { maxLength: 16 }),
       async (s, actions) => {

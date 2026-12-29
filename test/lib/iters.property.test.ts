@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as iters from "../../src/lib/iters";
 
 /* WHY: small values, so that predicates split the arrays both ways. */
@@ -22,8 +22,8 @@ function counted<E>(a: E[]) {
 }
 
 void describe("iters", () => {
-  void test("takeWhile yields the longest prefix that satisfies p, and pulls one element past it", () => {
-    fc.assert(
+  void test("takeWhile yields the longest prefix that satisfies p, and pulls one element past it", async () => {
+    await fc.assert(
       fc.property(values, threshold, (a, t) => {
         const { iterable, state } = counted(a);
         const p = (e: number) => e < t;
@@ -35,8 +35,8 @@ void describe("iters", () => {
     );
   });
 
-  void test("reduce folds from the left like Array#reduce", () => {
-    fc.assert(
+  void test("reduce folds from the left like Array#reduce", async () => {
+    await fc.assert(
       fc.property(values, (a) => {
         const f = (u: string, e: number) => `(${u}${e})`;
         assert.equal(iters.reduce(a, f, "_"), a.reduce(f, "_"));
@@ -44,8 +44,8 @@ void describe("iters", () => {
     );
   });
 
-  void test("first returns the first element without pulling the rest, or null", () => {
-    fc.assert(
+  void test("first returns the first element without pulling the rest, or null", async () => {
+    await fc.assert(
       fc.property(values, (a) => {
         const { iterable, state } = counted(a);
         assert.equal(iters.first(iterable), a.length > 0 ? a[0] : null);
@@ -54,16 +54,16 @@ void describe("iters", () => {
     );
   });
 
-  void test("last returns the last element, or null", () => {
-    fc.assert(
+  void test("last returns the last element, or null", async () => {
+    await fc.assert(
       fc.property(values, (a) => {
         assert.equal(iters.last(a), a.length > 0 ? a.at(-1) : null);
       }),
     );
   });
 
-  void test("filter, map and flatMap agree with the Array methods", () => {
-    fc.assert(
+  void test("filter, map and flatMap agree with the Array methods", async () => {
+    await fc.assert(
       fc.property(values, threshold, (a, t) => {
         assert.deepEqual(
           Array.from(iters.filter(a, (e) => e < t)),
@@ -80,8 +80,8 @@ void describe("iters", () => {
     );
   });
 
-  void test("filter, map and flatMap are lazy", () => {
-    fc.assert(
+  void test("filter, map and flatMap are lazy", async () => {
+    await fc.assert(
       fc.property(values, (a) => {
         for (const make of [
           (i: Iterable<number>) => iters.filter(i, () => true),
@@ -98,8 +98,8 @@ void describe("iters", () => {
     );
   });
 
-  void test("zip pairs elements up to the shorter iterable", () => {
-    fc.assert(
+  void test("zip pairs elements up to the shorter iterable", async () => {
+    await fc.assert(
       fc.property(values, values, (a, b) => {
         const n = Math.min(a.length, b.length);
         assert.deepEqual(

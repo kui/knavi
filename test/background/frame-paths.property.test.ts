@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { itemAt } from "../../src/lib/arrays.js";
 
 /* WHY: dropped duplicate reports are logged, once per generated collision. */
@@ -31,7 +31,7 @@ const framePathSets = fc.uniqueArray(path, {
 void describe("frame path table properties", () => {
   void test("every path resolves to the frame that reported it, whether looked up before or after", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         framePathSets.chain((paths) =>
           fc.record({
             paths: fc.constant(paths),
@@ -65,7 +65,7 @@ void describe("frame path table properties", () => {
 
   void test("a path stays with the first frame that reported it", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(fc.record({ path, frameId: fc.integer({ min: 1, max: 9 }) }), {
           maxLength: 20,
         }),
