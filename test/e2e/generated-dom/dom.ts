@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /** The viewport a generated tree is laid out in. */
 export const VIEWPORT = { width: 400, height: 300 };

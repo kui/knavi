@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import GlobTrie, { GlobSyntaxError, escapeGlob } from "../../src/lib/glob-trie";
 
 /* WHY: few distinct characters, so that generated patterns often share trie
@@ -117,8 +117,8 @@ function trieOf(patterns: string[]) {
 const numerically = (a: number, b: number) => a - b;
 
 void describe("GlobTrie properties", () => {
-  void test("matches a string exactly when the equivalent RegExp does", () => {
-    fc.assert(
+  void test("matches a string exactly when the equivalent RegExp does", async () => {
+    await fc.assert(
       fc.property(patternsAndInput, ({ patterns, s }) => {
         const matched = new Set(trieOf(patterns.map(sourceOf)).collect(s));
         assert.deepEqual(
@@ -130,8 +130,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("collects each matching payload exactly once without `*`", () => {
-    fc.assert(
+  void test("collects each matching payload exactly once without `*`", async () => {
+    await fc.assert(
       fc.property(
         patternsAndInputOf(tokensOf(singleCharToken)),
         ({ patterns, s }) => {
@@ -145,8 +145,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("collects what matching each pattern one by one collects", () => {
-    fc.assert(
+  void test("collects what matching each pattern one by one collects", async () => {
+    await fc.assert(
       fc.property(patternsAndInput, ({ patterns, s }) => {
         const sources = patterns.map(sourceOf);
         const oneByOne = sources.flatMap((p, i) =>
@@ -163,8 +163,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("matches every string built from a pattern", () => {
-    fc.assert(
+  void test("matches every string built from a pattern", async () => {
+    await fc.assert(
       fc.property(
         tokens.chain((ts) => fc.tuple(fc.constant(ts), matchingString(ts))),
         ([ts, s]) => {
@@ -175,8 +175,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("keeps every payload added for the same pattern", () => {
-    fc.assert(
+  void test("keeps every payload added for the same pattern", async () => {
+    await fc.assert(
       fc.property(
         tokens.chain((ts) => fc.tuple(fc.constant(ts), matchingString(ts))),
         fc.integer({ min: 1, max: 4 }),
@@ -192,8 +192,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("rejects a right bracket that closes nothing", () => {
-    fc.assert(
+  void test("rejects a right bracket that closes nothing", async () => {
+    await fc.assert(
       fc.property(tokens, tokens, (before, after) => {
         const pattern = `${sourceOf(before)}]${sourceOf(after)}`;
         assert.throws(() => trieOf([pattern]), GlobSyntaxError);
@@ -201,8 +201,8 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("rejects a left bracket that is never closed", () => {
-    fc.assert(
+  void test("rejects a left bracket that is never closed", async () => {
+    await fc.assert(
       fc.property(
         tokens,
         fc.array(member, { maxLength: 3 }),
@@ -214,16 +214,16 @@ void describe("GlobTrie properties", () => {
     );
   });
 
-  void test("rejects a trailing backslash", () => {
-    fc.assert(
+  void test("rejects a trailing backslash", async () => {
+    await fc.assert(
       fc.property(tokens, (ts) => {
         assert.throws(() => trieOf([`${sourceOf(ts)}\\`]), GlobSyntaxError);
       }),
     );
   });
 
-  void test("an escaped string matches that string only", () => {
-    fc.assert(
+  void test("an escaped string matches that string only", async () => {
+    await fc.assert(
       fc.property(input, input, (s, t) => {
         assert.equal(trieOf([escapeGlob(s)]).collect(t).length > 0, s === t);
       }),

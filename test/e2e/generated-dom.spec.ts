@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Page } from "@playwright/test";
 import { test, expect, gotoTest, hints } from "./fixtures";
 import {
@@ -143,7 +143,7 @@ test("hints on a generated DOM match what can be pointed at, also when wrapped",
   let required = 0;
 
   await fc.assert(
-    fc.asyncProperty(domTree, async (tree) => {
+    fc.property(domTree, async (tree) => {
       const html = treeToHtml(tree);
       await page.setViewportSize(VIEWPORT);
       const plain = await hintAndJudge(page, "plain", html);
@@ -182,8 +182,9 @@ test("hints on a generated DOM match what can be pointed at, also when wrapped",
     {
       ...SEED,
       numRuns: NUM_RUNS,
-      interruptAfterTimeLimit: TIME_LIMIT_MS,
-      markInterruptAsFailure: true,
+      plugins: [
+        fc.interruptAfterTimeLimit(TIME_LIMIT_MS, { failOnInterrupt: true }),
+      ],
     },
   );
   console.debug(`${NUM_RUNS} trees: ${hinted} hints, ${required} required`);

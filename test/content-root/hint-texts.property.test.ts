@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { partial } from "../support/fakes.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { validateHintLetters } from "../../src/lib/hint-letters.js";
 
 // WHY: HinterContentRoot runs in the root frame only, so parent === window here.
@@ -106,7 +106,7 @@ function byLetterOrder(letters: string) {
 void describe("hint text properties", () => {
   void test("every target gets its own hint made of the hint letters", async () => {
     await fc.assert(
-      fc.asyncProperty(letterSets, batchSizes, async (letters, sizes) => {
+      fc.property(letterSets, batchSizes, async (letters, sizes) => {
         const batches = await hintBatches(letters, sizes);
         const hints = batches.flat();
 
@@ -129,7 +129,7 @@ void describe("hint text properties", () => {
 
   void test("the hints are as short as distinct hints can be", async () => {
     await fc.assert(
-      fc.asyncProperty(letterSets, batchSizes, async (letters, sizes) => {
+      fc.property(letterSets, batchSizes, async (letters, sizes) => {
         const hints = (await hintBatches(letters, sizes)).flat();
         assert.deepEqual(
           hints.map((h) => h.length).sort((a, b) => a - b),
@@ -141,7 +141,7 @@ void describe("hint text properties", () => {
 
   void test("every single letter and doubled letter is used before other hints of two letters", async () => {
     await fc.assert(
-      fc.asyncProperty(hintLetters, async (letters) => {
+      fc.property(hintLetters, async (letters) => {
         const chars = Array.from(letters);
         const hints = (await hintBatches(letters, [chars.length * 2])).flat();
         assert.deepEqual(
@@ -154,7 +154,7 @@ void describe("hint text properties", () => {
 
   void test("how the rects are split into batches does not change which hints are used", async () => {
     await fc.assert(
-      fc.asyncProperty(letterSets, batchSizes, async (letters, sizes) => {
+      fc.property(letterSets, batchSizes, async (letters, sizes) => {
         const split = (await hintBatches(letters, sizes)).flat();
         const whole = (await hintBatches(letters, [sum(sizes)])).flat();
         assert.deepEqual(new Set(split), new Set(whole));
@@ -164,7 +164,7 @@ void describe("hint text properties", () => {
 
   void test("each batch is in the order of the hint letters", async () => {
     await fc.assert(
-      fc.asyncProperty(letterSets, batchSizes, async (letters, sizes) => {
+      fc.property(letterSets, batchSizes, async (letters, sizes) => {
         for (const batch of await hintBatches(letters, sizes)) {
           assert.deepEqual(batch, [...batch].sort(byLetterOrder(letters)));
         }

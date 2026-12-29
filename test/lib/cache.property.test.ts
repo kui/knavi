@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Cache, CachedFetcher } from "../../src/lib/cache";
 
 /* WHY: few keys, so that the same key comes up again. */
@@ -17,8 +17,8 @@ function computing() {
 }
 
 void describe("Cache", () => {
-  void test("computes each key once and returns the first result again", () => {
-    fc.assert(
+  void test("computes each key once and returns the first result again", async () => {
+    await fc.assert(
       fc.property(keys, (ks) => {
         const cache = new Cache<number, { k: number }>();
         const { f, calls } = computing();
@@ -46,8 +46,8 @@ void describe("Cache", () => {
 });
 
 void describe("CachedFetcher", () => {
-  void test("fetches each key once and returns the first result again", () => {
-    fc.assert(
+  void test("fetches each key once and returns the first result again", async () => {
+    await fc.assert(
       fc.property(keys, (ks) => {
         const { f, calls } = computing();
         const fetcher = new CachedFetcher(f);
