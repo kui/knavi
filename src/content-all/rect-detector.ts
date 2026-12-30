@@ -6,18 +6,17 @@ import {
   getBoundingClientRect,
   getPaddingRectFromBorderArea,
   traverseComposedParent,
-  traverseParent,
 } from "../dom/elements";
 import {
   isCheckboxOrRadio,
   labelsForHiddenControl,
   labelsOf,
 } from "../dom/labels";
-import { isDocumentOrShadowRoot, shadowRootOf } from "../dom/shadow-roots";
-import { filter, first } from "../lib/iters";
+import { shadowRootOf } from "../dom/shadow-roots";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
 import { boundRects, intersection, offsets, resize } from "../dom/rects";
+import { getAreaRects, imagesOfArea } from "./image-map";
 
 const MIN_RECT_SIZE_PX = 4;
 
@@ -183,7 +182,7 @@ export class RectDetector {
     if (!isVisible) return [];
 
     const rects = area
-      ? getAreaRects(area, boxElement)
+      ? getAreaRects(area, getBoundingClientRect(boxElement))
       : this.clientRectsFetcher.get(boxElement);
     return rects.flatMap((rect) => {
       if (isSmallRect(rect)) return [];
@@ -488,101 +487,4 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
 
 function isSmallRect({ width, height }: Sizes) {
   return width <= MIN_RECT_SIZE_PX || height <= MIN_RECT_SIZE_PX;
-}
-
-function imagesOfArea(element: HTMLAreaElement): Element[] {
-  const map = first(
-    filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
-  );
-  if (!(map instanceof HTMLMapElement)) return [];
-  const root = map.getRootNode();
-  if (!isDocumentOrShadowRoot(root)) return [];
-  return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
-}
-
-function getAreaRects(
-  element: HTMLAreaElement,
-  img: Element,
-): RectJSON<"element-border", "layout-viewport">[] {
-  const imgRect = getBoundingClientRect(img);
-  // WHY: an area is clickable only on its image; sampling points beyond it could miss the image and drop the hint.
-  return shapeRects(element, imgRect).flatMap(
-    (rect) => intersection("element-border", rect, imgRect) ?? [],
-  );
-}
-
-function invalidCoords(element: HTMLAreaElement): [] {
-  console.warn("Invalid coords", element);
-  return [];
-}
-
-function shapeRects(
-  element: HTMLAreaElement,
-  imgRect: RectJSON<"element-border", "layout-viewport">,
-): RectJSON<"element-border", "layout-viewport">[] {
-  if (element.shape === "default") return [imgRect];
-
-  const coords = element.coords.split(",").map((c) => parseInt(c, 10));
-  if (coords.some((c) => !(c >= 0))) return invalidCoords(element);
-
-  if (element.shape === "circle") {
-    // WHY: return a square that be inscribed in the circle
-    const [x, y, r] = coords;
-    if (x === undefined || y === undefined || r === undefined)
-      return invalidCoords(element);
-    const d = r / Math.sqrt(2);
-    return [
-      {
-        type: "element-border",
-        origin: "layout-viewport",
-        x: x - d + imgRect.x,
-        y: y - d + imgRect.y,
-        width: 2 * d,
-        height: 2 * d,
-      },
-    ];
-  }
-  if (element.shape === "rect") {
-    const [x1, y1, x2, y2] = coords;
-    if (
-      x1 === undefined ||
-      y1 === undefined ||
-      x2 === undefined ||
-      y2 === undefined
-    )
-      return invalidCoords(element);
-    return [
-      {
-        type: "element-border",
-        origin: "layout-viewport",
-        x: x1 + imgRect.x,
-        y: y1 + imgRect.y,
-        width: x2 - x1,
-        height: y2 - y1,
-      },
-    ];
-  }
-  if (element.shape === "poly") {
-    /* WHY: returns a rectangle that contains all points. We should use a
-       convex hull algorithm to get a better rectangle. */
-    const xs = coords.filter((_, i) => i % 2 === 0);
-    const ys = coords.filter((_, i) => i % 2 === 1);
-    const top = Math.min(...ys) + imgRect.y;
-    const bottom = Math.max(...ys) + imgRect.y;
-    const left = Math.min(...xs) + imgRect.x;
-    const right = Math.max(...xs) + imgRect.x;
-    return [
-      {
-        type: "element-border",
-        origin: "layout-viewport",
-        x: left,
-        y: top,
-        width: right - left,
-        height: bottom - top,
-      },
-    ];
-  }
-
-  console.warn("Unknown shape", element);
-  return [imgRect];
 }
