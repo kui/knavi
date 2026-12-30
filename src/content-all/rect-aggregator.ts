@@ -14,7 +14,6 @@ import { RectDetector } from "./rect-detector";
 import {
   applyTransform,
   bondIfIntersect,
-  composeTransforms,
   intersection,
   offsets,
   reverse,
@@ -200,21 +199,19 @@ export class RectAggregatorContentAll {
       console.debug("No viewport", rect, contentRectInRoot);
       return;
     }
-    const childTransform: TransformJSON<"element-content", "layout-viewport"> =
-      {
-        ...getBorderTransform(frame, borderRect),
-        type: "element-content",
-        translateX: contentRect.x,
-        translateY: contentRect.y,
-      };
+    const { scaleX, scaleY } = getBorderTransform(frame, borderRect);
 
     sendToRuntime("AllRectsRequest", {
       sessionId,
       targetPath: childPath,
       viewport: iframeViewport,
       frameTransform: {
-        ...composeTransforms(childTransform, frameTransform),
         type: "layout-viewport",
+        origin: "root-viewport",
+        translateX: contentRectInRoot.x,
+        translateY: contentRectInRoot.y,
+        scaleX: scaleX * frameTransform.scaleX,
+        scaleY: scaleY * frameTransform.scaleY,
       },
     }).catch(printError);
   }

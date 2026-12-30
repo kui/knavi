@@ -4,7 +4,6 @@ import {
   applyTransform,
   bondIfIntersect,
   boundRects,
-  composeTransforms,
   intersection,
   intersectionWithSameType,
   offsets,
@@ -119,25 +118,6 @@ void describe("transforms", () => {
 
   void test("unapplyTransform is the inverse", () => {
     assert.deepEqual(unapplyTransform(rectInRoot, frame), rect);
-  });
-
-  void test("composeTransforms does the inner one first", () => {
-    const content: TransformJSON<"element-content", "layout-viewport"> = {
-      type: "element-content",
-      origin: "layout-viewport",
-      translateX: 10,
-      translateY: 20,
-      scaleX: 3,
-      scaleY: 4,
-    };
-    assert.deepEqual(composeTransforms(content, frame), {
-      type: "element-content",
-      origin: "root-viewport",
-      translateX: 120,
-      translateY: 210,
-      scaleX: 6,
-      scaleY: 2,
-    });
   });
 });
 
