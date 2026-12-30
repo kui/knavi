@@ -351,6 +351,44 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
   });
 });
 
+test.describe("hinting an element of a link in a rich text editor", () => {
+  async function actionOf(page: Page, html: string) {
+    await page.setContent(
+      `<div contenteditable><a id="link" href="#">${html}</a></div>`,
+    );
+    const handlers = await loadModule(page, "content-all/action-handlers");
+    const cache = await loadModule(page, "lib/cache");
+    return page.locator("#t").evaluate(
+      (e, { m, c }) => {
+        const styles = new c.CachedFetcher((x: Element) =>
+          x.computedStyleMap(),
+        );
+        const action = new m.ActionFinder([], styles).find(e);
+        return [action?.descriptions.short, action?.actualTarget?.id];
+      },
+      { m: handlers, c: cache },
+    );
+  }
+
+  test("clicks the link for its text", async ({ page }) => {
+    expect(await actionOf(page, '<b id="t">text</b>')).toEqual([
+      "Click",
+      "link",
+    ]);
+  });
+
+  test("edits a text area that is not part of the edited content", async ({
+    page,
+  }) => {
+    expect(
+      await actionOf(
+        page,
+        '<textarea id="t" contenteditable="false"></textarea>',
+      ),
+    ).toEqual(["Edit", undefined]);
+  });
+});
+
 test.describe("a form with a control named after a DOM property", () => {
   /** Forms that detection reads in different ways, each with a control named `NAME`. */
   const FORMS = (() => {
