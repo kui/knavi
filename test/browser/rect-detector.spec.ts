@@ -518,6 +518,10 @@ test.describe("a fixed element in an overflow: hidden box", () => {
       e.style.top = `${40 - y}px`;
     });
     expect(await borderBox(page, "#t")).toEqual(near(WHOLE));
+    // WHY: Chromium starts to hit-test the content of `content-visibility: auto` a few frames after it is added.
+    await expect
+      .poll(() => page.evaluate(() => document.elementFromPoint(110, 50)?.id))
+      .toBe("t");
     return detect(page, "#t");
   }
 
