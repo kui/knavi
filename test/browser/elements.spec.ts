@@ -340,3 +340,126 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
     ).toBe(false);
   });
 });
+
+test.describe("getContentRects", () => {
+  async function contentRects(page: Page) {
+    const elements = await loadModule(page, "dom/elements");
+    return page.locator("#target").evaluate((e, m) => {
+      if (!(e instanceof HTMLElement)) throw new Error("Expected HTMLElement");
+      return m.getContentRects(e);
+    }, elements);
+  }
+
+  test("resolves percentage padding", async ({ page }) => {
+    await page.setContent(`
+      <div style="position: absolute; left: 50px; top: 40px; width: 300px">
+        <iframe
+          id="target"
+          style="display: block; border: 0; width: 200px; height: 120px; padding: 5%"
+        ></iframe>
+      </div>
+    `);
+    expect(await contentRects(page)).toEqual([
+      {
+        type: "element-content",
+        origin: "layout-viewport",
+        x: 65,
+        y: 55,
+        width: 200,
+        height: 120,
+      },
+    ]);
+  });
+
+  test("resolves asymmetric and mixed-unit padding", async ({ page }) => {
+    await page.setContent(`
+      <div style="position: absolute; left: 50px; top: 40px; width: 200px; font-size: 16px">
+        <iframe
+          id="target"
+          style="display: block; border: 0; width: 100px; height: 80px; padding: 5% 10% 1em calc(5% + 5px)"
+        ></iframe>
+      </div>
+    `);
+    expect(await contentRects(page)).toEqual([
+      {
+        type: "element-content",
+        origin: "layout-viewport",
+        x: 65,
+        y: 50,
+        width: 100,
+        height: 80,
+      },
+    ]);
+  });
+
+  test("handles border-box sizing with border and percentage padding", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <div style="position: absolute; left: 50px; top: 40px; width: 300px">
+        <iframe
+          id="target"
+          style="
+            display: block;
+            box-sizing: border-box;
+            border: solid silver;
+            border-width: 6px 0 0 10px;
+            width: 200px;
+            height: 120px;
+            padding: 5%;
+          "
+        ></iframe>
+      </div>
+    `);
+    expect(await contentRects(page)).toEqual([
+      {
+        type: "element-content",
+        origin: "layout-viewport",
+        x: 75,
+        y: 61,
+        width: 160,
+        height: 84,
+      },
+    ]);
+  });
+
+  test("scales resolved percentage padding with transform", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <div style="position: absolute; left: 50px; top: 40px; width: 300px">
+        <iframe
+          id="target"
+          style="
+            display: block;
+            border: 0;
+            width: 100px;
+            height: 80px;
+            padding: 5%;
+            transform: scale(2);
+            transform-origin: 0 0;
+          "
+        ></iframe>
+      </div>
+    `);
+    expect(await contentRects(page)).toEqual([
+      {
+        type: "element-content",
+        origin: "layout-viewport",
+        x: 80,
+        y: 70,
+        width: 200,
+        height: 160,
+      },
+    ]);
+  });
+
+  test("returns empty array when element has no client rects", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<iframe id="target" style="display: none"></iframe>`,
+    );
+    expect(await contentRects(page)).toEqual([]);
+  });
+});

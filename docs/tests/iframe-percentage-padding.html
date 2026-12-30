@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>iframe percentage padding</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+  .container {
+    position: absolute;
+    width: 300px;
+  }
+  iframe {
+    display: block;
+    border: 0;
+  }
+</style>
+
+<div class="container" style="left: 50px; top: 40px">
+  <iframe
+    style="width: 200px; height: 120px; padding: 5%"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
+
+<div class="container" style="left: 50px; top: 240px">
+  <iframe
+    style="
+      box-sizing: border-box;
+      border: solid silver;
+      border-width: 6px 0 0 10px;
+      width: 200px;
+      height: 120px;
+      padding: 5% 0 0 10%;
+    "
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
