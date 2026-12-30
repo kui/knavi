@@ -207,9 +207,11 @@ Nothing else is reset. When writing a test:
 
 - Set routes, init scripts and listeners on `page`, not on `context`.
 - Use `ownBrowserTest` instead of `test` for a test that needs a fresh profile,
-  or that changes anything else that outlives its pages: listeners or globals in
-  the service worker, cookies, permissions, or `localStorage`. It launches a
-  browser for that test only, which adds about half a second.
+  switches the storage area (`_area`), or changes anything else that outlives its
+  pages: listeners or globals in the service worker, cookies, permissions, or
+  `localStorage`. It launches a browser for that test only, which adds about half
+  a second. After a switch of the storage area, the background writes defaults,
+  which could otherwise happen after the restore.
 - Chromium accepts fewer than 120 writes a minute to `chrome.storage.sync`, and
   counts writes that change nothing. All the tests of a worker share that limit,
   and `setSettings()` fails beyond it. Pass all the settings in one call.

@@ -30,12 +30,7 @@ test.describe("what a test leaves in the shared browser", () => {
       chrome.storage.sync.remove("css"),
     );
     await setSettings(context, { hints: "qwer", added: "sync" });
-    // WHY: last, so that the test ends while the background back-fills the local area.
-    await setSettings(
-      context,
-      { _area: "chrome-local", added: "local" },
-      "local",
-    );
+    await setSettings(context, { added: "local" }, "local");
   });
 
   test("the next test starts from the initial state", async ({

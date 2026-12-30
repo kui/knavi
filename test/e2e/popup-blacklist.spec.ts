@@ -1,12 +1,13 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import {
-  test,
+  ownBrowserTest as test,
   expect,
   extensionIdOf,
   setSettings,
   getSettings,
 } from "./fixtures";
 
+// WHY: a test here switches the storage area, which the shared browser does not reset.
 const PAGE_URL = "http://[::1]:8787/a";
 const LEGACY_SITE_LINE = "http://[::1]:8787/*";
 const SITE_LINE = "http://\\[::1\\]:8787/*";

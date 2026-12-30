@@ -34,23 +34,6 @@ interface WorkerFixtures {
   sharedBrowser: SharedBrowser;
 }
 
-/** Waits until the background has written the defaults missing in `area`. */
-async function waitForBackfill(
-  sw: Worker,
-  area: "sync" | "local",
-): Promise<void> {
-  await sw.evaluate(async (a) => {
-    const deadline = Date.now() + 10_000;
-    while ((await chrome.storage[a].get("css")).css === undefined) {
-      if (Date.now() > deadline) {
-        throw new Error(`The back-fill did not write css to ${a} in 10 s`);
-      }
-      // ast-grep-ignore: no-fixed-wait-in-e2e -- WHY: bounded polling loop that re-checks its condition on each iteration.
-      await new Promise((r) => void setTimeout(r, 50));
-    }
-  }, area);
-}
-
 /** Runs `use` with a Chromium that has the extension and a fresh profile. */
 async function withExtension(
   use: (context: BrowserContext) => Promise<void>,
@@ -69,7 +52,16 @@ async function withExtension(
   const sw =
     ctx.serviceWorkers()[0] ??
     (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
-  await waitForBackfill(sw, "sync");
+  await sw.evaluate(async () => {
+    const deadline = Date.now() + 10_000;
+    while ((await chrome.storage.sync.get("css")).css === undefined) {
+      if (Date.now() > deadline) {
+        throw new Error("onInstalled back-fill did not write css in 10 s");
+      }
+      // ast-grep-ignore: no-fixed-wait-in-e2e -- WHY: bounded polling loop that re-checks its condition on each iteration.
+      await new Promise((r) => void setTimeout(r, 50));
+    }
+  });
   await use(ctx);
   await ctx.close();
   rmSync(userDataDir, { recursive: true, force: true });
@@ -86,13 +78,7 @@ async function restoreItems(
   context: BrowserContext,
   initial: StoredItems,
 ): Promise<void> {
-  const sw = serviceWorkerOf(context);
-  const { local } = await storedItems(context);
-  // WHY: switching to the local area starts a back-fill there, which could otherwise write after the restore.
-  if (local._area === "chrome-local") await waitForBackfill(sw, "local");
-
-  await sw.evaluate(async (items) => {
-    // INVARIANT: sync comes first, as removing `_area` from local back-fills what is missing in sync.
+  await serviceWorkerOf(context).evaluate(async (items) => {
     for (const area of ["sync", "local"] as const) {
       const storage = chrome.storage[area];
       const saved = items[area];
