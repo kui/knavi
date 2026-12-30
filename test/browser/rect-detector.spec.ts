@@ -483,6 +483,18 @@ test.describe("overflow clipping", () => {
     }
   });
 
+  test("a link sticking out of a content-visibility: auto box is cropped at the box's edge", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <div style="position: absolute; left: 100px; top: 60px; width: 200px; height: 60px; content-visibility: auto">
+        <a href="#" style="position: absolute; left: -50px; top: 0; width: 120px; height: 30px"></a>
+      </div>`);
+    expect(await detect(page, "a")).toEqual([
+      near({ x: 100, y: 60, width: 70, height: 30 }),
+    ]);
+  });
+
   test("a fixed element outside its overflow: hidden parent has its whole box", async ({
     page,
   }) => {

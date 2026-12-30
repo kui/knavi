@@ -480,9 +480,12 @@ export function parseOverflowClipMargin(value: string): {
 }
 
 function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
-  return computedValue(style, "contain")
-    .split(/\s+/)
-    .some((v) => PAINT_CONTAINMENTS.has(v));
+  return (
+    computedValue(style, "contain")
+      .split(/\s+/)
+      .some((v) => PAINT_CONTAINMENTS.has(v)) ||
+    computedValue(style, "content-visibility") !== "visible"
+  );
 }
 
 function isSmallRect({ width, height }: Sizes) {
