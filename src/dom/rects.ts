@@ -92,25 +92,6 @@ export function unapplyTransform<
   };
 }
 
-/** The transform that does the same as `inner` followed by `outer`. */
-export function composeTransforms<
-  Inner extends CoordinateType,
-  Middle extends CoordinateType,
-  Outer extends CoordinateType,
->(
-  inner: TransformJSON<Inner, Middle>,
-  outer: TransformJSON<Middle, Outer>,
-): TransformJSON<Inner, Outer> {
-  return {
-    type: inner.type,
-    origin: outer.origin,
-    translateX: outer.translateX + inner.translateX * outer.scaleX,
-    translateY: outer.translateY + inner.translateY * outer.scaleY,
-    scaleX: inner.scaleX * outer.scaleX,
-    scaleY: inner.scaleY * outer.scaleY,
-  };
-}
-
 export function intersectionWithSameType<
   Type extends CoordinateType,
   Origin extends CoordinateType,
