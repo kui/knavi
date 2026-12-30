@@ -74,7 +74,7 @@ export interface RuntimeMessages {
       sessionId: SessionId;
       targetPath: string[];
       viewport: RectJSON<"actual-viewport", "root-viewport">;
-      offsets: CoordinatesJSON<"layout-viewport", "root-viewport">;
+      frameTransform: TransformJSON<"layout-viewport", "root-viewport">;
     };
     response: void;
   };

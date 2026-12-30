@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyTransform,
   bondIfIntersect,
   boundRects,
   intersection,
@@ -8,6 +9,7 @@ import {
   offsets,
   resize,
   reverse,
+  unapplyTransform,
 } from "../../src/dom/rects.js";
 
 // WHY: Node has no DOMRectReadOnly; the helpers only use fromRect and its edges.
@@ -89,6 +91,33 @@ void describe("reverse", () => {
       width: 30,
       height: 40,
     });
+  });
+});
+
+void describe("transforms", () => {
+  const frame: TransformJSON<"layout-viewport", "root-viewport"> = {
+    type: "layout-viewport",
+    origin: "root-viewport",
+    translateX: 100,
+    translateY: 200,
+    scaleX: 2,
+    scaleY: 0.5,
+  };
+  const rectInRoot: RectJSON<"element-border", "root-viewport"> = {
+    type: "element-border",
+    origin: "root-viewport",
+    x: 120,
+    y: 210,
+    width: 60,
+    height: 20,
+  };
+
+  void test("applyTransform scales a rect on each axis and then moves it", () => {
+    assert.deepEqual(applyTransform(rect, frame), rectInRoot);
+  });
+
+  void test("unapplyTransform is the inverse", () => {
+    assert.deepEqual(unapplyTransform(rectInRoot, frame), rect);
   });
 });
 

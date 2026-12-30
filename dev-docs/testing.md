@@ -119,9 +119,10 @@ replay it with `fc.assert`'s `seed` and `path` options.
 `test/e2e/generated-dom.spec.ts` hints small DOM trees built by fast-check from
 the parts in `test/e2e/generated-dom/dom.ts`: links, buttons, covers, clipping,
 scrolled and transformed containers, fixed and sticky elements, open shadow
-roots with and without slots, and same-origin iframes. It finds combinations
-that nobody wrote a fixture page for. `test/e2e/generated-dom/probe.ts` judges
-the hints with `elementFromPoint` in the page, and must not use code of `src/`:
+roots with and without slots, and same-origin iframes, plain and transformed.
+It finds combinations that nobody wrote a fixture page for.
+`test/e2e/generated-dom/probe.ts` judges the hints with `elementFromPoint` in
+the page, and must not use code of `src/`:
 every hint is on a target that can be pointed at there, no target has two hints,
 and every link or button that shows enough of itself has one. Whether a hinted
 target can be pointed at is judged without what a parent page draws over its

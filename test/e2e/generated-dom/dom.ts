@@ -21,18 +21,20 @@ interface Box {
   position: "absolute" | "relative" | "static" | "sticky" | "fixed";
 }
 
+type Transform = "none" | "translate(8px, 4px)" | "scale(0.5)" | "scale(2)";
+
 export type DomNode =
   | { kind: "link" | "link-with-child" | "button" | "cover"; box: Box }
   | {
       kind: "container";
       box: Box;
       overflow: "visible" | "hidden" | "clip" | "auto";
-      transform: "none" | "translate(8px, 4px)" | "scale(0.5)" | "scale(2)";
+      transform: Transform;
       scroll: { x: number; y: number };
       children: DomNode[];
     }
   | { kind: "shadow"; box: Box; slotted: boolean; children: DomNode[] }
-  | { kind: "iframe"; box: Box; children: DomNode[] };
+  | { kind: "iframe"; box: Box; transform: Transform; children: DomNode[] };
 
 /* WHY: multiples of 4 keep every edge on a multiple of half a pixel under two
    nested scale(0.5), so the checks need no rounding rules of their own. */
@@ -69,6 +71,14 @@ const containerBox: fc.Arbitrary<Box> = fc.record({
   position,
 });
 
+const transform: fc.Arbitrary<Transform> = fc.constantFrom(
+  "none",
+  "none",
+  "translate(8px, 4px)",
+  "scale(0.5)",
+  "scale(2)",
+);
+
 const { children } = fc.letrec<{ node: DomNode; children: DomNode[] }>(
   (tie) => ({
     children: fc.array(tie("node"), {
@@ -97,13 +107,7 @@ const { children } = fc.letrec<{ node: DomNode; children: DomNode[] }>(
           kind: fc.constant("container" as const),
           box: containerBox,
           overflow: fc.constantFrom("visible", "hidden", "clip", "auto"),
-          transform: fc.constantFrom(
-            "none",
-            "none",
-            "translate(8px, 4px)",
-            "scale(0.5)",
-            "scale(2)",
-          ),
+          transform,
           scroll: fc.record({ x: px(0, 40), y: px(0, 40) }),
           children: tie("children"),
         }),
@@ -122,6 +126,7 @@ const { children } = fc.letrec<{ node: DomNode; children: DomNode[] }>(
         arbitrary: fc.record({
           kind: fc.constant("iframe" as const),
           box: containerBox,
+          transform,
           children: tie("children"),
         }),
         weight: 2,
@@ -138,12 +143,6 @@ export function hasFixed(nodes: DomNode[]): boolean {
     (n) =>
       n.box.position === "fixed" ||
       (n.kind !== "iframe" && "children" in n && hasFixed(n.children)),
-  );
-}
-
-function hasIframe(nodes: DomNode[]): boolean {
-  return nodes.some(
-    (n) => n.kind === "iframe" || ("children" in n && hasIframe(n.children)),
   );
 }
 
@@ -195,16 +194,11 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
     case "cover":
       return `<div style="${style}; background: silver"></div>`;
     case "container": {
-      // WHY: hints in a scaled iframe are misplaced (https://github.com/kui/knavi/issues/333).
-      const transform =
-        node.transform.startsWith("scale") && hasIframe(node.children)
-          ? "none"
-          : node.transform;
-      const transformed = context.transformed || transform !== "none";
+      const transformed = context.transformed || node.transform !== "none";
       const { x, y } = node.scroll;
       return (
         `<div ${part} ${SCROLL_ATTRIBUTE}="${x},${y}" style="${style}; ` +
-        `overflow: ${node.overflow}; transform: ${transform}">` +
+        `overflow: ${node.overflow}; transform: ${node.transform}">` +
         `${toHtml(node.children, { ...context, transformed })}</div>`
       );
     }
@@ -216,7 +210,10 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
     }
     case "iframe": {
       const content = toHtml(node.children, { ...context, transformed: false });
-      return iframe(`${part} style="${style}; border: 0"`, content);
+      return iframe(
+        `${part} style="${style}; border: 0; transform: ${node.transform}"`,
+        content,
+      );
     }
   }
 }

@@ -2,11 +2,23 @@ import { ActionFinder } from "./action-handlers";
 import { CachedFetcher } from "../lib/cache";
 import { sendToRuntime } from "../lib/chrome-messages";
 import type { SessionId } from "../lib/chrome-messages";
-import { getClientRects, getContentRects, listAll } from "../dom/elements";
+import {
+  getBorderTransform,
+  getClientRects,
+  getContentRects,
+  listAll,
+} from "../dom/elements";
 import { flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { RectDetector } from "./rect-detector";
-import { bondIfIntersect, intersection, offsets, reverse } from "../dom/rects";
+import {
+  applyTransform,
+  bondIfIntersect,
+  intersection,
+  offsets,
+  reverse,
+  unapplyTransform,
+} from "../dom/rects";
 import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
 import type { FramePath } from "./frame-path";
@@ -28,7 +40,7 @@ interface AggregationContext {
   sessionId: SessionId;
   frameId: number;
   currentViewport: RectJSON<"actual-viewport", "root-viewport">;
-  frameOffsets: CoordinatesJSON<"layout-viewport", "root-viewport">;
+  frameTransform: TransformJSON<"layout-viewport", "root-viewport">;
   clientRectsFetcher: CachedFetcher<
     Element,
     RectJSON<"element-border", "layout-viewport">[]
@@ -45,16 +57,16 @@ export class RectAggregatorContentAll {
     sessionId,
     frameId,
     currentViewport,
-    frameOffsets,
+    frameTransform,
   }: Pick<
     AggregationContext,
-    "sessionId" | "frameId" | "currentViewport" | "frameOffsets"
+    "sessionId" | "frameId" | "currentViewport" | "frameTransform"
   >) {
     console.debug(
       "AllRectsRequest currentViewport=",
       currentViewport,
-      "frameOffsets=",
-      frameOffsets,
+      "frameTransform=",
+      frameTransform,
       "location=",
       location.href,
     );
@@ -63,7 +75,7 @@ export class RectAggregatorContentAll {
       sessionId,
       frameId,
       currentViewport,
-      frameOffsets,
+      frameTransform,
       clientRectsFetcher: new CachedFetcher((e: Element) => getClientRects(e)),
       styleFetcher: new CachedFetcher((e: Element) => e.computedStyleMap()),
     };
@@ -90,12 +102,12 @@ export class RectAggregatorContentAll {
   private async aggregateRects({
     frameId,
     currentViewport,
-    frameOffsets,
+    frameTransform,
     clientRectsFetcher,
     styleFetcher,
   }: AggregationContext): Promise<ElementProfile[]> {
     const actualViewport: RectJSON<"actual-viewport", "layout-viewport"> =
-      offsets(currentViewport, frameOffsets);
+      unapplyTransform(currentViewport, frameTransform);
     const additionalSelectors = await settingsClient.matchAdditionalSelectors(
       location.href,
     );
@@ -128,7 +140,12 @@ export class RectAggregatorContentAll {
           {
             id: { index, frameId },
             element,
-            rects: rects.map((r) => offsets(r, reverse(currentViewport))),
+            rects: rects.map((r) =>
+              applyTransform(
+                offsets(r, reverse(actualViewport)),
+                frameTransform,
+              ),
+            ),
             ...action,
           },
         ];
@@ -145,7 +162,7 @@ export class RectAggregatorContentAll {
     childPath: string[] | undefined,
     {
       sessionId,
-      frameOffsets,
+      frameTransform,
       clientRectsFetcher,
       styleFetcher,
     }: AggregationContext,
@@ -162,26 +179,40 @@ export class RectAggregatorContentAll {
       return;
     }
 
+    const [borderRect] = clientRectsFetcher.get(frame);
     const [contentRect] = getContentRects(
       frame,
       clientRectsFetcher.get(frame),
       styleFetcher.get(frame),
-    ).map((r) => offsets(r, reverse(frameOffsets)));
-    if (!contentRect) {
+    );
+    if (!borderRect || !contentRect) {
       console.warn("No content rects", frame);
       return;
     }
-    const iframeViewport = intersection("actual-viewport", rect, contentRect);
+    const contentRectInRoot = applyTransform(contentRect, frameTransform);
+    const iframeViewport = intersection(
+      "actual-viewport",
+      rect,
+      contentRectInRoot,
+    );
     if (!iframeViewport) {
-      console.debug("No viewport", rect, contentRect);
+      console.debug("No viewport", rect, contentRectInRoot);
       return;
     }
+    const { scaleX, scaleY } = getBorderTransform(frame, borderRect);
 
     sendToRuntime("AllRectsRequest", {
       sessionId,
       targetPath: childPath,
       viewport: iframeViewport,
-      offsets: { ...contentRect, type: "layout-viewport" },
+      frameTransform: {
+        type: "layout-viewport",
+        origin: "root-viewport",
+        translateX: contentRectInRoot.x,
+        translateY: contentRectInRoot.y,
+        scaleX: scaleX * frameTransform.scaleX,
+        scaleY: scaleY * frameTransform.scaleY,
+      },
     }).catch(printError);
   }
 

@@ -35,7 +35,14 @@ export class RectAggregatorClient {
         y: 0,
         ...vp.layout.sizes(),
       },
-      offsets: { type: "layout-viewport", origin: "root-viewport", x: 0, y: 0 },
+      frameTransform: {
+        type: "layout-viewport",
+        origin: "root-viewport",
+        translateX: 0,
+        translateY: 0,
+        scaleX: 1,
+        scaleY: 1,
+      },
     }).catch(printError);
 
     for await (const rects of dequeue) {
