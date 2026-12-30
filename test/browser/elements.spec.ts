@@ -330,6 +330,16 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
     ).toBe("Blur");
   });
 
+  test("is contained in its ancestors when it is a form with an input named parentNode", async ({
+    page,
+  }) => {
+    await moveFromIframe(
+      page,
+      '<form id="moved"><input name="parentNode"><span id="span"></span></form>',
+    );
+    expect(await contains(page, documentNode, element("span"))).toBe(true);
+  });
+
   test("is not editable when ARIA says it is read-only", async ({ page }) => {
     await moveFromIframe(page, '<input id="moved" aria-readonly="true">');
     const elements = await loadModule(page, "dom/elements");
@@ -338,5 +348,202 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
         .locator("#moved")
         .evaluate((e, m) => m.isEditable(e), elements),
     ).toBe(false);
+  });
+});
+
+test.describe("hinting an element of a link in a rich text editor", () => {
+  async function actionOf(page: Page, html: string) {
+    await page.setContent(
+      `<div contenteditable><a id="link" href="#">${html}</a></div>`,
+    );
+    const handlers = await loadModule(page, "content-all/action-handlers");
+    const cache = await loadModule(page, "lib/cache");
+    return page.locator("#t").evaluate(
+      (e, { m, c }) => {
+        const styles = new c.CachedFetcher((x: Element) =>
+          x.computedStyleMap(),
+        );
+        const action = new m.ActionFinder([], styles).find(e);
+        return [action?.descriptions.short, action?.actualTarget?.id];
+      },
+      { m: handlers, c: cache },
+    );
+  }
+
+  test("clicks the link for its text", async ({ page }) => {
+    expect(await actionOf(page, '<b id="t">text</b>')).toEqual([
+      "Click",
+      "link",
+    ]);
+  });
+
+  test("edits a text area that is not part of the edited content", async ({
+    page,
+  }) => {
+    expect(
+      await actionOf(
+        page,
+        '<textarea id="t" contenteditable="false"></textarea>',
+      ),
+    ).toEqual(["Edit", undefined]);
+  });
+});
+
+test.describe("a form with a control named after a DOM property", () => {
+  /** Forms that detection reads in different ways, each with a control named `NAME`. */
+  const FORMS = (() => {
+    const control =
+      '<button name="NAME" style="position: absolute; left: 150px; top: 5px; width: 30px; height: 20px"></button>';
+    const link =
+      '<a href="#" style="position: absolute; left: 150px; top: 40px; width: 90px; height: 20px"></a>';
+    const forms = [
+      `<form tabindex="0" style="border: 3px solid; overflow: hidden">${control}${link}</form>`,
+      `<form style="overflow: hidden auto">${control}<p style="height: 500px"></p></form>`,
+      `<form style="overflow: auto hidden">${control}<p style="width: 500px"></p></form>`,
+      `<form style="overflow: clip; overflow-clip-margin: border-box 10px; border: 5px solid">${control}${link}</form>`,
+      `<form contenteditable>text${control}</form>`,
+      `<form role="button">text${control}</form>`,
+      `<div style="overflow: hidden"><form style="position: absolute; left: -20px; width: 180px; height: 90px; cursor: pointer">text${control}</form></div>`,
+      `<div style="overflow: hidden"><form style="cursor: pointer; width: 250px; height: 90px">text<button name="NAME" style="cursor: inherit">text</button></form></div>`,
+      `<div tabindex="0" style="pointer-events: none"><form>text${control}</form></div>`,
+      `<div tabindex="0" style="pointer-events: none"><form>text${control}<b style="pointer-events: auto">text</b></form></div>`,
+      `<a href="#"><form>${control}<div contenteditable>text</div></form></a>`,
+      `<div><template shadowrootmode="open"><button><slot></slot></button></template><form>${control}<span>text</span></form></div>`,
+      `<a href="#"><form contenteditable>text${control}</form></a>`,
+      `<div><template shadowrootmode="open"><form role="button">text${control}</form></template></div>`,
+      `<div><form>${control}<a href="#" style="position: fixed; bottom: 0; right: 0">text</a></form></div>`,
+    ];
+    return forms
+      .map((html, i) => {
+        const [left, top] = [(i % 4) * 300, Math.floor(i / 4) * 150];
+        return html.replace(
+          /^<(\w+)(.*?)(?: style="(.*?)")?>/,
+          `<$1$2 style="position: absolute; left: ${left}px; top: ${top}px; width: 200px; height: 100px; $3">`,
+        );
+      })
+      .join("");
+  })();
+
+  /** What detection finds in the forms for each name, or the error it throws. */
+  async function hintsByName(page: Page, names: string[]) {
+    await page.setContent("<!doctype html><body>");
+    const modules = {
+      elements: await loadModule(page, "dom/elements"),
+      cache: await loadModule(page, "lib/cache"),
+      actions: await loadModule(page, "content-all/action-handlers"),
+      detection: await loadModule(page, "content-all/rect-detector"),
+      folding: await loadModule(page, "content-all/container-fold"),
+      dedupe: await loadModule(page, "content-all/hint-dedupe"),
+    };
+    return page.evaluate(
+      ({ m, forms, allNames }) => {
+        const hintsNow = () => {
+          const styles = new m.cache.CachedFetcher(
+            m.elements.computedStyleMapOf,
+          );
+          const detector = new m.detection.RectDetector(
+            {
+              type: "actual-viewport",
+              origin: "layout-viewport",
+              x: 0,
+              y: 0,
+              width: innerWidth,
+              height: innerHeight,
+            },
+            new m.cache.CachedFetcher(m.elements.getClientRects),
+            styles,
+          );
+          const finder = new m.actions.ActionFinder(["b"], styles);
+          const all = [...m.elements.listAll()];
+          const found = all.flatMap((e) => {
+            if (!detector.mayDetect(e)) return [];
+            const action = finder.find(e);
+            const rects = detector
+              .detect(e)
+              .map((r) => ({ ...r, origin: "root-viewport" as const }));
+            return action && rects.length > 0
+              ? [{ element: e, rects, ...action }]
+              : [];
+          });
+          const targets = m.folding.foldTargets(found);
+          const kept = new Set(m.dedupe.dropDuplicateHints(found));
+          return found.map((c) => ({
+            element: all.indexOf(c.element),
+            target: all.indexOf(targets.get(c) ?? c.element),
+            action: c.descriptions.short,
+            kept: kept.has(c),
+            rects: c.rects,
+          }));
+        };
+        return allNames.map((name) => {
+          document.body.setHTMLUnsafe(forms.replaceAll("NAME", name));
+          try {
+            return { name, hints: hintsNow() };
+          } catch (e) {
+            return { name, error: String(e) };
+          }
+        });
+      },
+      { m: modules, forms: FORMS, allNames: names },
+    );
+  }
+
+  async function namesThatChangeHints(page: Page, names: string[]) {
+    const [plain, ...results] = await hintsByName(page, ["plain", ...names]);
+    expect(plain?.hints?.length).toBeGreaterThan(FORMS.split("<form").length);
+    const expected = JSON.stringify(plain?.hints);
+    return results.filter((r) => JSON.stringify(r.hints) !== expected);
+  }
+
+  // WHY: each of these made detection loop forever, which a test of all names could only report as a timeout.
+  for (const name of ["parentNode", "parentElement", "assignedSlot"]) {
+    test(`named ${name} has the same hints as any form`, async ({ page }) => {
+      expect(await namesThatChangeHints(page, [name])).toEqual([]);
+    });
+  }
+
+  test("named after any property has the same hints as any form", async ({
+    page,
+  }) => {
+    const names = await page.evaluate(() => {
+      const found = new Set<string>();
+      for (const { prototype } of [HTMLFormElement, HTMLInputElement, Document])
+        for (
+          let p: unknown = prototype;
+          p instanceof Object;
+          p = Object.getPrototypeOf(p)
+        )
+          for (const name of Object.getOwnPropertyNames(p)) found.add(name);
+      return [...found].filter((name) => !name.startsWith("on"));
+    });
+    expect(names).toContain("shadowRoot");
+    expect(await namesThatChangeHints(page, names)).toEqual([]);
+  });
+
+  test("has its own parents", async ({ page }) => {
+    await page.setContent('<form><input name="parentElement"></form>');
+    const elements = await loadModule(page, "dom/elements");
+    expect(
+      await page.evaluate(
+        (m) =>
+          [...document.forms].flatMap((form) =>
+            Array.from(m.traverseParent(form), (p) => p.localName),
+          ),
+        elements,
+      ),
+    ).toEqual(["body", "html"]);
+  });
+
+  test("has its own rect", async ({ page }) => {
+    await page.setContent(
+      '<form style="position: absolute; left: 40px; top: 30px; width: 20px; height: 10px"><input name="getBoundingClientRect"></form>',
+    );
+    const elements = await loadModule(page, "dom/elements");
+    // WHY: not a locator, because Playwright reads the replaced property too.
+    const rect = await page.evaluate(
+      (m) => [...document.forms].map(m.getBoundingClientRect),
+      elements,
+    );
+    expect(rect).toMatchObject([{ x: 40, y: 30, width: 20, height: 10 }]);
   });
 });

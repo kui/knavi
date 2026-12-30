@@ -1,3 +1,5 @@
+import { pristine } from "./pristine";
+
 /* WHY: clicking anywhere in a label activates its control, so hint detection
  * treats a label as part of its control. Most rules apply this to every
  * labelable element, because they act when the control is visible or already
@@ -7,7 +9,7 @@
  * a click that only focuses it looks like nothing happened. */
 
 export function labelsOf(element: Element): HTMLLabelElement[] {
-  const { labels } = element as Partial<HTMLInputElement>;
+  const { labels } = pristine(element) as Partial<HTMLInputElement>;
   return labels ? [...labels] : [];
 }
 

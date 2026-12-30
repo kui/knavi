@@ -3,6 +3,7 @@ import { CachedFetcher } from "../lib/cache";
 import { sendToRuntime } from "../lib/chrome-messages";
 import type { SessionId } from "../lib/chrome-messages";
 import {
+  computedStyleMapOf,
   getBorderTransform,
   getClientRects,
   getContentRects,
@@ -77,7 +78,7 @@ export class RectAggregatorContentAll {
       currentViewport,
       frameTransform,
       clientRectsFetcher: new CachedFetcher((e: Element) => getClientRects(e)),
-      styleFetcher: new CachedFetcher((e: Element) => e.computedStyleMap()),
+      styleFetcher: new CachedFetcher((e: Element) => computedStyleMapOf(e)),
     };
 
     console.time("aggregateRects");

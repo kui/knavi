@@ -1,8 +1,14 @@
 import { map } from "../lib/iters";
+import { isForm, pristine } from "./pristine";
 import { applyTransform, resize } from "./rects";
-import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
+import { assignedSlotOf, isElement, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
+
+/** `element.computedStyleMap()` that also works on a form with a control of that name. */
+export function computedStyleMapOf(element: Element): StylePropertyMapReadOnly {
+  return pristine(element).computedStyleMap();
+}
 
 /** The computed value of `property`, which the browser must support. */
 export function computedValue(
@@ -14,10 +20,8 @@ export function computedValue(
   return value.toString();
 }
 
-export function isScrollable(
-  element: Element,
-  style: StylePropertyMapReadOnly,
-) {
+export function isScrollable(target: Element, style: StylePropertyMapReadOnly) {
+  const element = pristine(target);
   if (
     element.scrollHeight - element.clientHeight > 10 &&
     ["auto", "scroll"].includes(computedValue(style, "overflow-y"))
@@ -44,11 +48,6 @@ const NON_TEXT_INPUT_TYPES = new Set([
   "range",
 ]);
 
-// WHY: `instanceof` is false for an element the page moved here from another frame.
-function isElement(target: EventTarget): target is Element {
-  return "getAttribute" in target;
-}
-
 export function isEditable(element: EventTarget) {
   if (element instanceof HTMLInputElement)
     return (
@@ -61,7 +60,8 @@ export function isEditable(element: EventTarget) {
   if (
     "selectionStart" in element &&
     element.selectionStart !== undefined &&
-    element.selectionStart !== null
+    element.selectionStart !== null &&
+    !isForm(element)
   ) {
     // WHY: custom elements exposing the selection API
     if ("disabled" in element && Boolean(element.disabled)) return false;
@@ -74,17 +74,22 @@ export function isEditable(element: EventTarget) {
       return false;
     return true;
   }
-  return "isContentEditable" in element && Boolean(element.isContentEditable);
+  // WHY: this runs for every element, so pristine() is called only for the few that seem to be editable.
+  return (
+    "isContentEditable" in element &&
+    Boolean(element.isContentEditable) &&
+    Boolean(pristine(element).isContentEditable)
+  );
 }
 
 export function* traverseParent(
   element: Element,
   includeSelf = false,
 ): Generator<Element> {
-  let p = includeSelf ? element : element.parentElement;
+  let p = includeSelf ? element : pristine(element).parentElement;
   while (p) {
     yield p;
-    p = p.parentElement;
+    p = pristine(p).parentElement;
   }
 }
 
@@ -104,7 +109,8 @@ export function* traverseComposedParent(
   }
 }
 
-function composedParent(element: Element): Element | null {
+/** The parent of `element` in the flat tree, as `traverseComposedParent()` walks it. */
+export function composedParent(element: Element): Element | null {
   const parent = flatParent(element);
   const p = parent instanceof ShadowRoot ? parent.host : parent;
   return p instanceof Element ? p : null;
@@ -125,9 +131,8 @@ export function containsComposed(ancestor: Node, node: Node | null): boolean {
 
 function flatParent(node: Node): Node | null {
   if (node instanceof ShadowRoot) return node.host;
-  const slot = assignedSlotOf(node);
-  if (slot) return slot;
-  return node.parentNode;
+  const { parentNode } = pristine(node);
+  return assignedSlotOf(node, parentNode) ?? parentNode;
 }
 
 export function* traverseFirstChild(
@@ -184,7 +189,7 @@ export function getClientCoordinates(
 export function getBoundingClientRect(
   element: Element,
 ): RectJSON<"element-border", "layout-viewport"> {
-  const { x, y, width, height } = element.getBoundingClientRect();
+  const { x, y, width, height } = pristine(element).getBoundingClientRect();
   return {
     type: "element-border",
     origin: "layout-viewport",
@@ -218,7 +223,7 @@ export function getClientRects(
 ): RectJSON<"element-border", "layout-viewport">[] {
   return [
     ...map(
-      element.getClientRects(),
+      pristine(element).getClientRects(),
       ({
         x,
         y,
