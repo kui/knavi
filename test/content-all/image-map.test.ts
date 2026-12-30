@@ -78,11 +78,25 @@ void describe("getAreaRects", () => {
     assert.deepEqual(warnings, []);
   });
 
-  void test("a poly area is the bounding box of its points", (t) => {
-    const { rects, warnings } = rectsOf(t, "poly", "40,30,90,10,70,100,20,60");
-    assert.deepEqual(rects, [box(120, 210, 70, 90)]);
-    assert.deepEqual(warnings, []);
-  });
+  // WHY: each axis needs a case where the other's values reach beyond it, or mixing the two passes.
+  for (const { spread, coords, expected } of [
+    {
+      spread: "taller than wide",
+      coords: "40,30,90,10,70,100,20,60",
+      expected: box(120, 210, 70, 90),
+    },
+    {
+      spread: "wider than tall",
+      coords: "10,50,200,70,90,90",
+      expected: box(110, 250, 190, 40),
+    },
+  ]) {
+    void test(`a poly area ${spread} is the bounding box of its points`, (t) => {
+      const { rects, warnings } = rectsOf(t, "poly", coords);
+      assert.deepEqual(rects, [expected]);
+      assert.deepEqual(warnings, []);
+    });
+  }
 
   for (const [shape, coords] of [
     ["rect", "10,20,50"],
