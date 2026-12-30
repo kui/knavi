@@ -1,0 +1,101 @@
+import { traverseParent } from "../dom/elements";
+import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
+import { filter, first } from "../lib/iters";
+import { intersection } from "../dom/rects";
+
+export function imagesOfArea(element: HTMLAreaElement): Element[] {
+  const map = first(
+    filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
+  );
+  if (!(map instanceof HTMLMapElement)) return [];
+  const root = map.getRootNode();
+  if (!isDocumentOrShadowRoot(root)) return [];
+  return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
+}
+
+// WHY: the warnings below print `area`, so pass the <area> itself to tell which element is wrong.
+type AreaGeometry = Pick<HTMLAreaElement, "shape" | "coords">;
+
+export function getAreaRects(
+  area: AreaGeometry,
+  imgRect: RectJSON<"element-border", "layout-viewport">,
+): RectJSON<"element-border", "layout-viewport">[] {
+  // WHY: an area is clickable only on its image; sampling points beyond it could miss the image and drop the hint.
+  return shapeRects(area, imgRect).flatMap(
+    (rect) => intersection("element-border", rect, imgRect) ?? [],
+  );
+}
+
+function invalidCoords(area: AreaGeometry): [] {
+  console.warn("Invalid coords", area);
+  return [];
+}
+
+function shapeRects(
+  area: AreaGeometry,
+  imgRect: RectJSON<"element-border", "layout-viewport">,
+): RectJSON<"element-border", "layout-viewport">[] {
+  if (area.shape === "default") return [imgRect];
+
+  const coords = area.coords.split(",").map((c) => parseInt(c, 10));
+  if (coords.some((c) => !(c >= 0))) return invalidCoords(area);
+
+  if (area.shape === "circle") {
+    const [x, y, r] = coords;
+    if (x === undefined || y === undefined || r === undefined)
+      return invalidCoords(area);
+    // WHY: the inscribed square, not the bounding one, so that all of the rect is on the circle.
+    const d = r / Math.sqrt(2);
+    return [
+      {
+        type: "element-border",
+        origin: "layout-viewport",
+        x: x - d + imgRect.x,
+        y: y - d + imgRect.y,
+        width: 2 * d,
+        height: 2 * d,
+      },
+    ];
+  }
+  if (area.shape === "rect") {
+    const [x1, y1, x2, y2] = coords;
+    if (
+      x1 === undefined ||
+      y1 === undefined ||
+      x2 === undefined ||
+      y2 === undefined
+    )
+      return invalidCoords(area);
+    return [
+      {
+        type: "element-border",
+        origin: "layout-viewport",
+        x: x1 + imgRect.x,
+        y: y1 + imgRect.y,
+        width: x2 - x1,
+        height: y2 - y1,
+      },
+    ];
+  }
+  if (area.shape === "poly") {
+    const xs = coords.filter((_, i) => i % 2 === 0);
+    const ys = coords.filter((_, i) => i % 2 === 1);
+    const top = Math.min(...ys) + imgRect.y;
+    const bottom = Math.max(...ys) + imgRect.y;
+    const left = Math.min(...xs) + imgRect.x;
+    const right = Math.max(...xs) + imgRect.x;
+    return [
+      {
+        type: "element-border",
+        origin: "layout-viewport",
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+      },
+    ];
+  }
+
+  console.warn("Unknown shape", area);
+  return [imgRect];
+}

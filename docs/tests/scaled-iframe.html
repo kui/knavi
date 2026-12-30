@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>scaled iframe</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+  .place {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+  iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+  }
+</style>
+
+<div class="place" style="left: 50px; top: 40px; transform: scale(2)">
+  <iframe
+    style="width: 100px; height: 80px"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
+
+<div class="place" style="left: 300px; top: 40px; transform: scale(0.5)">
+  <iframe
+    style="width: 400px; height: 200px"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a><a href='#' style='position: absolute; left: 300px; top: 150px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
+
+<div class="place" style="left: 550px; top: 40px; transform: scale(2, 0.5)">
+  <iframe
+    style="width: 100px; height: 160px"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
+
+<!-- WHY: the second link is at the far corner, which is outside of the frame's
+     viewport if the size of the content area is not scaled right. -->
+<iframe
+  class="place"
+  style="
+    left: 50px;
+    top: 240px;
+    width: 100px;
+    height: 80px;
+    border: solid silver;
+    border-width: 6px 0 0 10px;
+    padding: 5px 0 0 15px;
+    transform: scale(2);
+  "
+  srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a><a href='#' style='position: absolute; left: 80px; top: 60px; width: 20px; height: 20px; background: gold'></a>"
+></iframe>
+
+<iframe
+  class="place"
+  style="
+    left: 400px;
+    top: 240px;
+    width: 200px;
+    height: 120px;
+    transform: scale(2);
+  "
+  srcdoc="<!doctype html><iframe style='position: absolute; left: 10px; top: 20px; width: 60px; height: 40px; border: 0; transform: scale(1.5); transform-origin: 0 0' srcdoc='<!doctype html><a href=&quot;#&quot; style=&quot;position: absolute; left: 10px; top: 10px; width: 30px; height: 15px; background: gold&quot;></a>'></iframe>"
+></iframe>
+
+<div class="place" style="left: 50px; top: 480px">
+  <iframe
+    style="width: 100px; height: 80px; zoom: 2"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>

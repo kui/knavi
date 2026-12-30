@@ -24,7 +24,7 @@ export const router = Router.newRuntimeInstance()
 
   .add(
     "AllRectsRequest",
-    async ({ sessionId, targetPath, viewport, offsets }, sender) => {
+    async ({ sessionId, targetPath, viewport, frameTransform }, sender) => {
       const tabId = requireTabId(sender);
       const frameId = await framePaths.lookup(tabId, sessionId, targetPath);
       if (frameId === undefined) {
@@ -34,7 +34,7 @@ export const router = Router.newRuntimeInstance()
       await sendToTab(
         tabId,
         "AllRectsRequest",
-        { sessionId, targetPath, viewport, offsets, frameId },
+        { sessionId, targetPath, viewport, frameTransform, frameId },
         { frameId },
       );
     },
