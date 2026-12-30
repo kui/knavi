@@ -193,6 +193,27 @@ Some conditions never change the result, such as one that only saves time, so no
 test can fail. List them in the pull request too, with the reason, and give a
 measurement for a speedup.
 
+## The browser shared by E2E tests
+
+Launching Chromium with the extension took most of the time of the E2E tests, so
+the tests that use `test` from `test/e2e/fixtures.ts` share one browser per
+Playwright worker. After each test, the fixture closes the pages that the test
+opened and restores `chrome.storage.sync` and `chrome.storage.local`, so a test
+does not have to undo its settings. `test/e2e/shared-browser.spec.ts` checks
+this. After a failed test, Playwright starts a new worker and with it a new
+browser.
+
+Nothing else is reset. When writing a test:
+
+- Set routes, init scripts and listeners on `page`, not on `context`.
+- Use `ownBrowserTest` instead of `test` for a test that needs a fresh profile,
+  or that changes anything else that outlives its pages: listeners or globals in
+  the service worker, cookies, permissions, or `localStorage`. It launches a
+  browser for that test only, which adds about half a second.
+- Chromium accepts fewer than 120 writes a minute to `chrome.storage.sync`, and
+  counts writes that change nothing. All the tests of a worker share that limit,
+  and `setSettings()` fails beyond it. Pass all the settings in one call.
+
 ## Waiting in Playwright tests
 
 Never sleep for a fixed time in `test/browser/` or `test/e2e/`; the

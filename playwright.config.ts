@@ -18,7 +18,7 @@ export default defineConfig({
   failOnFlakyTests: isCI,
   use: {
     baseURL: `http://127.0.0.1:${port}/tests/`,
-    // WHY: extension tests require a persistent context, set up per fixture.
+    // WHY: extension tests require a persistent context, set up in test/e2e/fixtures.ts.
   },
   projects: [
     {

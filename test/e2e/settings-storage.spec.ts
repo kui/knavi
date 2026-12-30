@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import {
   test,
+  ownBrowserTest,
   expect,
   gotoTest,
   setSettings,
@@ -106,45 +107,46 @@ async function waitForSettingsReload(
 }
 
 test.describe("settings read directly from storage", () => {
-  test("a page load sends no runtime message, and hinting sends no settings message", async ({
-    context,
-    page,
-  }) => {
-    const sw = serviceWorkerOf(context);
-    await sw.evaluate(() => {
-      const types: string[] = [];
-      self.messageTypes = types;
-      chrome.runtime.onMessage.addListener((m: { "@type"?: string }) => {
-        types.push(String(m["@type"]));
+  // WHY: the listener it adds to the service worker cannot be reset.
+  ownBrowserTest(
+    "a page load sends no runtime message, and hinting sends no settings message",
+    async ({ context, page }) => {
+      const sw = serviceWorkerOf(context);
+      await sw.evaluate(() => {
+        const types: string[] = [];
+        self.messageTypes = types;
+        chrome.runtime.onMessage.addListener((m: { "@type"?: string }) => {
+          types.push(String(m["@type"]));
+        });
       });
-    });
-    const readSeen = async () => {
-      const seen = await sw.evaluate(() => self.messageTypes);
-      // WHY: the spy lives on this worker instance; fail loudly if it was lost.
-      if (!Array.isArray(seen)) throw new Error("message spy was lost");
-      return seen;
-    };
+      const readSeen = async () => {
+        const seen = await sw.evaluate(() => self.messageTypes);
+        // WHY: the spy lives on this worker instance; fail loudly if it was lost.
+        if (!Array.isArray(seen)) throw new Error("message spy was lost");
+        return seen;
+      };
 
-    // WHY: a page with nested iframes, so that the child frames' startup is covered too.
-    await gotoTest(page, "iframe.html");
-    expect(page.frames()).toHaveLength(3);
+      // WHY: a page with nested iframes, so that the child frames' startup is covered too.
+      await gotoTest(page, "iframe.html");
+      expect(page.frames()).toHaveLength(3);
 
-    /* WHY: showing hints needs content-root's settings, which load
-       independently of content-all's `knaviReady`, so a settings message from
-       content-root would have been sent by now. All 8 hints, as in
-       iframe-hint.spec.ts, prove the child frames heard the session and
-       reported their paths. */
-    await attachHints(page);
-    await expect(page.locator(".hint")).toHaveCount(8, { timeout: 5_000 });
-    await page.keyboard.up("Space");
-    const seen = await readSeen();
-    // WHY: positive control: proves the spy receives the content scripts' messages.
-    expect(seen).toContain("AttachHints");
-    expect(seen.slice(0, seen.indexOf("AttachHints"))).toEqual([]);
-    expect(
-      seen.filter((t) => ["GetSettings", "MatchBlacklist"].includes(t)),
-    ).toEqual([]);
-  });
+      /* WHY: showing hints needs content-root's settings, which load
+         independently of content-all's `knaviReady`, so a settings message from
+         content-root would have been sent by now. All 8 hints, as in
+         iframe-hint.spec.ts, prove the child frames heard the session and
+         reported their paths. */
+      await attachHints(page);
+      await expect(page.locator(".hint")).toHaveCount(8, { timeout: 5_000 });
+      await page.keyboard.up("Space");
+      const seen = await readSeen();
+      // WHY: positive control: proves the spy receives the content scripts' messages.
+      expect(seen).toContain("AttachHints");
+      expect(seen.slice(0, seen.indexOf("AttachHints"))).toEqual([]);
+      expect(
+        seen.filter((t) => ["GetSettings", "MatchBlacklist"].includes(t)),
+      ).toEqual([]);
+    },
+  );
 
   test("blacklist applies on load and its removal takes effect without reloading", async ({
     baseURL,

@@ -17,47 +17,138 @@ const BUILD = path.join(
   "../../build",
 );
 
+type StoredItems = Record<"sync" | "local", Record<string, unknown>>;
+
+interface SharedBrowser {
+  context: BrowserContext;
+  initialPages: Page[];
+  initialItems: StoredItems;
+}
+
 interface Fixtures {
   context: BrowserContext;
   page: Page;
 }
 
-export const test = base.extend<Fixtures>({
-  // eslint-disable-next-line no-empty-pattern
-  context: async ({}, use) => {
-    const userDataDir = mkdtempSync(path.join(tmpdir(), "knavi-e2e-"));
-    const ctx = await chromium.launchPersistentContext(userDataDir, {
-      // HACK: headless: true sets the old --headless flag which blocks extensions, so pass --headless=new directly instead so extensions (and the service worker) work.
-      headless: false,
-      args: [
-        "--headless=new",
-        `--disable-extensions-except=${BUILD}`,
-        `--load-extension=${BUILD}`,
-      ],
-    });
-    // WHY: wait for the service worker to start (confirms extension is loaded).
-    const sw =
-      ctx.serviceWorkers()[0] ??
-      (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
-    await sw.evaluate(async () => {
-      const deadline = Date.now() + 10_000;
-      while ((await chrome.storage.sync.get("css")).css === undefined) {
-        if (Date.now() > deadline) {
-          throw new Error("onInstalled back-fill did not write css in 10 s");
-        }
-        // ast-grep-ignore: no-fixed-wait-in-e2e -- WHY: bounded polling loop that re-checks its condition on each iteration.
-        await new Promise((r) => void setTimeout(r, 50));
+interface WorkerFixtures {
+  sharedBrowser: SharedBrowser;
+}
+
+/** Waits until the background has written the defaults missing in `area`. */
+async function waitForBackfill(
+  sw: Worker,
+  area: "sync" | "local",
+): Promise<void> {
+  await sw.evaluate(async (a) => {
+    const deadline = Date.now() + 10_000;
+    while ((await chrome.storage[a].get("css")).css === undefined) {
+      if (Date.now() > deadline) {
+        throw new Error(`The back-fill did not write css to ${a} in 10 s`);
       }
-    });
-    await use(ctx);
-    await ctx.close();
-    rmSync(userDataDir, { recursive: true, force: true });
+      // ast-grep-ignore: no-fixed-wait-in-e2e -- WHY: bounded polling loop that re-checks its condition on each iteration.
+      await new Promise((r) => void setTimeout(r, 50));
+    }
+  }, area);
+}
+
+/** Runs `use` with a Chromium that has the extension and a fresh profile. */
+async function withExtension(
+  use: (context: BrowserContext) => Promise<void>,
+): Promise<void> {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "knavi-e2e-"));
+  const ctx = await chromium.launchPersistentContext(userDataDir, {
+    // HACK: headless: true sets the old --headless flag which blocks extensions, so pass --headless=new directly instead so extensions (and the service worker) work.
+    headless: false,
+    args: [
+      "--headless=new",
+      `--disable-extensions-except=${BUILD}`,
+      `--load-extension=${BUILD}`,
+    ],
+  });
+  // WHY: wait for the service worker to start (confirms extension is loaded).
+  const sw =
+    ctx.serviceWorkers()[0] ??
+    (await ctx.waitForEvent("serviceworker", { timeout: 10_000 }));
+  await waitForBackfill(sw, "sync");
+  await use(ctx);
+  await ctx.close();
+  rmSync(userDataDir, { recursive: true, force: true });
+}
+
+function storedItems(context: BrowserContext): Promise<StoredItems> {
+  return serviceWorkerOf(context).evaluate(async () => ({
+    sync: await chrome.storage.sync.get(null),
+    local: await chrome.storage.local.get(null),
+  }));
+}
+
+async function restoreItems(
+  context: BrowserContext,
+  initial: StoredItems,
+): Promise<void> {
+  const sw = serviceWorkerOf(context);
+  const { local } = await storedItems(context);
+  // WHY: switching to the local area starts a back-fill there, which could otherwise write after the restore.
+  if (local._area === "chrome-local") await waitForBackfill(sw, "local");
+
+  await sw.evaluate(async (items) => {
+    // INVARIANT: sync comes first, as removing `_area` from local back-fills what is missing in sync.
+    for (const area of ["sync", "local"] as const) {
+      const storage = chrome.storage[area];
+      const saved = items[area];
+      const current = await storage.get<Record<string, unknown>>(null);
+      const added = Object.keys(current).filter((k) => !(k in saved));
+      const changed = Object.entries(saved).filter(
+        ([k, v]) => current[k] !== v,
+      );
+      // WHY: writes only what changed, as a write per test can exceed MAX_WRITE_OPERATIONS_PER_MINUTE of the sync area.
+      if (added.length > 0) await storage.remove(added);
+      if (changed.length > 0) await storage.set(Object.fromEntries(changed));
+    }
+  }, initial);
+}
+
+/**
+ * WHY: Playwright's guide for extensions launches a browser per test, but here
+ * that took most of the run. The tests of a worker share one instead.
+ */
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  sharedBrowser: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      await withExtension(async (context) => {
+        await use({
+          context,
+          initialPages: context.pages(),
+          initialItems: await storedItems(context),
+        });
+      });
+    },
+    { scope: "worker" },
+  ],
+
+  context: async ({ sharedBrowser }, use) => {
+    const { context, initialPages, initialItems } = sharedBrowser;
+    await use(context);
+    // WHY: before the restore, so that no page is left to react to it or to write again.
+    for (const page of context.pages()) {
+      if (!initialPages.includes(page)) await page.close();
+    }
+    await restoreItems(context, initialItems);
   },
 
   page: async ({ context }, use) => {
     const page = await context.newPage();
     await use(page);
     await page.close();
+  },
+});
+
+/** For a test that changes state which `test` does not reset. */
+export const ownBrowserTest = test.extend({
+  // eslint-disable-next-line no-empty-pattern
+  context: async ({}, use) => {
+    await withExtension(use);
   },
 });
 
@@ -84,13 +175,10 @@ export async function setSettings(
   area: "sync" | "local" = "sync",
 ): Promise<void> {
   const sw = serviceWorkerOf(context);
-  await sw.evaluate(
-    ([a, s]) =>
-      new Promise<void>((resolve) => {
-        chrome.storage[a].set(s, resolve);
-      }),
-    [area, settings] as const,
-  );
+  await sw.evaluate(([a, s]) => chrome.storage[a].set(s), [
+    area,
+    settings,
+  ] as const);
 }
 
 /** Read every extension setting stored in the given area. */
