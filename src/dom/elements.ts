@@ -114,7 +114,8 @@ export function* traverseComposedParent(
   }
 }
 
-function composedParent(element: Element): Element | null {
+/** The parent of `element` in the flat tree, as `traverseComposedParent()` walks it. */
+export function composedParent(element: Element): Element | null {
   const parent = flatParent(element);
   const p = parent instanceof ShadowRoot ? parent.host : parent;
   return p instanceof Element ? p : null;

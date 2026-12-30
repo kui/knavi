@@ -494,6 +494,168 @@ test.describe("overflow clipping", () => {
   });
 });
 
+test.describe("a fixed element in an overflow: hidden box", () => {
+  const LINK = '<a id="t" href="#"></a>';
+
+  /** `#t` sticking out of the box by 50 px on the left, whatever contains it. */
+  async function detectInBox(
+    page: Page,
+    { style = "", content = LINK }: { style?: string; content?: string },
+    prepare?: (t: HTMLElement) => void,
+  ) {
+    await page.setContent(`<!doctype html>
+      <style>
+        body { margin: 0 }
+        #box { position: absolute; left: 100px; top: 40px; width: 200px; height: 100px; overflow: hidden }
+        #t { position: fixed; inset: auto; left: 0; top: 0; width: 120px; height: 30px; margin: 0; padding: 0; border: 0 }
+      </style>
+      <div id="box" style="${style}">${content}</div>`);
+    const t = page.locator("#t");
+    if (prepare) await t.evaluate(prepare);
+    await t.evaluate((e: HTMLElement) => {
+      const { x, y } = e.getBoundingClientRect();
+      e.style.left = `${50 - x}px`;
+      e.style.top = `${40 - y}px`;
+    });
+    expect(await borderBox(page, "#t")).toEqual(near(WHOLE));
+    return detect(page, "#t");
+  }
+
+  const WHOLE = { x: 50, y: 40, width: 120, height: 30 };
+  const CROPPED = { x: 100, y: 40, width: 70, height: 30 };
+
+  for (const style of [
+    "transform: translateX(0)",
+    "translate: 0px",
+    "rotate: 0deg",
+    "scale: 1",
+    "perspective: 100px",
+    "transform-style: preserve-3d",
+    "offset-path: path('M 100 50')",
+    "offset-position: 100px 50px",
+    "filter: blur(0)",
+    "backdrop-filter: blur(0)",
+    "contain: layout",
+    "contain: paint",
+    "contain: strict",
+    "contain: content",
+    "contain: size layout",
+    "content-visibility: auto",
+    "will-change: transform",
+    "will-change: opacity, -webkit-transform",
+    "will-change: filter",
+    "will-change: contain",
+  ]) {
+    test(`with ${style} is cropped by it`, async ({ page }) => {
+      expect(await detectInBox(page, { style })).toEqual([near(CROPPED)]);
+    });
+  }
+
+  for (const style of ["will-change: opacity", "contain: size style"]) {
+    test(`with ${style} has its whole box`, async ({ page }) => {
+      expect(await detectInBox(page, { style })).toEqual([near(WHOLE)]);
+    });
+  }
+
+  for (const { name, content } of [
+    {
+      name: "a transformed parent",
+      content: `<div style="transform: scale(1)">${LINK}</div>`,
+    },
+    {
+      name: "a transformed table row",
+      content: `<div style="display: table-row; transform: scale(1)">${LINK}</div>`,
+    },
+    {
+      name: "an inline parent with a filter",
+      content: `<span style="filter: blur(0)">${LINK}</span>`,
+    },
+    {
+      name: "a <foreignObject>",
+      content: `<svg style="overflow: visible"><foreignObject style="overflow: visible" width="9" height="9">${LINK}</foreignObject></svg>`,
+    },
+    {
+      name: "a transformed element around its slot",
+      content: `<div><template shadowrootmode="open"><div style="transform: scale(1)"><slot></slot></div></template>${LINK}</div>`,
+    },
+  ]) {
+    test(`is cropped by it when contained by ${name}`, async ({ page }) => {
+      expect(await detectInBox(page, { content })).toEqual([near(CROPPED)]);
+    });
+  }
+
+  for (const { name, content } of [
+    {
+      name: "a transformed inline parent",
+      content: `<span style="transform: scale(1)">${LINK}</span>`,
+    },
+    {
+      name: "a transformed <ruby>",
+      content: `<ruby style="transform: scale(1)">${LINK}</ruby>`,
+    },
+    {
+      name: "a display: contents parent with a filter",
+      content: `<div style="display: contents; filter: blur(0)">${LINK}</div>`,
+    },
+    {
+      name: "a table row with paint containment",
+      content: `<div style="display: table-row; contain: paint">${LINK}</div>`,
+    },
+  ]) {
+    test(`has its whole box in ${name}`, async ({ page }) => {
+      expect(await detectInBox(page, { content })).toEqual([near(WHOLE)]);
+    });
+  }
+
+  const TRANSFORMED = "transform: scale(1)";
+
+  test("has its whole box when it is a modal dialog", async ({ page }) => {
+    const content = '<dialog id="t">text</dialog>';
+    expect(
+      await detectInBox(page, { style: TRANSFORMED, content }, (t) => {
+        if (t instanceof HTMLDialogElement) t.showModal();
+      }),
+    ).toEqual([near(WHOLE)]);
+  });
+
+  test("has its whole box when it is a popover", async ({ page }) => {
+    const content = '<div id="t" popover>text</div>';
+    expect(
+      await detectInBox(page, { style: TRANSFORMED, content }, (t) => {
+        t.showPopover();
+      }),
+    ).toEqual([near(WHOLE)]);
+  });
+
+  test("has its whole box when it is in a popover", async ({ page }) => {
+    const content = `<div popover style="overflow: visible">${LINK}</div>`;
+    expect(
+      await detectInBox(page, { style: TRANSFORMED, content }, (t) => {
+        t.parentElement?.showPopover();
+      }),
+    ).toEqual([near(WHOLE)]);
+  });
+
+  test("has its whole box when it is fullscreen", async ({ page }) => {
+    await page.setContent(
+      `<div style="width: 200px; height: 100px; overflow: hidden; ${TRANSFORMED}"><button id="t" onclick="requestFullscreen()">text</button></div>`,
+    );
+    await page.locator("#t").click();
+    await expect(page.locator("#t:fullscreen")).toBeVisible();
+    await expectWholeBox(page, "#t");
+  });
+
+  test("has its whole box below a transformed root element", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><html style="${TRANSFORMED}; overflow: hidden; margin: 200px 0 0 200px"><a id="t" href="#" style="position: fixed; left: -150px; top: -160px; width: 120px; height: 30px"></a></html>`,
+    );
+    expect(await borderBox(page, "#t")).toEqual(near(WHOLE));
+    await expectWholeBox(page, "#t");
+  });
+});
+
 test("a sticky element sticking out of its overflow: hidden parent is cropped", async ({
   page,
 }) => {

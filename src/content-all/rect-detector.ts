@@ -1,5 +1,8 @@
-import type { CachedFetcher } from "../lib/cache";
-import { Cache } from "../lib/cache";
+import { Cache, CachedFetcher } from "../lib/cache";
+import {
+  NON_CLIPPING_DISPLAYS,
+  fixedContainerOf,
+} from "../dom/containing-blocks";
 import {
   computedValue,
   containsComposed,
@@ -21,17 +24,6 @@ import { PointerCrawler } from "./rect-detector-pointer-crawler";
 import { boundRects, intersection, offsets, resize } from "../dom/rects";
 
 const MIN_RECT_SIZE_PX = 4;
-
-const NON_CLIPPING_DISPLAYS = new Set([
-  "table-row",
-  "table-row-group",
-  "table-header-group",
-  "table-footer-group",
-  "table-column",
-  "table-column-group",
-  "ruby",
-  "ruby-text",
-]);
 
 const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
 
@@ -87,6 +79,10 @@ export class RectDetector {
     RectJSON<"element-padding", "layout-viewport"> | null
   >();
   private readonly ignoresPointerCache = new Cache<Element, boolean>();
+  private readonly fixedContainers = new CachedFetcher(
+    (e: Element): Element | null =>
+      fixedContainerOf(e, this.styleFetcher, this.fixedContainers),
+  );
   private readonly pointerCrawler = new PointerCrawler();
 
   private readonly timers = new Timers("RectDetector");
@@ -224,12 +220,12 @@ export class RectDetector {
       this.styleFetcher.get(element),
       "position",
     );
-    // WHY: known gap: a fixed element whose containing block is an ancestor (e.g. a transformed one) is clipped, but is not cropped here.
-    if (elementPosition === "fixed") return rect;
-
     const { parentNode } = pristine(element);
     let parent: Element | null;
-    if (parentNode instanceof ShadowRoot) {
+    if (elementPosition === "fixed") {
+      parent = this.fixedContainers.get(element);
+      if (!parent) return rect;
+    } else if (parentNode instanceof ShadowRoot) {
       parent = parentNode.host;
     } else if (
       elementPosition === "absolute" &&
