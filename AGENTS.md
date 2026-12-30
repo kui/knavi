@@ -7,4 +7,5 @@
 - `docs/` is the GitHub Pages source and holds the E2E test pages (`docs/tests/`). Put developer documentation in `dev-docs/`, not in `docs/`.
 - A PR is finished only when all its CI jobs pass. CI also runs the E2E tests and a release build, which `npm run check` does not.
 - For a user-visible change, add a changelog fragment as described in `changelog/unreleased/README.md`. Do not edit `changelog/<version>.md` or its digest line outside a release PR.
+- Every CI job runs on `ubuntu-latest` on purpose, so that nobody has to move it to a newer Ubuntu by hand. Do not pin a version or suggest it in a review, unless a job fails on `ubuntu-latest`; then pin only that job, with a `WHY:` comment.
 - Before proposing a browser or extension API (`chrome.*`, DOM, Web APIs), confirm it exists in Chrome at `minimum_chrome_version` (set in `src/manifest.ts`), and cite the source in the proposal: a line in `node_modules/@types/chrome`, or a page on developer.chrome.com. MDN's WebExtensions reference also lists Firefox-only APIs (e.g. `runtime.getFrameId`), so an MDN page alone is not evidence.
