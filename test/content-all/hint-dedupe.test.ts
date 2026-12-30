@@ -116,6 +116,16 @@ void describe("dropDuplicateHints: nested candidates with the same rects", () =>
       [wrapper, button],
     ));
 
+  // WHY: without a separator between rects, both lists would read "0,0,100,2015,30,100,20".
+  void test("keeps both when two rects differ only in where their numbers split", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [rect(0), rect(15, 30)]),
+        candidate(button, false, [{ ...rect(0), height: 201 }, rect(5, 30)]),
+      ),
+      [wrapper, button],
+    ));
+
   void test("keeps both when neither contains the other", () => {
     const sibling = new FakeNode();
     assert.deepEqual(
@@ -165,18 +175,30 @@ void describe("dropDuplicateHints: wrappers covered by a checkbox", () => {
       [input],
     ));
 
-  for (const [side, x] of [
-    ["left", -10],
-    ["right", 10],
+  for (const [side, x, y] of [
+    ["left", -10, 0],
+    ["right", 10, 0],
+    ["top", 0, -10],
   ] as const)
     void test(`keeps a heuristic wrapper reaching beyond the checkbox only on the ${side}`, () =>
       assert.deepEqual(
         survivors(
-          candidate(wrapper, true, [rect(x)]),
+          candidate(wrapper, true, [rect(x, y)]),
           candidate(input, false, [rect(0)]),
         ),
         [wrapper, input],
       ));
+
+  void test("drops a heuristic wrapper reaching beyond every side of the checkbox by exactly the slack", () =>
+    assert.deepEqual(
+      survivors(
+        candidate(wrapper, true, [
+          { ...rect(-0.5, -0.5), width: 101, height: 21 },
+        ]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [input],
+    ));
 
   void test("drops a heuristic wrapper covered by one of the checkbox's rects", () =>
     assert.deepEqual(
@@ -288,6 +310,68 @@ void describe("dropDuplicateHints: labels of real controls", () => {
         candidate(input, false, [rect(0)]),
       ),
       [span, input],
+    );
+  });
+
+  // WHY: a hint is drawn at its rect's top-left corner, and a rect excludes its right and bottom edges.
+  for (const [where, x, y] of [
+    ["left of", 100, 0],
+    ["above", 0, 20],
+    ["below", 0, -1],
+  ] as const)
+    void test(`keeps a heuristic node inside a label of a real control ${where} the control's hint`, () => {
+      const label = new FakeNode();
+      const span = new FakeNode(label);
+      const input = new FakeNode();
+      input.labels = [label];
+      assert.deepEqual(
+        survivors(
+          candidate(span, true, [rect(0)]),
+          candidate(input, false, [rect(x, y)]),
+        ),
+        [span, input],
+      );
+    });
+
+  void test("drops a heuristic node inside a label of a real control whose top-left corner is the control's hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(0)]),
+        candidate(input, false, [rect(0)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("drops a heuristic node inside a label of a real control that covers the hint of one of the control's rects", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(0)]),
+        candidate(input, false, [rect(200), rect(10, 5)]),
+      ),
+      [input],
+    );
+  });
+
+  void test("drops a heuristic node inside a label of a real control when one of the node's rects covers the control's hint", () => {
+    const label = new FakeNode();
+    const span = new FakeNode(label);
+    const input = new FakeNode();
+    input.labels = [label];
+    assert.deepEqual(
+      survivors(
+        candidate(span, true, [rect(200), rect(0)]),
+        candidate(input, false, [rect(10, 5)]),
+      ),
+      [input],
     );
   });
 
