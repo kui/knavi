@@ -1,10 +1,49 @@
-import { test, expect, gotoTest, setSettings } from "./fixtures";
+import type { Page } from "@playwright/test";
+import {
+  test,
+  expect,
+  boxOf,
+  gotoTest,
+  setSettings,
+  type Point,
+} from "./fixtures";
 
 declare global {
   interface Window {
     shadowInputs: Record<"open" | "closed", HTMLInputElement>;
     addedDivRects: { x: number; y: number; width: number; height: number }[];
   }
+}
+
+// WHY: the effect's overlay is removed when its animation ends, so record each div's rect as soon as it is added.
+async function recordAddedDivs(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.addedDivRects = [];
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (!(n instanceof HTMLDivElement)) continue;
+          const { x, y, width, height } = n.getBoundingClientRect();
+          window.addedDivRects.push({ x, y, width, height });
+        }
+      }
+    }).observe(document.body, { childList: true });
+  });
+}
+
+async function expectEffectOver(
+  page: Page,
+  { x, y, width, height }: Point & { width: number; height: number },
+): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.addedDivRects.map((r) =>
+          [r.x, r.y, r.width, r.height].map(Math.round),
+        ),
+      ),
+    )
+    .toContainEqual([x, y, width, height].map(Math.round));
 }
 
 test.describe("blur", () => {
@@ -123,6 +162,21 @@ test.describe("blur", () => {
     await expect(input).not.toBeFocused({ timeout: 3_000 });
   });
 
+  test("root frame: the effect is drawn over the input in a positioned <body> with a margin and a border", async ({
+    page,
+  }) => {
+    await gotoTest(page, "positioned-body-input.html");
+    const input = page.locator("input");
+    await input.focus();
+    await recordAddedDivs(page);
+    const inputRect = await boxOf(page, "input");
+
+    await page.keyboard.press("Escape");
+
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+    await expectEffectOver(page, inputRect);
+  });
+
   for (const mode of ["open", "closed"] as const) {
     test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
       page,
@@ -131,20 +185,10 @@ test.describe("blur", () => {
       const inputRect = await page.evaluate((m) => {
         const input = window.shadowInputs[m];
         input.focus();
-        // WHY: the effect's overlay is removed when its animation ends, so record each div's rect as soon as it is added.
-        window.addedDivRects = [];
-        new MutationObserver((records) => {
-          for (const r of records) {
-            for (const n of r.addedNodes) {
-              if (!(n instanceof HTMLDivElement)) continue;
-              const { x, y, width, height } = n.getBoundingClientRect();
-              window.addedDivRects.push({ x, y, width, height });
-            }
-          }
-        }).observe(document.body, { childList: true });
         const { x, y, width, height } = input.getBoundingClientRect();
         return { x, y, width, height };
       }, mode);
+      await recordAddedDivs(page);
       const isFocused = () =>
         page.evaluate((m) => window.shadowInputs[m].matches(":focus"), mode);
       expect(await isFocused()).toBe(true);
@@ -152,19 +196,7 @@ test.describe("blur", () => {
       await page.keyboard.press("Escape");
 
       await expect.poll(isFocused, { timeout: 3_000 }).toBe(false);
-      await expect
-        .poll(() =>
-          page.evaluate(() =>
-            window.addedDivRects.map(({ x, y, width, height }) =>
-              [x, y, width, height].map(Math.round),
-            ),
-          ),
-        )
-        .toContainEqual(
-          [inputRect.x, inputRect.y, inputRect.width, inputRect.height].map(
-            Math.round,
-          ),
-        );
+      await expectEffectOver(page, inputRect);
     });
   }
 });
