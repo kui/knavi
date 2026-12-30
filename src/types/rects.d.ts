@@ -37,6 +37,23 @@ interface CoordinatesJSON<
   y: number;
 }
 
+/**
+ * Where the coordinates of `Type` are drawn in those of `Origin`, when their
+ * units can differ in size. `translateX` and `translateY` are in the units of
+ * `Origin`.
+ */
+interface TransformJSON<
+  Type extends CoordinateType,
+  Origin extends CoordinateType,
+> {
+  type: Type;
+  origin: Origin;
+  translateX: number;
+  translateY: number;
+  scaleX: number;
+  scaleY: number;
+}
+
 interface Sizes {
   width: number;
   height: number;

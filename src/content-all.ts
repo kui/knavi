@@ -52,7 +52,7 @@ chrome.runtime.onMessage.addListener(
     )
     .add(
       "AllRectsRequest",
-      async ({ sessionId, targetPath, viewport, offsets, frameId }) => {
+      async ({ sessionId, targetPath, viewport, frameTransform, frameId }) => {
         if (!framePath.matches(targetPath)) {
           // WHY: the frame tree changed after the path was reported.
           console.warn("AllRectsRequest for another frame:", targetPath);
@@ -62,7 +62,7 @@ chrome.runtime.onMessage.addListener(
           sessionId,
           frameId,
           currentViewport: viewport,
-          frameOffsets: offsets,
+          frameTransform,
         });
       },
     )

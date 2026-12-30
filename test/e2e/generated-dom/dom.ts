@@ -141,12 +141,6 @@ export function hasFixed(nodes: DomNode[]): boolean {
   );
 }
 
-function hasIframe(nodes: DomNode[]): boolean {
-  return nodes.some(
-    (n) => n.kind === "iframe" || ("children" in n && hasIframe(n.children)),
-  );
-}
-
 const FRAME_STYLE =
   "<style>html { overflow: hidden } body { margin: 0 }</style>";
 
@@ -195,16 +189,11 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
     case "cover":
       return `<div style="${style}; background: silver"></div>`;
     case "container": {
-      // WHY: hints in a scaled iframe are misplaced (https://github.com/kui/knavi/issues/333).
-      const transform =
-        node.transform.startsWith("scale") && hasIframe(node.children)
-          ? "none"
-          : node.transform;
-      const transformed = context.transformed || transform !== "none";
+      const transformed = context.transformed || node.transform !== "none";
       const { x, y } = node.scroll;
       return (
         `<div ${part} ${SCROLL_ATTRIBUTE}="${x},${y}" style="${style}; ` +
-        `overflow: ${node.overflow}; transform: ${transform}">` +
+        `overflow: ${node.overflow}; transform: ${node.transform}">` +
         `${toHtml(node.children, { ...context, transformed })}</div>`
       );
     }
