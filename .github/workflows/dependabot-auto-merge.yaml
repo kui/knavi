@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        uses: dependabot/fetch-metadata@v3.1.0
       # WHY: storage-form and key-input-elements are devDependencies that ship
       # in the extension bundle, so their updates stay manual.
       - name: Enable auto-merge for patch and minor updates

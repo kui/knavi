@@ -6,6 +6,27 @@ Tool versions are managed by [mise](https://mise.jdx.dev/). Run `mise install`
 and `npm ci` first. Also point Git at the hooks in `.githooks/` so the
 pre-commit hook runs: `git config core.hooksPath .githooks`.
 
+## Lock files
+
+`mise.lock` locks the tools in `mise.toml`. Dependabot does not update it:
+
+- Node: `mise lock --bump`
+- arbitre: `mise lock arbitre@<version>`, which also updates `mise.toml`
+
+The mise version that CI installs is the `version` input of every
+`jdx/mise-action` step in `.github/workflows/`. Update all of them together.
+
+`.github/workflows/actions.lock` locks the actions that the workflows use. It
+is written by the [`gh actions-lock`](https://github.com/github/gh-actions-lock)
+extension of the GitHub CLI
+(`gh extension install github/gh-actions-lock`). The workflows name actions by
+version tag, and the lock file holds the commit that runs. After adding a
+workflow or changing a `uses:`, run:
+
+```sh
+gh actions-lock
+```
+
 ## Build
 
 | Command         | Output                                                              |
@@ -20,8 +41,8 @@ Load `build/` with "Load unpacked" on `chrome://extensions` (Developer mode).
 
 - `npm run lint`: oxlint (with type-aware rules), Prettier, `tsc`, the changelog
   fragment check, ast-grep, and
-  [jactionlint](https://jactionlint.jdx.dev) (GitHub Actions workflows and
-  `dependabot.yml`; installed by `mise install`). `npm run fix` applies the
+  [arbitre](https://arbitre.jdx.dev) (GitHub Actions workflows, their lock file
+  and `dependabot.yml`; installed by `mise install`). `npm run fix` applies the
   oxlint and Prettier fixes.
 - `npm run test`: unit tests under `test/` (except `test/browser/` and
   `test/e2e/`), run with `node:test`.
