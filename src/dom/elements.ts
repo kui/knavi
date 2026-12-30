@@ -1,7 +1,7 @@
 import { map } from "../lib/iters";
 import { isForm, pristine } from "./pristine";
 import { applyTransform, resize } from "./rects";
-import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
+import { assignedSlotOf, isElement, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
 
@@ -47,11 +47,6 @@ const NON_TEXT_INPUT_TYPES = new Set([
   "color",
   "range",
 ]);
-
-// WHY: `instanceof` is false for an element the page moved here from another frame.
-function isElement(target: EventTarget): target is Element {
-  return "getAttribute" in target;
-}
 
 export function isEditable(element: EventTarget) {
   if (element instanceof HTMLInputElement)

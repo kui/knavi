@@ -63,12 +63,12 @@ export function isDocumentOrShadowRoot(
   return "activeElement" in node;
 }
 
-function isSlottable(node: Node): node is Node & Slottable {
-  return "assignedSlot" in node;
+export function isElement(target: EventTarget): target is Element {
+  return "getAttribute" in target;
 }
 
-function isElement(node: Node): node is Element {
-  return "shadowRoot" in node;
+function isSlottable(node: Node): node is Node & Slottable {
+  return "assignedSlot" in node;
 }
 
 /**
