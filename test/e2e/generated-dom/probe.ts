@@ -76,6 +76,19 @@ export function judge(hintedElements: HintedElement[]): Report {
     return { x, y, scale: width / frame.offsetWidth };
   }
 
+  /** Converts a point in the viewport around `frame` to one in its own. */
+  function toFrame(frame: HTMLIFrameElement, x: number, y: number) {
+    const g = frameGeometry(frame);
+    /* WHY: Chromium rounds the point it hit-tests, so it finds nothing in the
+       last half pixel of a viewport, which a scaled iframe shows larger. */
+    const inset = (p: number, size: number) =>
+      p >= size - 0.5 && p < size ? size - 0.51 : p;
+    return [
+      inset((x - g.x) / g.scale, frame.offsetWidth),
+      inset((y - g.y) / g.scale, frame.offsetHeight),
+    ] as const;
+  }
+
   function hit(x: number, y: number, doc: Document = document): Element | null {
     let e = doc.elementFromPoint(x, y);
     while (e?.shadowRoot) {
@@ -84,13 +97,7 @@ export function judge(hintedElements: HintedElement[]): Report {
       e = inner;
     }
     if (!e || !isFrame(e) || !e.contentDocument) return e;
-    const g = frameGeometry(e);
-    const inner = hit(
-      (x - g.x) / g.scale,
-      (y - g.y) / g.scale,
-      e.contentDocument,
-    );
-    return inner ?? e;
+    return hit(...toFrame(e, x, y), e.contentDocument) ?? e;
   }
 
   /** The bounding box of `target` and its content in the top viewport. */
@@ -118,6 +125,13 @@ export function judge(hintedElements: HintedElement[]): Report {
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
+  /** How large one pixel of the document of `target` is drawn. */
+  function scaleOfFrame(target: Element): number {
+    const frame = target.ownerDocument.defaultView?.frameElement;
+    if (!frame || !isFrame(frame)) return 1;
+    return frameGeometry(frame).scale * scaleOfFrame(frame);
+  }
+
   /** Whether each point of a grid over `rect` reaches `target`, by rows. */
   function reachGrid(target: Element, rect: Rect): boolean[][] {
     const axis = (length: number) =>
@@ -140,14 +154,9 @@ export function judge(hintedElements: HintedElement[]): Report {
       frames.unshift(frame);
       frame = frame.ownerDocument.defaultView?.frameElement;
     }
-    const [fx, fy] = frames.reduce(
-      ([px, py], f) => {
-        const g = frameGeometry(f);
-        return [(px - g.x) / g.scale, (py - g.y) / g.scale] as const;
-      },
-      [x, y] as const,
-    );
-    return hit(fx, fy, target.ownerDocument);
+    let point: readonly [number, number] = [x, y];
+    for (const f of frames) point = toFrame(f, ...point);
+    return hit(...point, target.ownerDocument);
   }
 
   // WHY: knavi does not see what a parent frame draws over a target (https://github.com/kui/knavi/issues/334).
@@ -201,11 +210,17 @@ export function judge(hintedElements: HintedElement[]): Report {
   }
 
   /* WHY: knavi hit-tests at most 4 x 4 points and the centre of the unclipped
-     part, so it may miss a target of which only a small spot is visible. */
-  function isDue(visible: boolean[][], unclipped: boolean[][]): boolean {
+     part, so it may miss a target of which only a small spot is visible. It
+     measures a target in the pixels of its frame, which can be drawn larger. */
+  function isDue(
+    target: Element,
+    visible: boolean[][],
+    unclipped: boolean[][],
+  ): boolean {
     const box = unclippedBox(unclipped);
-    const width = box.columns * STEP;
-    const height = box.rows * STEP;
+    const scale = Math.max(1, scaleOfFrame(target));
+    const width = (box.columns * STEP) / scale;
+    const height = (box.rows * STEP) / scale;
     if (width < MIN_SIZE || height < MIN_SIZE) return false;
     if (width < SPARSE_SIZE || height < SPARSE_SIZE)
       return unclipped.every((row, y) =>
@@ -281,7 +296,7 @@ export function judge(hintedElements: HintedElement[]): Report {
   for (const { target, box, visible } of grids) {
     if (!visible.some((row) => row.includes(true))) continue;
     isolate(target, all);
-    if (!isDue(visible, reachGrid(target, box))) continue;
+    if (!isDue(target, visible, reachGrid(target, box))) continue;
     required++;
     if (!byOwner.has(target))
       violations.push({
