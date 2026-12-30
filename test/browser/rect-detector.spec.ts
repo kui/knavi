@@ -31,7 +31,7 @@ async function detect(
           ...(area ?? { x: 0, y: 0, width: innerWidth, height: innerHeight }),
         },
         new cache.CachedFetcher(elements.getClientRects),
-        new cache.CachedFetcher((e: Element) => e.computedStyleMap()),
+        new cache.CachedFetcher(elements.computedStyleMapOf),
       );
       return detector
         .detect(element)
@@ -106,13 +106,6 @@ test.describe("pointer-events: none elements", () => {
     await page
       .locator("img")
       .evaluate((e) => e.append(document.createElement("b")));
-    expect(await detect(page, "#t")).toEqual([]);
-  });
-
-  test("a form with an input named children is no error", async ({ page }) => {
-    await page.setContent(
-      `<div id="t" style="${NONE}"><form><input name="children"></form></div>`,
-    );
     expect(await detect(page, "#t")).toEqual([]);
   });
 

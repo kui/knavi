@@ -5,6 +5,7 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import { pristine } from "../dom/pristine";
 import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
 import { first, flatMap, last, takeWhile } from "../lib/iters";
@@ -67,7 +68,7 @@ export class ActionFinder {
           return { short: "Click" };
         },
         isSupported(target: Element) {
-          return target.matches(additionalSelectors.join(","));
+          return pristine(target).matches(additionalSelectors.join(","));
         },
         async handle(target: Element, options: ActionOptions) {
           await simulateClick(target, options);
@@ -115,7 +116,7 @@ HANDLERS.push({
   isSupported(target) {
     if (target === document.body) return false;
     // WHY: hosts on the focus path match too, which is wanted: blurring a host also blurs what is focused inside it.
-    const root = target.getRootNode();
+    const root = pristine(target).getRootNode();
     return isDocumentOrShadowRoot(root) && root.activeElement === target;
   },
   handle(target) {
@@ -248,7 +249,8 @@ HANDLERS.push({
     for (const element of candidates)
       if (
         (element instanceof HTMLElement || element instanceof SVGElement) &&
-        element.matches(CLICKABLE_SELECTORS)
+        // WHY: not pristine(), whose check would add up over every ancestor of every element.
+        Element.prototype.matches.call(element, CLICKABLE_SELECTORS)
       )
         return { actualTarget: element };
     return false;
@@ -265,11 +267,12 @@ HANDLERS.push({
  */
 function startsEditing(target: Element): boolean {
   if (!isEditable(target)) return false;
-  if (!(target instanceof HTMLElement) || !target.isContentEditable)
+  if (!(target instanceof HTMLElement) || !pristine(target).isContentEditable)
     return true;
+  const { parentElement } = pristine(target);
   return !(
-    target.parentElement instanceof HTMLElement &&
-    target.parentElement.isContentEditable
+    parentElement instanceof HTMLElement &&
+    pristine(parentElement).isContentEditable
   );
 }
 
@@ -323,7 +326,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "focus-tabindex",
   isSupported(target) {
-    return target.hasAttribute("tabindex");
+    return pristine(target).hasAttribute("tabindex");
   },
   handle(target) {
     if (hasMethod(target, "focus")) {

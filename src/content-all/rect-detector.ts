@@ -13,6 +13,7 @@ import {
   labelsForHiddenControl,
   labelsOf,
 } from "../dom/labels";
+import { pristine } from "../dom/pristine";
 import { isDocumentOrShadowRoot, shadowRootOf } from "../dom/shadow-roots";
 import { filter, first } from "../lib/iters";
 import { Timers } from "../lib/metrics";
@@ -38,8 +39,6 @@ const PAINT_CONTAINMENTS = new Set(["paint", "content", "strict"]);
 const OPAQUE_CONTENT_NAMES = new Set([
   "audio",
   "details",
-  // WHY: an <input name="children"> in a form replaces the form's `children`.
-  "form",
   "input",
   "meter",
   "progress",
@@ -175,8 +174,9 @@ export class RectDetector {
     { checkOpacity } = { checkOpacity: true },
   ): RectJSON<"element-border", "layout-viewport">[] {
     // WHY: this runs for every element of the page, so off-screen ones are dropped first and the steps are not timed: a timer costs about as much as a step.
-    if (!overlaps(boxElement.getBoundingClientRect(), this.viewport)) return [];
-    const isVisible = boxElement.checkVisibility({
+    const box = pristine(boxElement);
+    if (!overlaps(box.getBoundingClientRect(), this.viewport)) return [];
+    const isVisible = box.checkVisibility({
       checkOpacity,
       checkVisibilityCSS: true,
     });
@@ -227,16 +227,17 @@ export class RectDetector {
     // WHY: known gap: a fixed element whose containing block is an ancestor (e.g. a transformed one) is clipped, but is not cropped here.
     if (elementPosition === "fixed") return rect;
 
+    const { parentNode } = pristine(element);
     let parent: Element | null;
-    if (element.parentNode instanceof ShadowRoot) {
-      parent = element.parentNode.host;
+    if (parentNode instanceof ShadowRoot) {
+      parent = parentNode.host;
     } else if (
       elementPosition === "absolute" &&
       element instanceof HTMLElement
     ) {
-      parent = element.offsetParent;
+      parent = pristine(element).offsetParent;
     } else {
-      parent = element.parentElement;
+      parent = pristine(element).parentElement;
     }
     if (!parent) {
       console.warn("No parent element", element);
@@ -310,7 +311,7 @@ export class RectDetector {
     // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
     if (!(element instanceof HTMLElement) || element === document.body)
       return { ...border, type: "element-padding" };
-    const { offsetWidth, offsetHeight } = element;
+    const { offsetWidth, offsetHeight } = pristine(element);
     if (offsetWidth === 0 || offsetHeight === 0) return null;
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
     const sx = border.width / offsetWidth;
@@ -329,7 +330,7 @@ export class RectDetector {
   private localClipEdgeOf(
     element: HTMLElement,
   ): RectJSON<"element-padding", "element-border"> {
-    const padding = getPaddingRectFromBorderArea(element);
+    const padding = getPaddingRectFromBorderArea(pristine(element));
     const style = this.styleFetcher.get(element);
     const overflows = [
       computedValue(style, "overflow-x"),
@@ -354,15 +355,17 @@ export class RectDetector {
     switch (box) {
       case "padding-box":
         return padding;
-      case "border-box":
+      case "border-box": {
+        const { offsetWidth, offsetHeight } = pristine(element);
         return {
           type: "element-padding",
           origin: "element-border",
           x: 0,
           y: 0,
-          width: element.offsetWidth,
-          height: element.offsetHeight,
+          width: offsetWidth,
+          height: offsetHeight,
         };
+      }
       case "content-box": {
         // WHY: computedStyleMap() keeps percentage paddings unresolved; getComputedStyle() resolves them to px.
         const style = getComputedStyle(element);
@@ -398,7 +401,7 @@ export class RectDetector {
         // WHY: not computedValue(), because a child its parent does not render (e.g. one a script added to an <img> that shows its alt text) has no computed value.
         this.styleFetcher.get(element).get("pointer-events")?.toString() ===
           "none" &&
-        !OPAQUE_CONTENT_NAMES.has(element.localName) &&
+        !OPAQUE_CONTENT_NAMES.has(pristine(element).localName) &&
         !shadowRootOf(element) &&
         !this.mayScroll(element) &&
         POINTABLE_PSEUDO_ELEMENTS.every((pseudo) =>
@@ -407,7 +410,9 @@ export class RectDetector {
             getComputedStyle(element, pseudo).pointerEvents,
           ),
         ) &&
-        [...element.children].every((child) => this.ignoresPointer(child)),
+        [...pristine(element).children].every((child) =>
+          this.ignoresPointer(child),
+        ),
     );
   }
 

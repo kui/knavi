@@ -1,3 +1,5 @@
+import { isForm, pristine } from "./pristine";
+
 /* WHY: frames share DOM wrappers, and chrome.dom.openOrClosedShadowRoot()
    creates the root's wrapper in the caller's realm. If a child frame called it
    on its parent's element first, `instanceof` checks in the parent frame would
@@ -6,7 +8,7 @@
 
 /** The open or closed shadow root attached to `element`, or null. */
 export function shadowRootOf(element: Element): ShadowRoot | null {
-  if (element.shadowRoot) return element.shadowRoot;
+  if (element.shadowRoot) return isForm(element) ? null : element.shadowRoot;
   if (element.ownerDocument !== document) return null;
   // WHY: the call is slow enough to delay hints on large pages, so skip elements that cannot have a shadow root.
   if (!canHostShadowRoot(element)) return null;
@@ -48,8 +50,8 @@ const SHADOW_HOST_NAMES = new Set([
 function canHostShadowRoot(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
-    (element.localName.includes("-") ||
-      SHADOW_HOST_NAMES.has(element.localName))
+    (SHADOW_HOST_NAMES.has(element.localName) ||
+      (!isForm(element) && element.localName.includes("-")))
   );
 }
 
@@ -65,12 +67,25 @@ function isSlottable(node: Node): node is Node & Slottable {
   return "assignedSlot" in node;
 }
 
-/** Like `assignedSlot`, but also finds a `<slot>` in a closed shadow root. */
-export function assignedSlotOf(node: Node): HTMLSlotElement | null {
-  if (isSlottable(node) && node.assignedSlot) return node.assignedSlot;
-  const host = node.parentElement;
-  if (!host || host.shadowRoot) return null;
-  const root = shadowRootOf(host);
+function isElement(node: Node): node is Element {
+  return "shadowRoot" in node;
+}
+
+/**
+ * Like `assignedSlot`, but also finds a `<slot>` in a closed shadow root of
+ * `parent`, the parent of `node`.
+ */
+export function assignedSlotOf(
+  node: Node,
+  parent: Node | null,
+): HTMLSlotElement | null {
+  // WHY: this runs for every ancestor of every element, so pristine() is called only for the few nodes that seem to have a slot.
+  if (isSlottable(node) && node.assignedSlot) {
+    const { assignedSlot } = pristine(node);
+    if (assignedSlot) return assignedSlot;
+  }
+  if (!parent || !isElement(parent) || parent.shadowRoot) return null;
+  const root = shadowRootOf(parent);
   if (!root) return null;
   for (const s of root.querySelectorAll("slot")) {
     if (s.assignedNodes().includes(node)) return s;

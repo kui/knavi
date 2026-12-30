@@ -2,7 +2,12 @@ import { ActionFinder } from "./action-handlers";
 import { CachedFetcher } from "../lib/cache";
 import { sendToRuntime } from "../lib/chrome-messages";
 import type { SessionId } from "../lib/chrome-messages";
-import { getClientRects, getContentRects, listAll } from "../dom/elements";
+import {
+  computedStyleMapOf,
+  getClientRects,
+  getContentRects,
+  listAll,
+} from "../dom/elements";
 import { flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { RectDetector } from "./rect-detector";
@@ -65,7 +70,7 @@ export class RectAggregatorContentAll {
       currentViewport,
       frameOffsets,
       clientRectsFetcher: new CachedFetcher((e: Element) => getClientRects(e)),
-      styleFetcher: new CachedFetcher((e: Element) => e.computedStyleMap()),
+      styleFetcher: new CachedFetcher((e: Element) => computedStyleMapOf(e)),
     };
 
     console.time("aggregateRects");
