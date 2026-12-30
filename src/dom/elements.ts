@@ -1,5 +1,5 @@
 import { map } from "../lib/iters";
-import { offsets, resize, reverse } from "./rects";
+import { applyTransform, resize } from "./rects";
 import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
@@ -249,14 +249,41 @@ export function getPaddingRectFromBorderArea(
   };
 }
 
+/**
+ * Where the border area of `element`, drawn at `rect`, is in the viewport. A
+ * rotation or a skew counts as the scale that gives the same bounding box.
+ */
+export function getBorderTransform(
+  element: HTMLElement,
+  rect: RectJSON<"element-border", "layout-viewport">,
+): TransformJSON<"element-border", "layout-viewport"> {
+  return {
+    type: "element-border",
+    origin: "layout-viewport",
+    translateX: rect.x,
+    translateY: rect.y,
+    scaleX: scaleOf(rect.width, element.offsetWidth),
+    scaleY: scaleOf(rect.height, element.offsetHeight),
+  };
+}
+
+function scaleOf(drawnSize: number, offsetSize: number): number {
+  if (offsetSize === 0) return 1;
+  // WHY: offset sizes are rounded, so an unscaled fractional size differs too.
+  if (Math.abs(drawnSize - offsetSize) < 1) return 1;
+  return drawnSize / offsetSize;
+}
+
 export function getPaddingRects(
-  element: Element,
+  element: HTMLElement,
   clientRects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
     element,
   ),
 ): RectJSON<"element-padding", "layout-viewport">[] {
   const paddingRect = getPaddingRectFromBorderArea(element);
-  return clientRects.map((r) => offsets(paddingRect, reverse(r)));
+  return clientRects.map((r) =>
+    applyTransform(paddingRect, getBorderTransform(element, r)),
+  );
 }
 
 /* WHY: See this playground for the padding/content-rect edge cases this
@@ -275,10 +302,13 @@ export function getContentRects(
    * padding to be specified in "em" units. */
   if (everyZeroOrPxUnit(paddingCss)) {
     const resizePx = toResizePx(paddingCss);
-    return getPaddingRects(element, rects).map((r) => ({
-      ...resize(r, resizePx),
+    const contentRect: RectJSON<"element-content", "element-border"> = {
+      ...resize(getPaddingRectFromBorderArea(element), resizePx),
       type: "element-content",
-    }));
+    };
+    return rects.map((r) =>
+      applyTransform(contentRect, getBorderTransform(element, r)),
+    );
   }
 
   console.warn(

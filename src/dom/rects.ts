@@ -52,6 +52,65 @@ export function reverse<
   };
 }
 
+/** Converts `rect` to the coordinates that `transform` draws it in. */
+export function applyTransform<
+  Type extends CoordinateType,
+  Inner extends CoordinateType,
+  Outer extends CoordinateType,
+>(
+  rect: RectJSON<Type, Inner>,
+  transform: TransformJSON<Inner, Outer>,
+): RectJSON<Type, Outer> {
+  const { translateX, translateY, scaleX, scaleY } = transform;
+  return {
+    type: rect.type,
+    origin: transform.origin,
+    x: translateX + rect.x * scaleX,
+    y: translateY + rect.y * scaleY,
+    width: rect.width * scaleX,
+    height: rect.height * scaleY,
+  };
+}
+
+/** The inverse of `applyTransform()`. The scales must not be 0. */
+export function unapplyTransform<
+  Type extends CoordinateType,
+  Inner extends CoordinateType,
+  Outer extends CoordinateType,
+>(
+  rect: RectJSON<Type, Outer>,
+  transform: TransformJSON<Inner, Outer>,
+): RectJSON<Type, Inner> {
+  const { translateX, translateY, scaleX, scaleY } = transform;
+  return {
+    type: rect.type,
+    origin: transform.type,
+    x: (rect.x - translateX) / scaleX,
+    y: (rect.y - translateY) / scaleY,
+    width: rect.width / scaleX,
+    height: rect.height / scaleY,
+  };
+}
+
+/** The transform that does the same as `inner` followed by `outer`. */
+export function composeTransforms<
+  Inner extends CoordinateType,
+  Middle extends CoordinateType,
+  Outer extends CoordinateType,
+>(
+  inner: TransformJSON<Inner, Middle>,
+  outer: TransformJSON<Middle, Outer>,
+): TransformJSON<Inner, Outer> {
+  return {
+    type: inner.type,
+    origin: outer.origin,
+    translateX: outer.translateX + inner.translateX * outer.scaleX,
+    translateY: outer.translateY + inner.translateY * outer.scaleY,
+    scaleX: inner.scaleX * outer.scaleX,
+    scaleY: inner.scaleY * outer.scaleY,
+  };
+}
+
 export function intersectionWithSameType<
   Type extends CoordinateType,
   Origin extends CoordinateType,

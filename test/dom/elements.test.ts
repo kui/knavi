@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { partial } from "../support/fakes.js";
 
 class FakeInput implements EventTarget {
   type = "text";
@@ -24,7 +25,8 @@ class FakeTextarea implements EventTarget {
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 (globalThis as Record<string, unknown>).HTMLTextAreaElement = FakeTextarea;
 
-const { isEditable } = await import("../../src/dom/elements.js");
+const { getBorderTransform, isEditable } =
+  await import("../../src/dom/elements.js");
 
 function input(overrides: Partial<FakeInput> = {}): EventTarget {
   return Object.assign(new FakeInput(), overrides);
@@ -146,5 +148,59 @@ void describe("isEditable", () => {
         ),
         false,
       ));
+  });
+});
+
+void describe("getBorderTransform", () => {
+  const transformOf = (drawn: Sizes, offset: Sizes) =>
+    getBorderTransform(
+      partial<HTMLElement>({
+        offsetWidth: offset.width,
+        offsetHeight: offset.height,
+      }),
+      {
+        type: "element-border",
+        origin: "layout-viewport",
+        x: 5,
+        y: 6,
+        ...drawn,
+      },
+    );
+
+  void test("scales each axis by its own ratio", () =>
+    assert.deepEqual(
+      transformOf({ width: 200, height: 20 }, { width: 100, height: 40 }),
+      {
+        type: "element-border",
+        origin: "layout-viewport",
+        translateX: 5,
+        translateY: 6,
+        scaleX: 2,
+        scaleY: 0.5,
+      },
+    ));
+
+  void test("does not take the rounding of an offset size for a scale", () => {
+    const { scaleX, scaleY } = transformOf(
+      { width: 100.4, height: 50.5 },
+      { width: 100, height: 51 },
+    );
+    assert.deepEqual([scaleX, scaleY], [1, 1]);
+  });
+
+  void test("scales from a difference of 1px on", () => {
+    const { scaleX, scaleY } = transformOf(
+      { width: 101, height: 49 },
+      { width: 100, height: 50 },
+    );
+    assert.deepEqual([scaleX, scaleY], [1.01, 0.98]);
+  });
+
+  void test("does not divide by an offset size of 0", () => {
+    const { scaleX, scaleY } = transformOf(
+      { width: 8, height: 8 },
+      { width: 0, height: 0 },
+    );
+    assert.deepEqual([scaleX, scaleY], [1, 1]);
   });
 });
