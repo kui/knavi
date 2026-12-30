@@ -490,6 +490,25 @@ test.describe("overflow clipping", () => {
       <div style="position: absolute; left: 100px; top: 60px; width: 200px; height: 60px; content-visibility: auto">
         <a href="#" style="position: absolute; left: -50px; top: 0; width: 120px; height: 30px"></a>
       </div>`);
+    // WHY: Chromium starts to hit-test the content of `content-visibility: auto` a few frames after it is added.
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.elementFromPoint(110, 70)?.localName),
+      )
+      .toBe("a");
+    expect(await detect(page, "a")).toEqual([
+      near({ x: 100, y: 60, width: 70, height: 30 }),
+    ]);
+  });
+
+  // WHY: a table, because other boxes skip their content with `hidden` and so have no hints.
+  test("a link sticking out of a content-visibility: hidden table is cropped at the table's edge", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <table style="position: absolute; left: 100px; top: 60px; width: 200px; border-spacing: 0; content-visibility: hidden">
+        <tr><td style="padding: 0"><a href="#" style="display: block; margin-left: -50px; width: 120px; height: 30px"></a></td></tr>
+      </table>`);
     expect(await detect(page, "a")).toEqual([
       near({ x: 100, y: 60, width: 70, height: 30 }),
     ]);
