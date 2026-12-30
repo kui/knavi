@@ -149,12 +149,6 @@ export function hasFixed(nodes: DomNode[]): boolean {
 const FRAME_STYLE =
   "<style>html { overflow: hidden } body { margin: 0 }</style>";
 
-interface RenderContext {
-  path: string;
-  /** Inside a transformed element, the containing block of fixed ones. */
-  transformed: boolean;
-}
-
 /* WHY: a sticky element stays inside its parent, so the tree brings a box that
    is the same in the page and in every wrapper. */
 export function treeToHtml(tree: DomNode[]): string {
@@ -162,24 +156,16 @@ export function treeToHtml(tree: DomNode[]): string {
   return `<div style="${style}">${toHtml(tree)}</div>`;
 }
 
-function toHtml(
-  nodes: DomNode[],
-  context: RenderContext = { path: "", transformed: false },
-): string {
+function toHtml(nodes: DomNode[], path = ""): string {
   return nodes
-    .map((node, i) =>
-      nodeToHtml(node, {
-        ...context,
-        path: context.path === "" ? `${i}` : `${context.path}.${i}`,
-      }),
-    )
+    .map((node, i) => nodeToHtml(node, path === "" ? `${i}` : `${path}.${i}`))
     .join("");
 }
 
-function nodeToHtml(node: DomNode, context: RenderContext): string {
+function nodeToHtml(node: DomNode, path: string): string {
   const { box } = node;
-  const part = `${PART_ATTRIBUTE}="${context.path}"`;
-  const style = boxStyle(box, context.transformed);
+  const part = `${PART_ATTRIBUTE}="${path}"`;
+  const style = boxStyle(box);
   switch (node.kind) {
     case "link":
       return `<a href="#" ${part} style="${style}"></a>`;
@@ -194,22 +180,21 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
     case "cover":
       return `<div style="${style}; background: silver"></div>`;
     case "container": {
-      const transformed = context.transformed || node.transform !== "none";
       const { x, y } = node.scroll;
       return (
         `<div ${part} ${SCROLL_ATTRIBUTE}="${x},${y}" style="${style}; ` +
         `overflow: ${node.overflow}; transform: ${node.transform}">` +
-        `${toHtml(node.children, { ...context, transformed })}</div>`
+        `${toHtml(node.children, path)}</div>`
       );
     }
     case "shadow": {
-      const content = toHtml(node.children, context);
+      const content = toHtml(node.children, path);
       return node.slotted
         ? `<div style="${style}">${shadowRoot("<slot></slot>")}${content}</div>`
         : `<div style="${style}">${shadowRoot(content)}</div>`;
     }
     case "iframe": {
-      const content = toHtml(node.children, { ...context, transformed: false });
+      const content = toHtml(node.children, path);
       return iframe(
         `${part} style="${style}; border: 0; transform: ${node.transform}"`,
         content,
@@ -218,11 +203,8 @@ function nodeToHtml(node: DomNode, context: RenderContext): string {
   }
 }
 
-/* WHY: a fixed element in a transformed one is not cropped by it
-   (https://github.com/kui/knavi/issues/332), so it is generated as absolute. */
-function boxStyle(box: Box, transformed: boolean): string {
-  const pos =
-    box.position === "fixed" && transformed ? "absolute" : box.position;
+function boxStyle(box: Box): string {
+  const pos = box.position;
   const margin = `margin: ${box.y}px 0 0 ${box.x}px`;
   // WHY: sticking on one axis only lets its container clip it on the other one.
   const offset =
