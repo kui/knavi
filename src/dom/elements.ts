@@ -291,83 +291,27 @@ export function getPaddingRects(
   );
 }
 
-/* WHY: See this playground for the padding/content-rect edge cases this
- * function accounts for: https://developer.mozilla.org/ja/play?id=DHsQtf%2Bkx53WFGR2KG1novl1TT5ML%2F0VHABLcyh94WFJ5QGkScrEmjxke24Zi62Kjv%2FHXvZWdWHqC7yP */
 export function getContentRects(
   element: HTMLElement,
   rects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
     element,
   ),
-  style: StylePropertyMapReadOnly = element.computedStyleMap(),
 ): RectJSON<"element-content", "layout-viewport">[] {
   if (rects.length === 0) return [];
 
-  const paddingCss = getCSSValuesForEachEdges(style, (s) => `padding-${s}`);
-  /* WHY: "em"-unit padding isn't handled below; it's rare for an iframe's
-   * padding to be specified in "em" units. */
-  if (everyZeroOrPxUnit(paddingCss)) {
-    const resizePx = toResizePx(paddingCss);
-    const contentRect: RectJSON<"element-content", "element-border"> = {
-      ...resize(getPaddingRectFromBorderArea(element), resizePx),
-      type: "element-content",
-    };
-    return rects.map((r) =>
-      applyTransform(contentRect, getBorderTransform(element, r)),
-    );
-  }
-
-  console.warn(
-    "Cannot get content area with padding in this unit: element=",
-    element,
-    "paddingCss=",
-    paddingCss,
-  );
-
-  const boxSizing = style.get("box-sizing")?.toString();
-  if (boxSizing !== "content-box" && boxSizing !== "border-box") {
-    throw Error(`Unknown box-sizing: ${boxSizing}`);
-  }
-
-  /* WHY: Computing the exact content-box/border-box rect would require
-   * toggling padding to 0, remeasuring, then restoring the element's style;
-   * approximate with the padding rect instead. */
-  return getPaddingRects(element, rects).map((rect) => ({
-    ...rect,
+  const style = getComputedStyle(element);
+  const contentRect: RectJSON<"element-content", "element-border"> = {
+    ...resize(getPaddingRectFromBorderArea(element), {
+      top: -parseFloat(style.paddingTop),
+      right: -parseFloat(style.paddingRight),
+      bottom: -parseFloat(style.paddingBottom),
+      left: -parseFloat(style.paddingLeft),
+    }),
     type: "element-content",
-  }));
-}
-
-type Edge = "top" | "left" | "bottom" | "right";
-type Edges<T> = Record<Edge, T>;
-
-function mapEdges<T>(valueOf: (edge: Edge) => T): Edges<T> {
-  return {
-    top: valueOf("top"),
-    left: valueOf("left"),
-    bottom: valueOf("bottom"),
-    right: valueOf("right"),
   };
-}
-
-function everyZeroOrPxUnit(
-  edges: Edges<CSSStyleValue>,
-): edges is Edges<CSSUnitValue> {
-  return Object.values(edges).every(
-    (v) => v instanceof CSSUnitValue && (v.value === 0 || v.unit === "px"),
+  return rects.map((r) =>
+    applyTransform(contentRect, getBorderTransform(element, r)),
   );
-}
-
-function getCSSValuesForEachEdges(
-  style: StylePropertyMapReadOnly,
-  propertyName: (side: Edge) => string,
-): Edges<CSSStyleValue> {
-  return mapEdges(
-    (edge) => style.get(propertyName(edge)) ?? new CSSUnitValue(0, "px"),
-  );
-}
-
-function toResizePx(c: Edges<CSSUnitValue>): Edges<number> {
-  return mapEdges((edge) => -c[edge].value);
 }
 
 export function* listAll(parent: ParentNode = document): Generator<Element> {

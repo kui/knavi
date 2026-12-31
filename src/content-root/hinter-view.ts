@@ -2,6 +2,7 @@ import { Z_INDEX_OFFSET, applyStyle, styleByRect } from "../dom/elements";
 import { flatMap } from "../lib/iters";
 import { boundRects } from "../dom/rects";
 import * as vp from "./viewports";
+import { cancelZoom } from "./cancel-zoom";
 
 const CONTAINER_ID = "com-github-kui-knavi-container";
 const OVERLAY_ID = "overlay";
@@ -57,6 +58,7 @@ export class HintView {
     this.initStyles();
     body.insertBefore(this.container, body.firstChild);
     this.container.showPopover();
+    cancelZoom(this.container);
     this.hints = new Hints();
   }
 

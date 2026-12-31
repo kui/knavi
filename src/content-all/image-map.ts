@@ -10,7 +10,16 @@ export function imagesOfArea(element: HTMLAreaElement): Element[] {
   if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];
-  return [...root.querySelectorAll(`img[usemap="#${CSS.escape(map.name)}"]`)];
+  const selectors = [map.name, map.id]
+    .filter((key) => key !== "" && findMap(root, key) === map)
+    .map((key) => `img[usemap="#${CSS.escape(key)}"]`);
+  if (selectors.length === 0) return [];
+  return [...root.querySelectorAll(selectors.join(", "))];
+}
+
+function findMap(root: Document | ShadowRoot, key: string): Element | null {
+  const value = CSS.escape(key);
+  return root.querySelector(`map[name="${value}"], map[id="${value}"]`);
 }
 
 // WHY: the warnings below print `area`, so pass the <area> itself to tell which element is wrong.
@@ -31,18 +40,28 @@ function invalidCoords(area: AreaGeometry): [] {
   return [];
 }
 
+function parseHtmlFloatList(list: string): number[] {
+  return list
+    .split(/[\t\n\f\r ,;]+/)
+    .filter((item) => item !== "")
+    .map((item) => {
+      const n = Number.parseFloat(item.replace(/^[^\d.-]+/, ""));
+      return Number.isFinite(n) ? n : 0;
+    });
+}
+
 function shapeRects(
   area: AreaGeometry,
   imgRect: RectJSON<"element-border", "layout-viewport">,
 ): RectJSON<"element-border", "layout-viewport">[] {
-  if (area.shape === "default") return [imgRect];
+  const shape = area.shape.toLowerCase();
+  if (shape === "default") return [imgRect];
 
-  const coords = area.coords.split(",").map((c) => parseInt(c, 10));
-  if (coords.some((c) => !(c >= 0))) return invalidCoords(area);
+  const coords = parseHtmlFloatList(area.coords);
 
-  if (area.shape === "circle") {
+  if (shape === "circle" || shape === "circ") {
     const [x, y, r] = coords;
-    if (x === undefined || y === undefined || r === undefined)
+    if (x === undefined || y === undefined || r === undefined || r < 0)
       return invalidCoords(area);
     // WHY: the inscribed square, not the bounding one, so that all of the rect is on the circle.
     const d = r / Math.sqrt(2);
@@ -57,29 +76,11 @@ function shapeRects(
       },
     ];
   }
-  if (area.shape === "rect") {
-    const [x1, y1, x2, y2] = coords;
-    if (
-      x1 === undefined ||
-      y1 === undefined ||
-      x2 === undefined ||
-      y2 === undefined
-    )
-      return invalidCoords(area);
-    return [
-      {
-        type: "element-border",
-        origin: "layout-viewport",
-        x: x1 + imgRect.x,
-        y: y1 + imgRect.y,
-        width: x2 - x1,
-        height: y2 - y1,
-      },
-    ];
-  }
-  if (area.shape === "poly") {
-    const xs = coords.filter((_, i) => i % 2 === 0);
-    const ys = coords.filter((_, i) => i % 2 === 1);
+  if (shape === "poly" || shape === "polygon") {
+    if (coords.length < 6) return invalidCoords(area);
+    const paired = coords.slice(0, coords.length - (coords.length % 2));
+    const xs = paired.filter((_, i) => i % 2 === 0);
+    const ys = paired.filter((_, i) => i % 2 === 1);
     const top = Math.min(...ys) + imgRect.y;
     const bottom = Math.max(...ys) + imgRect.y;
     const left = Math.min(...xs) + imgRect.x;
@@ -96,6 +97,22 @@ function shapeRects(
     ];
   }
 
-  console.warn("Unknown shape", area);
-  return [imgRect];
+  const [x1, y1, x2, y2] = coords;
+  if (
+    x1 === undefined ||
+    y1 === undefined ||
+    x2 === undefined ||
+    y2 === undefined
+  )
+    return invalidCoords(area);
+  return [
+    {
+      type: "element-border",
+      origin: "layout-viewport",
+      x: x1 + imgRect.x,
+      y: y1 + imgRect.y,
+      width: x2 - x1,
+      height: y2 - y1,
+    },
+  ];
 }

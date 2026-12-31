@@ -77,7 +77,6 @@ void describe("BlurerContentAll.handleBlurRelay", () => {
       tagName: "IFRAME",
       isConnected: true,
       getClientRects: () => [],
-      computedStyleMap: () => ({ get: () => undefined }),
     });
 
     new BlurerContentAll(makeFramePath(iframe)).handleBlurRelay(

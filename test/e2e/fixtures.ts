@@ -17,6 +17,12 @@ const BUILD = path.join(
   "../../build",
 );
 
+declare global {
+  interface Window {
+    addedDivRects: { x: number; y: number; width: number; height: number }[];
+  }
+}
+
 type StoredItems = Record<"sync" | "local", Record<string, unknown>>;
 
 interface SharedBrowser {
@@ -375,4 +381,35 @@ export async function hit(page: Page, targetSelector: string): Promise<void> {
     await page.keyboard.press(ch);
   }
   await page.keyboard.up("Space");
+}
+
+// WHY: the effect's overlay is removed when its animation ends, so record each div's rect as soon as it is added.
+export async function recordAddedDivs(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.addedDivRects = [];
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (!(n instanceof HTMLDivElement)) continue;
+          const { x, y, width, height } = n.getBoundingClientRect();
+          window.addedDivRects.push({ x, y, width, height });
+        }
+      }
+    }).observe(document.body, { childList: true });
+  });
+}
+
+export async function expectEffectOver(
+  page: Page,
+  { x, y, width, height }: Point & { width: number; height: number },
+): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.addedDivRects.map((r) =>
+          [r.x, r.y, r.width, r.height].map(Math.round),
+        ),
+      ),
+    )
+    .toContainEqual([x, y, width, height].map(Math.round));
 }
