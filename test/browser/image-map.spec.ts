@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { loadModule } from "./harness";
+import { detect } from "./detect";
 
 const SRC =
   "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'/>";
@@ -15,34 +15,6 @@ function area(id: string): string {
 /** The area of the rect that `area()` gives on the image at (0, `y`). */
 function rectAt(y: number) {
   return { x: 0, y, width: 50, height: 50 };
-}
-
-/** The rects `RectDetector` finds for the element in the whole window. */
-async function detect(page: Page, selector: string) {
-  const modules = {
-    rectDetector: await loadModule(page, "content-all/rect-detector"),
-    elements: await loadModule(page, "dom/elements"),
-    cache: await loadModule(page, "lib/cache"),
-  };
-  return page
-    .locator(selector)
-    .evaluate((element, { rectDetector, elements, cache }) => {
-      const detector = new rectDetector.RectDetector(
-        {
-          type: "actual-viewport",
-          origin: "layout-viewport",
-          x: 0,
-          y: 0,
-          width: innerWidth,
-          height: innerHeight,
-        },
-        new cache.CachedFetcher(elements.getClientRects),
-        new cache.CachedFetcher(elements.computedStyleMapOf),
-      );
-      return detector
-        .detect(element)
-        .map(({ x, y, width, height }) => ({ x, y, width, height }));
-    }, modules);
 }
 
 async function setBody(page: Page, html: string): Promise<void> {
