@@ -1,9 +1,8 @@
 import { Cache, CachedFetcher } from "../lib/cache";
 import {
   NON_CLIPPING_DISPLAYS,
-  containsAbsolute,
+  absoluteContainerOf,
   fixedContainerOf,
-  isInTopLayer,
 } from "../dom/containing-blocks";
 import {
   computedValue,
@@ -84,6 +83,10 @@ export class RectDetector {
   private readonly fixedContainers = new CachedFetcher(
     (e: Element): Element | null =>
       fixedContainerOf(e, this.styleFetcher, this.fixedContainers),
+  );
+  private readonly absoluteContainers = new CachedFetcher(
+    (e: Element): Element | null =>
+      absoluteContainerOf(e, this.styleFetcher, this.absoluteContainers),
   );
   private readonly pointerCrawler: PointerCrawler;
   private bodyClipsItself: boolean | undefined;
@@ -226,37 +229,29 @@ export class RectDetector {
       this.styleFetcher.get(element),
       "position",
     );
-    const { parentNode } = pristine(element);
     let parent: Element | null;
-    if (elementPosition === "fixed") {
-      parent = this.fixedContainers.get(element);
+    if (elementPosition === "fixed" || elementPosition === "absolute") {
+      const containers =
+        elementPosition === "fixed"
+          ? this.fixedContainers
+          : this.absoluteContainers;
+      parent = containers.get(element);
       if (!parent) return rect;
-    } else if (elementPosition === "absolute" && isInTopLayer(element)) {
-      return rect;
-    } else if (parentNode instanceof ShadowRoot) {
-      parent = parentNode.host;
-    } else if (
-      elementPosition === "absolute" &&
-      element instanceof HTMLElement
-    ) {
-      parent = pristine(element).offsetParent;
     } else {
-      parent = pristine(element).parentElement;
-    }
-    if (!parent) {
-      console.warn("No parent element", element);
-      return null;
+      const { parentNode } = pristine(element);
+      parent =
+        parentNode instanceof ShadowRoot
+          ? parentNode.host
+          : pristine(element).parentElement;
+      if (!parent) {
+        console.warn("No parent element", element);
+        return null;
+      }
     }
     if (parent === document.body) {
       // WHY: otherwise the viewport takes over the overflow of <body>.
       this.bodyClipsItself ??= this.keepsBodyOverflow(parent);
       if (!this.bodyClipsItself) return rect;
-      // WHY: `offsetParent` is <body> also when <body> does not contain the element.
-      if (
-        elementPosition === "absolute" &&
-        !containsAbsolute(parent, this.styleFetcher.get(parent))
-      )
-        return rect;
     }
 
     const clipAxes = this.clipAxesOf(parent);
@@ -314,7 +309,7 @@ export class RectDetector {
     clipAxes: ClipAxes,
   ): RectJSON<"element-padding", "layout-viewport"> | null {
     return this.clipRectCache.getOr(element, () => {
-      const clipEdge = this.clipEdgeOf(element);
+      const clipEdge = this.clipEdgeOf(element, clipAxes);
       if (!clipEdge) return null;
       const inViewport = intersection(
         "element-border",
@@ -329,6 +324,7 @@ export class RectDetector {
 
   private clipEdgeOf(
     element: Element,
+    clipAxes: ClipAxes,
   ): RectJSON<"element-padding", "layout-viewport"> | null {
     const rects = this.clientRectsFetcher.get(element);
     if (rects.length === 0) return null;
@@ -336,8 +332,10 @@ export class RectDetector {
     if (!(element instanceof HTMLElement))
       return { ...border, type: "element-padding" };
     const { offsetWidth, offsetHeight } = pristine(element);
-    if (offsetWidth === 0 || offsetHeight === 0) return null;
+    if ((clipAxes.x && offsetWidth === 0) || (clipAxes.y && offsetHeight === 0))
+      return null;
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
+    // WHY: the scale of an unclipped axis of size 0 is not finite, which is harmless as extendToViewport() discards that axis.
     const sx = border.width / offsetWidth;
     const sy = border.height / offsetHeight;
     const edge = this.localClipEdgeOf(element);

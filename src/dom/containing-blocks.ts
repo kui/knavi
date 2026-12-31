@@ -44,27 +44,45 @@ export function fixedContainerOf(
   styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
   containers: CachedFetcher<Element, Element | null>,
 ): Element | null {
-  // WHY: not `offsetParent`, which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
+  return containerOf(element, styles, containers, containsFixed);
+}
+
+/** Like fixedContainerOf(), for `position: absolute`. */
+export function absoluteContainerOf(
+  element: Element,
+  styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
+  containers: CachedFetcher<Element, Element | null>,
+): Element | null {
+  return containerOf(element, styles, containers, containsAbsolute);
+}
+
+function containerOf(
+  element: Element,
+  styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
+  containers: CachedFetcher<Element, Element | null>,
+  contains: (element: Element, style: StylePropertyMapReadOnly) => boolean,
+): Element | null {
+  // WHY: not `offsetParent`, which only HTML elements have, and which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
   // WHY: the overflow of the root element clips at the viewport, not at its box.
   if (!parent || parent === document.documentElement) return null;
-  if (containsFixed(parent, styles.get(parent))) return parent;
+  if (contains(parent, styles.get(parent))) return parent;
   return containers.get(parent);
 }
 
-/** Whether `element` is the containing block of its `position: absolute` descendants. */
-export function containsAbsolute(
+function containsAbsolute(
   element: Element,
   style: StylePropertyMapReadOnly,
 ): boolean {
   return (
-    computedValue(style, "position") !== "static" ||
+    (computedValue(style, "position") !== "static" &&
+      computedValue(style, "display") !== "contents") ||
     containsFixed(element, style)
   );
 }
 
-export function isInTopLayer(element: Element): boolean {
+function isInTopLayer(element: Element): boolean {
   // WHY: not the `overlay` property, which computedStyleMap() reports as none for these.
   return pristine(element).matches(":modal, :popover-open");
 }

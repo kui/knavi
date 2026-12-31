@@ -816,6 +816,107 @@ test.describe("an absolute element in the top layer", () => {
   });
 });
 
+test.describe("an absolute element and its containing block", () => {
+  const OUTSIDE =
+    "position: absolute; left: 100px; top: 200px; width: 100px; height: 30px";
+  const CLIPPER = "width: 10px; height: 10px; margin: 100px; overflow: hidden";
+  const LINK = `<a id="t" href="#" style="${OUTSIDE}">x</a>`;
+  const SVG = `<svg id="t" onclick="1" width="100" height="30" style="${OUTSIDE}"><rect width="100" height="30" /></svg>`;
+
+  for (const { name, content } of [
+    {
+      name: "a link at the top of a shadow root",
+      content: `<div style="${CLIPPER}"><template shadowrootmode="open">${LINK}</template></div>`,
+    },
+    { name: "an <svg>", content: `<div style="${CLIPPER}">${SVG}</div>` },
+    {
+      name: "a link below a display: contents element with a position",
+      content: `<div style="${CLIPPER}"><div style="display: contents; position: relative">${LINK}</div></div>`,
+    },
+  ]) {
+    test(`${name} is not cropped by a static box`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${content}`);
+      await expectWholeBox(page, "#t");
+    });
+  }
+
+  const BOX =
+    "position: relative; margin: 100px; width: 200px; height: 100px; overflow: hidden";
+  const STICKING_OUT =
+    "position: absolute; left: -50px; top: 0; width: 120px; height: 30px";
+
+  for (const { name, content } of [
+    {
+      name: "an <svg> below a static wrapper",
+      content: `<div style="${BOX}"><div><svg id="t" onclick="1" width="120" height="30" style="${STICKING_OUT}"><rect width="120" height="30" /></svg></div></div>`,
+    },
+    {
+      name: "a link slotted into a box in a shadow tree",
+      content: `<div><template shadowrootmode="open"><div style="${BOX}"><slot></slot></div></template><a id="t" href="#" style="${STICKING_OUT}">x</a></div>`,
+    },
+  ]) {
+    test(`${name} is cropped by the box that contains it`, async ({ page }) => {
+      await page.setContent(
+        `<!doctype html><style>body { margin: 0 }</style>${content}`,
+      );
+      expect(await detect(page, "#t")).toEqual([
+        near({ x: 100, y: 100, width: 70, height: 30 }),
+      ]);
+    });
+  }
+});
+
+test.describe("a clipping box with no size on one axis", () => {
+  const LINK = (left: number) =>
+    `<a href="#" style="position: absolute; left: ${left}px; top: 40px; width: 120px; height: 30px"></a>`;
+
+  for (const { name, html } of [
+    {
+      name: "a <body> of no height that clips x",
+      html: `<style>html { overflow-x: hidden } body { position: relative; overflow-x: clip }</style>${LINK(50)}`,
+    },
+    {
+      name: "a box of no height that clips x",
+      html: `<div style="position: relative; overflow-x: clip">${LINK(50)}</div>`,
+    },
+    {
+      name: "a box of no width that clips y",
+      html: `<div style="position: relative; overflow-y: clip; width: 0; height: 100px">${LINK(50)}</div>`,
+    },
+  ]) {
+    test(`a link in ${name} has its whole box`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${html}`);
+      await expectWholeBox(page, "a");
+    });
+  }
+
+  test("a box of no height still crops on the axis it clips", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="position: relative; overflow-x: clip; margin-left: 100px; width: 300px">${LINK(-50)}</div>`,
+    );
+    const { y, height } = await borderBox(page, "a");
+    expect(await detect(page, "a")).toEqual([
+      near({ x: 100, y, width: 70, height }),
+    ]);
+  });
+
+  for (const { axis, style } of [
+    { axis: "x", style: "overflow-x: clip; width: 0; height: 100px" },
+    { axis: "y", style: "overflow-y: clip" },
+  ]) {
+    test(`a link in a box of no size on the ${axis} axis it clips has no rect`, async ({
+      page,
+    }) => {
+      await page.setContent(
+        `<!doctype html><div style="position: relative; ${style}">${LINK(50)}</div>`,
+      );
+      expect(await detect(page, "a")).toEqual([]);
+    });
+  }
+});
+
 // WHY: with `overflow` on <html>, the viewport does not take over that of <body>.
 test.describe("clipping by <body>", () => {
   const BODY =
@@ -924,6 +1025,17 @@ test.describe("clipping by <body>", () => {
       await expectWholeBox(page, "a");
     });
   }
+
+  test("does not crop an <svg> in a static box that <body> does not contain", async ({
+    page,
+  }) => {
+    await show(page, {
+      body: "",
+      content:
+        '<div><svg id="t" onclick="1" width="100" height="30" style="position: absolute; left: 20px; top: 300px"><rect width="100" height="30" /></svg></div>',
+    });
+    await expectWholeBox(page, "#t");
+  });
 
   test("crops a fixed link in a transformed <body>", async ({ page }) => {
     await show(page, {
