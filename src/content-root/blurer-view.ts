@@ -18,8 +18,8 @@ export default class BlurView {
     this.overlay.attachShadow({ mode: "open" }).append(style);
     applyStyle(this.overlay, {
       position: "fixed",
-      // WHY: the popover's default `inset: 0` would win over `left` on a right-to-left page.
-      right: "auto",
+      // WHY: the popover's default `inset: 0` would win over `top` or `left` in some writing modes.
+      inset: "auto",
       display: "block",
       background: "transparent",
       border: "none",

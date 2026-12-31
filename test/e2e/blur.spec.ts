@@ -229,6 +229,24 @@ test.describe("blur", () => {
     });
   }
 
+  test("root frame: the effect is drawn over the input on a vertical right-to-left page", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.addStyleTag({
+      content: "html { writing-mode: vertical-rl; direction: rtl }",
+    });
+    const input = page.locator("input[type=text]");
+    await input.focus();
+    await recordAddedDivs(page);
+    const inputRect = await boxOf(page, "input[type=text]");
+
+    await page.keyboard.press("Escape");
+
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+    await expectEffectOver(page, inputRect);
+  });
+
   test("root frame: the effect does not paint over the input", async ({
     page,
   }) => {
