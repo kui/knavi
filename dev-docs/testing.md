@@ -212,7 +212,7 @@ Nothing else is reset. When writing a test:
   `localStorage`. It launches a browser for that test only, which adds about half
   a second. After a switch of the storage area, the background writes defaults,
   which could otherwise happen after the restore.
-- Chromium accepts fewer than 120 writes a minute to `chrome.storage.sync`, and
+- Chromium accepts at most 120 writes a minute to `chrome.storage.sync`, and
   counts writes that change nothing. All the tests of a worker share that limit,
   and `setSettings()` fails beyond it. Pass all the settings in one call.
 
