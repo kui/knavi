@@ -299,7 +299,6 @@ export function getContentRects(
 ): RectJSON<"element-content", "layout-viewport">[] {
   if (rects.length === 0) return [];
 
-  // WHY: not computedStyleMap(), which keeps a percentage padding as it is.
   const style = getComputedStyle(element);
   const contentRect: RectJSON<"element-content", "element-border"> = {
     ...resize(getPaddingRectFromBorderArea(element), {
