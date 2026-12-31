@@ -98,14 +98,55 @@ void describe("getAreaRects", () => {
     });
   }
 
+  for (const [title, coords] of [
+    ["spaces", "10 20 50 80"],
+    ["semicolons", "10;20;50;80"],
+    ["a mix of separators", " 10\t20\n,;50\f\r80 "],
+    ["separators at both ends", ",10,20,50,80;"],
+  ] as const) {
+    void test(`coords can be separated by ${title}`, (t) => {
+      const { rects, warnings } = rectsOf(t, "rect", coords);
+      assert.deepEqual(rects, [box(110, 220, 40, 60)]);
+      assert.deepEqual(warnings, []);
+    });
+  }
+
+  void test("coords can have a fraction", (t) => {
+    const { rects, warnings } = rectsOf(t, "rect", ".5,1.5,50.5,80.5");
+    assert.deepEqual(rects, [box(100.5, 201.5, 50, 79)]);
+    assert.deepEqual(warnings, []);
+  });
+
+  void test("an area can start outside the image", (t) => {
+    const { rects, warnings } = rectsOf(t, "rect", "-10,-20,50,80");
+    assert.deepEqual(rects, [box(100, 200, 50, 80)]);
+    assert.deepEqual(warnings, []);
+  });
+
+  void test("the center of a circle can be outside the image", (t) => {
+    const { rects, warnings } = rectsOf(t, "circle", "-10,-10,60");
+    const edge = -10 + 60 * Math.SQRT1_2;
+    assert.deepEqual(rounded(rects), rounded([box(100, 200, edge, edge)]));
+    assert.deepEqual(warnings, []);
+  });
+
+  void test("a circle with radius 0 has no rect", (t) => {
+    const { rects, warnings } = rectsOf(t, "circle", "60,70,0");
+    assert.deepEqual(rects, []);
+    assert.deepEqual(warnings, []);
+  });
+
   for (const [shape, coords] of [
     ["rect", "10,20,50"],
+    ["rect", ""],
+    ["rect", "10,20,50,Infinity"],
     ["circle", "60,70"],
-    ["rect", "-10,20,50,80"],
-    ["rect", "10,20,50,-80"],
+    ["circle", "60,70,-20"],
     ["circle", "60,70,x"],
     ["circle", "60,,20"],
     ["poly", ""],
+    ["poly", "10,20,50,60"],
+    ["poly", "10,20,50,60,70"],
     ["poly", "40,30,90,10,70,a"],
   ] as const) {
     void test(`a ${shape} area with coords "${coords}" has no rect`, (t) => {
@@ -115,11 +156,27 @@ void describe("getAreaRects", () => {
     });
   }
 
-  void test("an unknown shape is the whole image", (t) => {
-    const { area, rects, warnings } = rectsOf(t, "star", "10,20,50,80");
-    assert.deepEqual(rects, [image]);
-    assert.deepEqual(warnings, [["Unknown shape", area]]);
-  });
+  for (const shape of ["", "star", "RECT", "rectangle"]) {
+    void test(`a "${shape}" area is a rect`, (t) => {
+      const { rects, warnings } = rectsOf(t, shape, "10,20,50,80");
+      assert.deepEqual(rects, [box(110, 220, 40, 60)]);
+      assert.deepEqual(warnings, []);
+    });
+  }
+
+  for (const [shape, same, coords] of [
+    ["DEFAULT", "default", ""],
+    ["circ", "circle", "60,70,20"],
+    ["CIRCLE", "circle", "60,70,20"],
+    ["polygon", "poly", "10,50,200,70,90,90"],
+    ["Poly", "poly", "10,50,200,70,90,90"],
+  ] as const) {
+    void test(`a "${shape}" area is a ${same} area`, (t) => {
+      const { rects, warnings } = rectsOf(t, shape, coords);
+      assert.deepEqual(rects, rectsOf(t, same, coords).rects);
+      assert.deepEqual(warnings, []);
+    });
+  }
 
   for (const { shape, coords, expected } of [
     {
