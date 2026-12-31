@@ -17,9 +17,11 @@ function rect(x: number, y: number, width: number, height: number): R {
   };
 }
 
-function sampledPoints(r: R): [number, number][] {
+const UNSCALED = { scaleX: 1, scaleY: 1 };
+
+function sampledPoints(r: R, scale = UNSCALED): [number, number][] {
   const points: [number, number][] = [];
-  const crawler = new PointerCrawler((x, y) => {
+  const crawler = new PointerCrawler(scale, (x, y) => {
     points.push([x, y]);
     return partial<Element>({});
   });
@@ -106,18 +108,35 @@ void describe("PointerCrawler", () => {
     }
   });
 
+  void test("spaces the points of each axis as they are drawn", () => {
+    const counts = (r: R, scaleX: number, scaleY: number) => {
+      // WHY: without the centre, the points are a grid.
+      const grid = sampledPoints(r, { scaleX, scaleY }).slice(1);
+      return [0, 1].map((axis) => new Set(grid.map((p) => p[axis])).size);
+    };
+    assert.deepEqual(counts(rect(0, 0, 12, 12), 1, 1), [2, 2]);
+    assert.deepEqual(counts(rect(0, 0, 12, 12), 4, 1), [4, 2]);
+    assert.deepEqual(counts(rect(0, 0, 12, 12), 1, 4), [2, 4]);
+    assert.deepEqual(counts(rect(0, 0, 14, 14), 1, 1), [4, 4]);
+    assert.deepEqual(counts(rect(0, 0, 20, 20), 1, 1), [4, 4]);
+    assert.deepEqual(counts(rect(0, 0, 20, 20), 0.5, 1), [2, 4]);
+    assert.deepEqual(counts(rect(0, 0, 20, 20), 1, 0.5), [4, 2]);
+  });
+
   void test("yields each hit element once, including null", () => {
     const a = partial<Element>({});
     const b = partial<Element>({});
     const hits = [a, a, null, b, a, null];
     let i = 0;
-    const crawler = new PointerCrawler(() => itemAt(hits, i++ % hits.length));
+    const crawler = new PointerCrawler(UNSCALED, () =>
+      itemAt(hits, i++ % hits.length),
+    );
     assert.deepEqual([...crawler.crawl(rect(0, 0, 40, 40))], [a, null, b]);
   });
 
   void test("stops hit testing when the consumer stops", () => {
     let calls = 0;
-    const crawler = new PointerCrawler(() => {
+    const crawler = new PointerCrawler(UNSCALED, () => {
       calls++;
       return partial<Element>({});
     });

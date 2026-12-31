@@ -44,13 +44,43 @@ export function fixedContainerOf(
   styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
   containers: CachedFetcher<Element, Element | null>,
 ): Element | null {
-  // WHY: not `offsetParent`, which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
+  return containerOf(element, styles, containers, containsFixed);
+}
+
+/** Like fixedContainerOf(), for `position: absolute`. */
+export function absoluteContainerOf(
+  element: Element,
+  styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
+  containers: CachedFetcher<Element, Element | null>,
+): Element | null {
+  return containerOf(element, styles, containers, containsAbsolute);
+}
+
+function containerOf(
+  element: Element,
+  styles: CachedFetcher<Element, StylePropertyMapReadOnly>,
+  containers: CachedFetcher<Element, Element | null>,
+  contains: (element: Element, style: StylePropertyMapReadOnly) => boolean,
+): Element | null {
+  // WHY: not `offsetParent`, which only HTML elements have, and which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
   // WHY: the overflow of the root element clips at the viewport, not at its box.
   if (!parent || parent === document.documentElement) return null;
-  if (containsFixed(parent, styles.get(parent))) return parent;
+  if (contains(parent, styles.get(parent))) return parent;
   return containers.get(parent);
+}
+
+function containsAbsolute(
+  element: Element,
+  style: StylePropertyMapReadOnly,
+): boolean {
+  return (
+    (computedValue(style, "display") !== "contents" &&
+      (computedValue(style, "position") !== "static" ||
+        willChangeOf(style).includes("position"))) ||
+    containsFixed(element, style)
+  );
 }
 
 function isInTopLayer(element: Element): boolean {
@@ -66,9 +96,7 @@ function containsFixed(
   const display = computedValue(style, "display");
   if (display === "contents") return false;
 
-  const willChange = computedValue(style, "will-change")
-    .split(/,\s*/)
-    .map((name) => name.replace("-webkit-", ""));
+  const willChange = willChangeOf(style);
   const hasAny = (properties: InitialValues) =>
     properties.some(
       ([property, initial]) =>
@@ -87,4 +115,10 @@ function containsFixed(
       .split(" ")
       .some((v) => CONTAINMENTS.has(v))
   );
+}
+
+function willChangeOf(style: StylePropertyMapReadOnly): string[] {
+  return computedValue(style, "will-change")
+    .split(/,\s*/)
+    .map((name) => name.replace("-webkit-", ""));
 }

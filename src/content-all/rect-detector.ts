@@ -1,6 +1,7 @@
 import { Cache, CachedFetcher } from "../lib/cache";
 import {
   NON_CLIPPING_DISPLAYS,
+  absoluteContainerOf,
   fixedContainerOf,
 } from "../dom/containing-blocks";
 import {
@@ -19,6 +20,7 @@ import { pristine } from "../dom/pristine";
 import { shadowRootOf } from "../dom/shadow-roots";
 import { Timers } from "../lib/metrics";
 import { PointerCrawler } from "./rect-detector-pointer-crawler";
+import type { Scale } from "./rect-detector-pointer-crawler";
 import { boundRects, intersection, offsets, resize } from "../dom/rects";
 import { getAreaRects, imagesOfArea } from "./image-map";
 
@@ -82,7 +84,12 @@ export class RectDetector {
     (e: Element): Element | null =>
       fixedContainerOf(e, this.styleFetcher, this.fixedContainers),
   );
-  private readonly pointerCrawler = new PointerCrawler();
+  private readonly absoluteContainers = new CachedFetcher(
+    (e: Element): Element | null =>
+      absoluteContainerOf(e, this.styleFetcher, this.absoluteContainers),
+  );
+  private readonly pointerCrawler: PointerCrawler;
+  private bodyClipsItself: boolean | undefined;
 
   private readonly timers = new Timers("RectDetector");
 
@@ -96,7 +103,10 @@ export class RectDetector {
       Element,
       StylePropertyMapReadOnly
     >,
-  ) {}
+    private readonly scale: Scale = { scaleX: 1, scaleY: 1 },
+  ) {
+    this.pointerCrawler = new PointerCrawler(scale);
+  }
 
   detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
     return this.cache.getOr(e, (key) => {
@@ -181,10 +191,10 @@ export class RectDetector {
       ? getAreaRects(area, getBoundingClientRect(boxElement))
       : this.clientRectsFetcher.get(boxElement);
     return rects.flatMap((rect) => {
-      if (isSmallRect(rect)) return [];
+      if (this.isSmallRect(rect)) return [];
 
       const croppedRect = intersection("element-border", rect, this.viewport);
-      return croppedRect && !isSmallRect(croppedRect) ? [croppedRect] : [];
+      return croppedRect && !this.isSmallRect(croppedRect) ? [croppedRect] : [];
     });
   }
 
@@ -197,7 +207,7 @@ export class RectDetector {
       let timerEnd = this.timers.start("cropByParent");
       const croppedRect = this.cropByParent(element, rect);
       timerEnd();
-      if (!croppedRect || isSmallRect(croppedRect)) return [];
+      if (!croppedRect) return [];
 
       timerEnd = this.timers.start("isPointable");
       const isPointable = area
@@ -219,31 +229,29 @@ export class RectDetector {
       this.styleFetcher.get(element),
       "position",
     );
-    const { parentNode } = pristine(element);
     let parent: Element | null;
-    if (elementPosition === "fixed") {
-      parent = this.fixedContainers.get(element);
+    if (elementPosition === "fixed" || elementPosition === "absolute") {
+      const containers =
+        elementPosition === "fixed"
+          ? this.fixedContainers
+          : this.absoluteContainers;
+      parent = containers.get(element);
       if (!parent) return rect;
-    } else if (parentNode instanceof ShadowRoot) {
-      parent = parentNode.host;
-    } else if (
-      elementPosition === "absolute" &&
-      element instanceof HTMLElement
-    ) {
-      parent = pristine(element).offsetParent;
     } else {
-      parent = pristine(element).parentElement;
-    }
-    if (!parent) {
-      console.warn("No parent element", element);
-      return null;
+      const { parentNode } = pristine(element);
+      parent =
+        parentNode instanceof ShadowRoot
+          ? parentNode.host
+          : pristine(element).parentElement;
+      if (!parent) {
+        console.warn("No parent element", element);
+        return null;
+      }
     }
     if (parent === document.body) {
-      const bodyPosition = computedValue(
-        this.styleFetcher.get(parent),
-        "position",
-      );
-      if (["static", "relative"].includes(bodyPosition)) return rect;
+      // WHY: otherwise the viewport takes over the overflow of <body>.
+      this.bodyClipsItself ??= this.keepsBodyOverflow(parent);
+      if (!this.bodyClipsItself) return rect;
     }
 
     const clipAxes = this.clipAxesOf(parent);
@@ -253,8 +261,25 @@ export class RectDetector {
     if (!clipRect) return null;
 
     const cropped = intersection("element-border", rect, clipRect);
-    if (!cropped || isSmallRect(cropped)) return null;
+    if (!cropped || this.isSmallRect(cropped)) return null;
     return cropped;
+  }
+
+  private keepsBodyOverflow(body: Element): boolean {
+    const root = this.styleFetcher.get(document.documentElement);
+    return (
+      computedValue(root, "overflow-x") !== "visible" ||
+      computedValue(root, "overflow-y") !== "visible" ||
+      hasContainment(root) ||
+      hasContainment(this.styleFetcher.get(body))
+    );
+  }
+
+  private isSmallRect({ width, height }: Sizes): boolean {
+    const { scaleX, scaleY } = this.scale;
+    return (
+      width * scaleX <= MIN_RECT_SIZE_PX || height * scaleY <= MIN_RECT_SIZE_PX
+    );
   }
 
   private clipAxesOf(element: Element): ClipAxes | null {
@@ -284,7 +309,7 @@ export class RectDetector {
     clipAxes: ClipAxes,
   ): RectJSON<"element-padding", "layout-viewport"> | null {
     return this.clipRectCache.getOr(element, () => {
-      const clipEdge = this.clipEdgeOf(element);
+      const clipEdge = this.clipEdgeOf(element, clipAxes);
       if (!clipEdge) return null;
       const inViewport = intersection(
         "element-border",
@@ -299,16 +324,18 @@ export class RectDetector {
 
   private clipEdgeOf(
     element: Element,
+    clipAxes: ClipAxes,
   ): RectJSON<"element-padding", "layout-viewport"> | null {
     const rects = this.clientRectsFetcher.get(element);
     if (rects.length === 0) return null;
     const border = boundRects(...rects);
-    // WHY: in quirks mode <body>'s client* is the viewport's, which would misplace the crop.
-    if (!(element instanceof HTMLElement) || element === document.body)
+    if (!(element instanceof HTMLElement))
       return { ...border, type: "element-padding" };
     const { offsetWidth, offsetHeight } = pristine(element);
-    if (offsetWidth === 0 || offsetHeight === 0) return null;
+    if ((clipAxes.x && offsetWidth === 0) || (clipAxes.y && offsetHeight === 0))
+      return null;
     // WHY: without this scale, a transformed clipping ancestor would crop its children's hints at its untransformed size.
+    // WHY: the scale of an unclipped axis of size 0 is not finite, which is harmless as extendToViewport() discards that axis.
     const sx = border.width / offsetWidth;
     const sy = border.height / offsetHeight;
     const edge = this.localClipEdgeOf(element);
@@ -325,7 +352,7 @@ export class RectDetector {
   private localClipEdgeOf(
     element: HTMLElement,
   ): RectJSON<"element-padding", "element-border"> {
-    const padding = getPaddingRectFromBorderArea(pristine(element));
+    const padding = paddingRectOf(element);
     const style = this.styleFetcher.get(element);
     const overflows = [
       computedValue(style, "overflow-x"),
@@ -437,6 +464,22 @@ export class RectDetector {
   }
 }
 
+function paddingRectOf(
+  element: HTMLElement,
+): RectJSON<"element-padding", "element-border"> {
+  const padding = getPaddingRectFromBorderArea(pristine(element));
+  if (element !== document.body || document.compatMode !== "BackCompat")
+    return padding;
+  // WHY: in quirks mode the clientWidth and clientHeight of <body> are those of the viewport.
+  const { borderRightWidth, borderBottomWidth } = getComputedStyle(element);
+  const { offsetWidth, offsetHeight } = pristine(element);
+  return {
+    ...padding,
+    width: offsetWidth - padding.x - parseFloat(borderRightWidth),
+    height: offsetHeight - padding.y - parseFloat(borderBottomWidth),
+  };
+}
+
 function overlaps(
   { left, top, right, bottom }: DOMRectReadOnly,
   { x, y, width, height }: RectJSON<"actual-viewport", "layout-viewport">,
@@ -480,6 +523,17 @@ export function parseOverflowClipMargin(value: string): {
   return { box, length };
 }
 
+/** Whether any kind of containment is on, which keeps `overflow` on <body>. */
+function hasContainment(style: StylePropertyMapReadOnly): boolean {
+  return (
+    computedValue(style, "contain") !== "none" ||
+    computedValue(style, "content-visibility") !== "visible" ||
+    computedValue(style, "container-type")
+      .split(" ")
+      .some((v) => v === "size" || v === "inline-size")
+  );
+}
+
 function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
   return (
     computedValue(style, "contain")
@@ -487,8 +541,4 @@ function hasPaintContainment(style: StylePropertyMapReadOnly): boolean {
       .some((v) => PAINT_CONTAINMENTS.has(v)) ||
     computedValue(style, "content-visibility") !== "visible"
   );
-}
-
-function isSmallRect({ width, height }: Sizes) {
-  return width <= MIN_RECT_SIZE_PX || height <= MIN_RECT_SIZE_PX;
 }

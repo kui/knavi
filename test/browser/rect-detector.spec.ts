@@ -10,12 +10,14 @@ interface Box {
 
 /**
  * The rects `RectDetector` finds for the element, relative to `viewport`,
- * which defaults to the whole window.
+ * which defaults to the whole window. `scale` is how large the document is
+ * drawn, as a scaled iframe draws its content.
  */
 async function detect(
   page: Page,
   selector: string,
   viewport?: Box,
+  scale?: { scaleX: number; scaleY: number },
 ): Promise<Box[]> {
   const modules = {
     rectDetector: await loadModule(page, "content-all/rect-detector"),
@@ -23,7 +25,7 @@ async function detect(
     cache: await loadModule(page, "lib/cache"),
   };
   return page.locator(selector).evaluate(
-    (element, { rectDetector, elements, cache, area }) => {
+    (element, { rectDetector, elements, cache, area, drawnAt }) => {
       const detector = new rectDetector.RectDetector(
         {
           type: "actual-viewport",
@@ -32,12 +34,13 @@ async function detect(
         },
         new cache.CachedFetcher(elements.getClientRects),
         new cache.CachedFetcher(elements.computedStyleMapOf),
+        drawnAt,
       );
       return detector
         .detect(element)
         .map(({ x, y, width, height }) => ({ x, y, width, height }));
     },
-    { ...modules, area: viewport },
+    { ...modules, area: viewport, drawnAt: scale },
   );
 }
 
@@ -234,6 +237,84 @@ test.describe("small elements", () => {
       expect(await detect(page, "a")).toEqual([]);
     });
   }
+});
+
+// WHY: the smallest hinted size is 4 px as drawn, so these sizes are on the other side of it in the document.
+test.describe("in a document drawn at a scale", () => {
+  const link = (width: number, height: number, left = 40) =>
+    `<a href="#" style="position: absolute; left: ${left}px; top: 40px; width: ${width}px; height: ${height}px"></a>`;
+  const at = (scaleX: number, scaleY = scaleX) => ({ scaleX, scaleY });
+
+  for (const { width, height, scale } of [
+    { width: 3, height: 20, scale: at(4) },
+    { width: 3, height: 20, scale: at(4, 1) },
+    { width: 20, height: 3, scale: at(1, 4) },
+  ]) {
+    test(`a ${width}x${height} px link at scale(${scale.scaleX}, ${scale.scaleY}) has its whole box`, async ({
+      page,
+    }) => {
+      await page.setContent(link(width, height));
+      expect(await detect(page, "a", undefined, scale)).toEqual([
+        near({ x: 40, y: 40, width, height }),
+      ]);
+    });
+  }
+
+  for (const { width, height, scale } of [
+    { width: 6, height: 20, scale: at(0.5) },
+    { width: 6, height: 20, scale: at(0.5, 1) },
+    { width: 20, height: 6, scale: at(1, 0.5) },
+    { width: 3, height: 20, scale: at(1, 4) },
+  ]) {
+    test(`a ${width}x${height} px link at scale(${scale.scaleX}, ${scale.scaleY}) has no rect`, async ({
+      page,
+    }) => {
+      await page.setContent(link(width, height));
+      expect(await detect(page, "a", undefined, scale)).toEqual([]);
+    });
+  }
+
+  for (const { name, html, viewport } of [
+    {
+      name: "the viewport",
+      html: (shown: number) => link(40, 20, 100 - shown),
+      viewport: { x: 0, y: 0, width: 100, height: 100 },
+    },
+    {
+      name: "an ancestor",
+      html: (shown: number) =>
+        `<div style="position: absolute; left: 0; top: 0; width: 100px; height: 100px; overflow: hidden">${link(40, 20, 100 - shown)}</div>`,
+      viewport: undefined,
+    },
+  ]) {
+    test(`a link that ${name} cuts to 3 px has a rect at scale(4)`, async ({
+      page,
+    }) => {
+      await page.setContent(html(3));
+      expect(await detect(page, "a", viewport, at(4))).toEqual([
+        near({ x: 97, y: 40, width: 3, height: 20 }),
+      ]);
+    });
+
+    test(`a link that ${name} cuts to 6 px has no rect at scale(0.5)`, async ({
+      page,
+    }) => {
+      await page.setContent(html(6));
+      expect(await detect(page, "a", viewport, at(0.5))).toEqual([]);
+    });
+  }
+
+  // WHY: only a sample between the centre and an edge reaches a band this narrow.
+  test("a link visible only off its centre has a rect when drawn large", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      ${link(12, 12)}
+      <div style="position: absolute; left: 0; top: 0; width: 43px; height: 100px"></div>
+      <div style="position: absolute; left: 46px; top: 0; width: 54px; height: 100px"></div>`);
+    expect(await detect(page, "a")).toEqual([]);
+    expect(await detect(page, "a", undefined, at(4))).toHaveLength(1);
+  });
 });
 
 test("a rect is cropped by the viewport and relative to it", async ({
@@ -586,7 +667,11 @@ test.describe("a fixed element in an overflow: hidden box", () => {
     });
   }
 
-  for (const style of ["will-change: opacity", "contain: size style"]) {
+  for (const style of [
+    "will-change: opacity",
+    "will-change: position",
+    "contain: size style",
+  ]) {
     test(`with ${style} has its whole box`, async ({ page }) => {
       expect(await detectInBox(page, { style })).toEqual([near(WHOLE)]);
     });
@@ -689,6 +774,381 @@ test.describe("a fixed element in an overflow: hidden box", () => {
     expect(await borderBox(page, "#t")).toEqual(near(WHOLE));
     await expectWholeBox(page, "#t");
   });
+});
+
+test.describe("an absolute element in the top layer", () => {
+  const POPOVER =
+    "position: absolute; inset: auto; left: 20px; top: 60px; width: 200px; height: 50px";
+  const LINK =
+    '<a href="#" style="position: absolute; left: 20px; top: 20px; width: 100px; height: 30px">x</a>';
+
+  async function showPopover(page: Page): Promise<void> {
+    await page.locator("[popover]").evaluate((e: HTMLElement) => {
+      e.showPopover();
+    });
+  }
+
+  for (const target of ["a", "[popover]"]) {
+    test(`${target} of a popover has its whole box`, async ({ page }) => {
+      await page.setContent(
+        `<!doctype html><div popover style="${POPOVER}">${LINK}</div>`,
+      );
+      await showPopover(page);
+      await expectWholeBox(page, target);
+    });
+  }
+
+  test("a link in a modal dialog has its whole box", async ({ page }) => {
+    await page.setContent(
+      `<!doctype html><dialog style="${POPOVER}; margin: 0">${LINK}</dialog>`,
+    );
+    await page.locator("dialog").evaluate((e: HTMLDialogElement) => {
+      e.showModal();
+    });
+    await expectWholeBox(page, "a");
+  });
+
+  test("a popover at the top of a shadow root is not cropped by the host", async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+      <div style="width: 10px; height: 10px; overflow: hidden">
+        <template shadowrootmode="open"><div popover style="${POPOVER}">text</div></template>
+      </div>`);
+    await showPopover(page);
+    await expectWholeBox(page, "[popover]");
+  });
+});
+
+test.describe("an absolute element and its containing block", () => {
+  const OUTSIDE =
+    "position: absolute; left: 100px; top: 200px; width: 100px; height: 30px";
+  const CLIPPER = "width: 10px; height: 10px; margin: 100px; overflow: hidden";
+  const LINK = `<a id="t" href="#" style="${OUTSIDE}">x</a>`;
+  const SVG = `<svg id="t" onclick="1" width="100" height="30" style="${OUTSIDE}"><rect width="100" height="30" /></svg>`;
+
+  for (const { name, content } of [
+    {
+      name: "a link at the top of a shadow root",
+      content: `<div style="${CLIPPER}"><template shadowrootmode="open">${LINK}</template></div>`,
+    },
+    { name: "an <svg>", content: `<div style="${CLIPPER}">${SVG}</div>` },
+    {
+      name: "a link below a display: contents element with a position",
+      content: `<div style="${CLIPPER}"><div style="display: contents; position: relative">${LINK}</div></div>`,
+    },
+    {
+      name: "a link below a display: contents element with will-change: position",
+      content: `<div style="${CLIPPER}"><div style="display: contents; will-change: position">${LINK}</div></div>`,
+    },
+  ]) {
+    test(`${name} is not cropped by a static box`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${content}`);
+      await expectWholeBox(page, "#t");
+    });
+  }
+
+  const BOX =
+    "position: relative; margin: 100px; width: 200px; height: 100px; overflow: hidden";
+  const STICKING_OUT =
+    "position: absolute; left: -50px; top: 0; width: 120px; height: 30px";
+
+  test("a link is cropped by a static box with will-change: position", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="width: 100px; height: 50px; margin: 100px; overflow: hidden; will-change: opacity, position"><a id="t" href="#" style="position: absolute; left: 50px; top: 20px; width: 100px; height: 60px">x</a></div>`,
+    );
+    expect(await detect(page, "#t")).toEqual([
+      near({ x: 150, y: 120, width: 50, height: 30 }),
+    ]);
+  });
+
+  for (const { name, content } of [
+    {
+      name: "an <svg> below a static wrapper",
+      content: `<div style="${BOX}"><div><svg id="t" onclick="1" width="120" height="30" style="${STICKING_OUT}"><rect width="120" height="30" /></svg></div></div>`,
+    },
+    {
+      name: "a link slotted into a box in a shadow tree",
+      content: `<div><template shadowrootmode="open"><div style="${BOX}"><slot></slot></div></template><a id="t" href="#" style="${STICKING_OUT}">x</a></div>`,
+    },
+  ]) {
+    test(`${name} is cropped by the box that contains it`, async ({ page }) => {
+      await page.setContent(
+        `<!doctype html><style>body { margin: 0 }</style>${content}`,
+      );
+      expect(await detect(page, "#t")).toEqual([
+        near({ x: 100, y: 100, width: 70, height: 30 }),
+      ]);
+    });
+  }
+});
+
+test.describe("a clipping box with no size on one axis", () => {
+  const LINK = (left: number) =>
+    `<a href="#" style="position: absolute; left: ${left}px; top: 40px; width: 120px; height: 30px"></a>`;
+
+  for (const { name, html } of [
+    {
+      name: "a <body> of no height that clips x",
+      html: `<style>html { overflow-x: hidden } body { position: relative; overflow-x: clip }</style>${LINK(50)}`,
+    },
+    {
+      name: "a box of no height that clips x",
+      html: `<div style="position: relative; overflow-x: clip">${LINK(50)}</div>`,
+    },
+    {
+      name: "a box of no width that clips y",
+      html: `<div style="position: relative; overflow-y: clip; width: 0; height: 100px">${LINK(50)}</div>`,
+    },
+  ]) {
+    test(`a link in ${name} has its whole box`, async ({ page }) => {
+      await page.setContent(`<!doctype html>${html}`);
+      await expectWholeBox(page, "a");
+    });
+  }
+
+  test("a box of no height still crops on the axis it clips", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="position: relative; overflow-x: clip; margin-left: 100px; width: 300px">${LINK(-50)}</div>`,
+    );
+    const { y, height } = await borderBox(page, "a");
+    expect(await detect(page, "a")).toEqual([
+      near({ x: 100, y, width: 70, height }),
+    ]);
+  });
+
+  for (const { axis, style } of [
+    { axis: "x", style: "overflow-x: clip; width: 0; height: 100px" },
+    { axis: "y", style: "overflow-y: clip" },
+  ]) {
+    test(`a link in a box of no size on the ${axis} axis it clips has no rect`, async ({
+      page,
+    }) => {
+      await page.setContent(
+        `<!doctype html><div style="position: relative; ${style}">${LINK(50)}</div>`,
+      );
+      expect(await detect(page, "a")).toEqual([]);
+    });
+  }
+});
+
+// WHY: with `overflow` on <html>, the viewport does not take over that of <body>.
+test.describe("clipping by <body>", () => {
+  const BODY =
+    "overflow: hidden; margin: 0 0 0 100px; width: 300px; height: 200px";
+  const link = (style: string) =>
+    `<a href="#" style="${style}; display: block; left: -50px; top: 40px; width: 120px; height: 30px; margin-left: 0"></a>`;
+  const ABSOLUTE = link("position: absolute");
+  const RELATIVE = link("position: relative");
+  const CROPPED = { x: 100, y: 40, width: 70, height: 30 };
+
+  async function show(
+    page: Page,
+    {
+      html = "overflow: hidden",
+      body,
+      content,
+      doctype = "<!doctype html>",
+    }: { html?: string; body: string; content: string; doctype?: string },
+  ): Promise<void> {
+    await page.setContent(
+      `${doctype}<style>html { ${html} } body { ${BODY}; ${body} }</style><body>${content}</body>`,
+    );
+  }
+
+  for (const { name, html, body, content } of [
+    {
+      name: "a relative <body>",
+      body: "position: relative",
+      content: ABSOLUTE,
+    },
+    { name: "a static <body>", body: "", content: RELATIVE },
+    {
+      name: "a transformed <body>",
+      body: "transform: scale(1)",
+      content: ABSOLUTE,
+    },
+    ...["overflow-x: clip", "overflow-y: clip"].map((overflow) => ({
+      name: `a <body> below <html> with ${overflow}`,
+      html: overflow,
+      body: "position: relative",
+      content: ABSOLUTE,
+    })),
+    ...[
+      "contain: size",
+      "contain: layout",
+      "contain: style",
+      "content-visibility: auto",
+      "container-type: size",
+      "container-type: inline-size",
+      "container-type: size scroll-state",
+    ].flatMap((style) => [
+      {
+        name: `a <body> below <html> with ${style}`,
+        html: style,
+        body: "position: relative",
+        content: ABSOLUTE,
+      },
+      {
+        name: `a <body> with ${style}`,
+        html: "",
+        body: `position: relative; ${style}`,
+        content: ABSOLUTE,
+      },
+    ]),
+  ]) {
+    test(`crops a link sticking out of ${name}`, async ({ page }) => {
+      await show(page, { html: html ?? "overflow: hidden", body, content });
+      // WHY: Chromium starts to hit-test the content of `content-visibility: auto` a few frames after it is added.
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.elementFromPoint(110, 50)?.localName),
+        )
+        .toBe("a");
+      expect(await detect(page, "a")).toEqual([near(CROPPED)]);
+    });
+  }
+
+  for (const { name, html, body, content } of [
+    {
+      name: "an absolute link in a static <body>",
+      body: "",
+      // WHY: its containing block is the initial one, not <body>.
+      content:
+        '<a href="#" style="position: absolute; left: 50px; top: 40px; width: 120px; height: 30px"></a>',
+    },
+    {
+      name: "a link in an absolute box in a static <body>",
+      body: "",
+      content: `<div style="position: absolute">${RELATIVE}</div>`,
+    },
+    ...["relative", "absolute", "fixed"].map((position) => ({
+      name: `a link in a ${position} <body> that the viewport takes the overflow of`,
+      html: "",
+      body: `position: ${position}; left: 0; top: 0`,
+      content: ABSOLUTE,
+    })),
+    {
+      name: "a link below <html> with container-type: scroll-state",
+      html: "container-type: scroll-state",
+      body: "position: relative",
+      content: ABSOLUTE,
+    },
+  ]) {
+    test(`does not crop ${name}`, async ({ page }) => {
+      await show(page, { html: html ?? "overflow: hidden", body, content });
+      await expectWholeBox(page, "a");
+    });
+  }
+
+  test("does not crop an <svg> in a static box that <body> does not contain", async ({
+    page,
+  }) => {
+    await show(page, {
+      body: "",
+      content:
+        '<div><svg id="t" onclick="1" width="100" height="30" style="position: absolute; left: 20px; top: 300px"><rect width="100" height="30" /></svg></div>',
+    });
+    await expectWholeBox(page, "#t");
+  });
+
+  test("crops a fixed link in a transformed <body>", async ({ page }) => {
+    await show(page, {
+      body: "transform: scale(1)",
+      content: link("position: fixed"),
+    });
+    expect(await detect(page, "a")).toEqual([near(CROPPED)]);
+  });
+
+  for (const { mode, doctype } of [
+    { mode: "standards", doctype: "<!doctype html>" },
+    { mode: "quirks", doctype: "" },
+  ]) {
+    const BORDERED =
+      "position: relative; border: solid; border-width: 10px 20px 30px 40px";
+
+    for (const { edge, at, expected } of [
+      {
+        edge: "top left",
+        at: "left: -50px; top: -10px",
+        expected: { x: 140, y: 10, width: 70, height: 20 },
+      },
+      {
+        edge: "bottom right",
+        at: "left: 280px; top: 190px",
+        expected: { x: 420, y: 200, width: 20, height: 10 },
+      },
+    ]) {
+      test(`crops at the padding edge of a ${edge} border in ${mode} mode`, async ({
+        page,
+      }) => {
+        await show(page, {
+          doctype,
+          body: BORDERED,
+          content: `<a href="#" style="display: block; position: absolute; ${at}; width: 120px; height: 30px"></a>`,
+        });
+        expect(await detect(page, "a")).toEqual([near(expected)]);
+      });
+    }
+
+    test(`crops by a scaled <body> at its drawn size in ${mode} mode`, async ({
+      page,
+    }) => {
+      await show(page, {
+        doctype,
+        body: "position: relative; transform: scale(0.5); transform-origin: 0 0",
+        content: ABSOLUTE,
+      });
+      expect(await detect(page, "a")).toEqual([
+        near({ x: 100, y: 20, width: 35, height: 15 }),
+      ]);
+    });
+
+    // WHY: styled, so that its width is the same on every platform.
+    const SCROLLER =
+      "<style>::-webkit-scrollbar { width: 20px; height: 20px }</style>";
+    const PAST_SCROLLBAR =
+      '<a href="#" style="display: block; position: absolute; left: 250px; top: 0; width: 120px; height: 30px"></a>';
+
+    for (const { name, body, content, right } of [
+      {
+        name: "a scroll container",
+        body: "",
+        content: `<div style="overflow: scroll; position: relative; width: 300px; height: 200px">${PAST_SCROLLBAR}</div>`,
+        right: 380,
+      },
+      {
+        name: "a scrolling <body>",
+        body: "overflow: scroll; position: relative",
+        content: PAST_SCROLLBAR,
+        // WHY: a quirks-mode <body> has no clientWidth of its own, so its scrollbar is not cut off.
+        right: mode === "quirks" ? 400 : 380,
+      },
+    ]) {
+      test(`crops at the scrollbar of ${name} in ${mode} mode`, async ({
+        playwright,
+      }) => {
+        // WHY: headless Chromium hides scrollbars by default, which leaves them no width.
+        const browser = await playwright.chromium.launch({
+          ignoreDefaultArgs: ["--hide-scrollbars"],
+        });
+        const page = await browser.newPage();
+        await show(page, {
+          doctype,
+          body: body || "overflow: visible",
+          content: `${SCROLLER}${content}`,
+        });
+        expect(await detect(page, "a")).toEqual([
+          near({ x: 350, y: 0, width: right - 350, height: 30 }),
+        ]);
+        await browser.close();
+      });
+    }
+  }
 });
 
 test("a sticky element sticking out of its overflow: hidden parent is cropped", async ({
