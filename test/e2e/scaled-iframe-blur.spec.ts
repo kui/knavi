@@ -1,27 +1,12 @@
 import type { FrameLocator, Page } from "@playwright/test";
-import { test, expect, gotoTest, setSettings } from "./fixtures";
-
-declare global {
-  interface Window {
-    blurEffectRects: number[][];
-  }
-}
-
-// WHY: the effect's overlay is removed when its animation ends, so record its rect as soon as it is added.
-async function recordEffects(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.blurEffectRects = [];
-    new MutationObserver((records) => {
-      for (const r of records) {
-        for (const n of r.addedNodes) {
-          if (!(n instanceof HTMLDivElement)) continue;
-          const { x, y, width, height } = n.getBoundingClientRect();
-          window.blurEffectRects.push([x, y, width, height]);
-        }
-      }
-    }).observe(document.body, { childList: true });
-  });
-}
+import {
+  test,
+  expect,
+  gotoTest,
+  setSettings,
+  recordAddedDivs,
+  expectEffectOver,
+} from "./fixtures";
 
 test.describe("the blur effect over an input in a scaled iframe (#352)", () => {
   test.beforeEach(async ({ context }) => {
@@ -61,14 +46,13 @@ test.describe("the blur effect over an input in a scaled iframe (#352)", () => {
       await gotoTest(page, "scaled-iframe-blur.html");
       const input = frame(page).locator("input");
       await input.focus();
-      await recordEffects(page);
+      await recordAddedDivs(page);
 
       await input.press("Escape");
 
       await expect(input).not.toBeFocused({ timeout: 3_000 });
-      await expect
-        .poll(() => page.evaluate(() => window.blurEffectRects))
-        .toEqual([rect]);
+      const [x, y, width, height] = rect;
+      await expectEffectOver(page, { x, y, width, height });
     });
   }
 });
