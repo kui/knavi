@@ -5,7 +5,7 @@ import {
   getPaddingRects,
 } from "../dom/elements";
 import { offsets } from "../dom/rects";
-import { cancelZoom } from "./hinter-view";
+import { cancelZoom } from "./cancel-zoom";
 
 const ANIMATION_DURATION_MS = 400;
 
