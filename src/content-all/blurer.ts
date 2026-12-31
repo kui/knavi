@@ -1,6 +1,11 @@
 import { sendToRuntime } from "../lib/chrome-messages";
-import { getContentRects } from "../dom/elements";
-import { offsets, reverse } from "../dom/rects";
+import {
+  getBorderTransform,
+  getClientRects,
+  getContentRects,
+} from "../dom/elements";
+import { itemAt } from "../lib/arrays";
+import { applyTransform } from "../dom/rects";
 import { printError } from "../lib/errors";
 import type { FramePath } from "./frame-path";
 
@@ -38,11 +43,17 @@ function buildBlurRect(
 ): RectJSON<"element-border", "layout-viewport"> | null {
   if (!originRectJson) return null;
 
-  const sourceViewport = getContentRects(sourceIframe)[0];
-  if (!sourceViewport) return null;
+  const [borderRect] = getClientRects(sourceIframe);
+  if (!borderRect) return null;
 
-  return offsets(
-    { ...originRectJson, origin: "element-content" },
-    reverse(sourceViewport),
-  );
+  const content = itemAt(getContentRects(sourceIframe, [borderRect]), 0);
+  const { scaleX, scaleY } = getBorderTransform(sourceIframe, borderRect);
+  return applyTransform(originRectJson, {
+    type: "layout-viewport",
+    origin: "layout-viewport",
+    translateX: content.x,
+    translateY: content.y,
+    scaleX,
+    scaleY,
+  });
 }

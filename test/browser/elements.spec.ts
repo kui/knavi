@@ -547,3 +547,53 @@ test.describe("a form with a control named after a DOM property", () => {
     expect(rect).toMatchObject([{ x: 40, y: 30, width: 20, height: 10 }]);
   });
 });
+
+test.describe("getContentRects", () => {
+  /* WHY: the iframe is at (0, 0) in a 200px block, with content of 100px by
+     80px, so that each percentage is twice its number in px. */
+  const cases: { name: string; style: string; rects: number[][] }[] = [
+    {
+      name: "px paddings",
+      style: "padding: 1px 2px 3px 4px",
+      rects: [[11, 6, 100, 80]],
+    },
+    {
+      name: "percentage paddings",
+      style: "padding: 1% 2% 3% 4%",
+      rects: [[15, 7, 100, 80]],
+    },
+    {
+      name: "calc() paddings with a percentage",
+      style: "padding: calc(1% + 1px) 0 0 calc(4% - 1px)",
+      rects: [[14, 8, 100, 80]],
+    },
+    {
+      name: "percentage paddings with a scale",
+      style: "padding: 1% 2% 3% 4%; transform: scale(2); transform-origin: 0 0",
+      rects: [[30, 14, 200, 160]],
+    },
+    {
+      name: "percentage paddings with a zoom",
+      style: "padding: 1% 2% 3% 4%; zoom: 2",
+      rects: [[22, 12, 200, 160]],
+    },
+  ];
+  for (const { name, style, rects } of cases) {
+    test(name, async ({ page }) => {
+      await page.setContent(`<!doctype html>
+        <body style="margin: 0"><div style="width: 200px">
+          <iframe style="display: block; width: 100px; height: 80px; border: solid; border-width: 5px 0 0 7px; ${style}"></iframe>
+        </div>`);
+      const elements = await loadModule(page, "dom/elements");
+      const found = await page
+        .locator("iframe")
+        .evaluate(
+          (e, m) =>
+            e instanceof HTMLElement &&
+            m.getContentRects(e).map((r) => [r.x, r.y, r.width, r.height]),
+          elements,
+        );
+      expect(found).toEqual(rects);
+    });
+  }
+});
