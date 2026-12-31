@@ -76,8 +76,9 @@ function containsAbsolute(
   style: StylePropertyMapReadOnly,
 ): boolean {
   return (
-    (computedValue(style, "position") !== "static" &&
-      computedValue(style, "display") !== "contents") ||
+    (computedValue(style, "display") !== "contents" &&
+      (computedValue(style, "position") !== "static" ||
+        willChangeOf(style).includes("position"))) ||
     containsFixed(element, style)
   );
 }
@@ -95,9 +96,7 @@ function containsFixed(
   const display = computedValue(style, "display");
   if (display === "contents") return false;
 
-  const willChange = computedValue(style, "will-change")
-    .split(/,\s*/)
-    .map((name) => name.replace("-webkit-", ""));
+  const willChange = willChangeOf(style);
   const hasAny = (properties: InitialValues) =>
     properties.some(
       ([property, initial]) =>
@@ -116,4 +115,10 @@ function containsFixed(
       .split(" ")
       .some((v) => CONTAINMENTS.has(v))
   );
+}
+
+function willChangeOf(style: StylePropertyMapReadOnly): string[] {
+  return computedValue(style, "will-change")
+    .split(/,\s*/)
+    .map((name) => name.replace("-webkit-", ""));
 }

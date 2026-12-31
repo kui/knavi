@@ -667,7 +667,11 @@ test.describe("a fixed element in an overflow: hidden box", () => {
     });
   }
 
-  for (const style of ["will-change: opacity", "contain: size style"]) {
+  for (const style of [
+    "will-change: opacity",
+    "will-change: position",
+    "contain: size style",
+  ]) {
     test(`with ${style} has its whole box`, async ({ page }) => {
       expect(await detectInBox(page, { style })).toEqual([near(WHOLE)]);
     });
@@ -833,6 +837,10 @@ test.describe("an absolute element and its containing block", () => {
       name: "a link below a display: contents element with a position",
       content: `<div style="${CLIPPER}"><div style="display: contents; position: relative">${LINK}</div></div>`,
     },
+    {
+      name: "a link below a display: contents element with will-change: position",
+      content: `<div style="${CLIPPER}"><div style="display: contents; will-change: position">${LINK}</div></div>`,
+    },
   ]) {
     test(`${name} is not cropped by a static box`, async ({ page }) => {
       await page.setContent(`<!doctype html>${content}`);
@@ -844,6 +852,17 @@ test.describe("an absolute element and its containing block", () => {
     "position: relative; margin: 100px; width: 200px; height: 100px; overflow: hidden";
   const STICKING_OUT =
     "position: absolute; left: -50px; top: 0; width: 120px; height: 30px";
+
+  test("a link is cropped by a static box with will-change: position", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="width: 100px; height: 50px; margin: 100px; overflow: hidden; will-change: opacity, position"><a id="t" href="#" style="position: absolute; left: 50px; top: 20px; width: 100px; height: 60px">x</a></div>`,
+    );
+    expect(await detect(page, "#t")).toEqual([
+      near({ x: 150, y: 120, width: 50, height: 30 }),
+    ]);
+  });
 
   for (const { name, content } of [
     {
