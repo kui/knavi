@@ -1,4 +1,5 @@
 import type { CachedFetcher } from "../lib/cache";
+import { hasLayoutOrPaintContainment } from "./containment";
 import { composedParent, computedValue } from "./elements";
 import { pristine } from "./pristine";
 
@@ -32,8 +33,6 @@ const TRANSFORMS: InitialValues = [
   ["offset-position", "normal"],
 ];
 
-const CONTAINMENTS = new Set(["layout", "paint", "strict", "content"]);
-
 /**
  * The element whose box is the containing block of `element` if it is
  * `position: fixed`, or null when that is the viewport. `containers` caches
@@ -62,7 +61,7 @@ function containerOf(
   containers: CachedFetcher<Element, Element | null>,
   contains: (element: Element, style: StylePropertyMapReadOnly) => boolean,
 ): Element | null {
-  // WHY: not `offsetParent`, which only HTML elements have, and which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
+  // WHY: not `offsetParent`, which only HTML elements have, and which can be a <td> or <body> that does not contain the element.
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
   if (!parent) return null;
@@ -107,13 +106,7 @@ function containsFixed(
   if (display === "inline" || display === "ruby") return false;
   if (hasAny(TRANSFORMS)) return true;
   if (NON_CLIPPING_DISPLAYS.has(display)) return false;
-  return (
-    willChange.includes("contain") ||
-    computedValue(style, "content-visibility") !== "visible" ||
-    computedValue(style, "contain")
-      .split(" ")
-      .some((v) => CONTAINMENTS.has(v))
-  );
+  return willChange.includes("contain") || hasLayoutOrPaintContainment(style);
 }
 
 function willChangeOf(style: StylePropertyMapReadOnly): string[] {

@@ -1,0 +1,332 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Box } from "./detect";
+import { loadModule } from "./harness";
+
+/** What `Clipper` leaves of the border box of `selector`, which must not take a hit test. */
+async function crop(page: Page, selector = "#t"): Promise<Box | null> {
+  const modules = {
+    clipper: await loadModule(page, "content-all/clipper"),
+    elements: await loadModule(page, "dom/elements"),
+    cache: await loadModule(page, "lib/cache"),
+  };
+  return page
+    .locator(selector)
+    .evaluate((element, { clipper, elements, cache }) => {
+      const throwing = () => {
+        throw new Error("hit-tested");
+      };
+      for (const root of [Document.prototype, ShadowRoot.prototype])
+        Object.assign(root, {
+          elementFromPoint: throwing,
+          elementsFromPoint: throwing,
+        });
+      const cropped = new clipper.Clipper(
+        {
+          type: "actual-viewport",
+          origin: "layout-viewport",
+          x: 0,
+          y: 0,
+          width: innerWidth,
+          height: innerHeight,
+        },
+        new cache.CachedFetcher(elements.getClientRects),
+        new cache.CachedFetcher(elements.computedStyleMapOf),
+      ).crop(element, elements.getBoundingClientRect(element));
+      if (!cropped) return null;
+      const { x, y, width, height } = cropped;
+      return { x, y, width, height };
+    }, modules);
+}
+
+/** Sticks out of the content box of its parent by 50 px at each side, and by 20 px at the top and the bottom. */
+function link(position = "relative", size = "width: 300px; height: 140px") {
+  return `<a id="t" href="#" style="display: block; position: ${position}; left: -50px; top: -20px; ${size}"></a>`;
+}
+
+const BOX = "position: absolute; left: 100px; top: 40px";
+const SIZE = "width: 200px; height: 100px";
+
+function box(style: string, content = link()): string {
+  return `<div style="${BOX}; ${SIZE}; ${style}">${content}</div>`;
+}
+
+const WHOLE = { x: 50, y: 20, width: 300, height: 140 };
+const CROPPED = { x: 100, y: 40, width: 200, height: 100 };
+
+interface Case {
+  name: string;
+  content: string;
+  expected: Box | null;
+}
+
+function testCases(cases: Case[]): void {
+  for (const { name, content, expected } of cases) {
+    test(name, async ({ page }) => {
+      await page.setContent(
+        `<!doctype html><style>body { margin: 0 }</style>${content}`,
+      );
+      expect(await crop(page)).toEqual(expected);
+    });
+  }
+}
+
+test.describe("which boxes clip", () => {
+  testCases([
+    { name: "a plain box does not", content: box(""), expected: WHOLE },
+    ...["hidden", "clip", "auto"].map((overflow) => ({
+      name: `overflow: ${overflow} does`,
+      content: box(`overflow: ${overflow}; scrollbar-width: none`),
+      expected: CROPPED,
+    })),
+    {
+      name: "overflow-x: clip does on that axis",
+      content: box("overflow-x: clip"),
+      expected: { ...WHOLE, x: 100, width: 200 },
+    },
+    {
+      name: "overflow-y: clip does on that axis",
+      content: box("overflow-y: clip"),
+      expected: { ...WHOLE, y: 40, height: 100 },
+    },
+    {
+      name: "paint containment does",
+      content: box("contain: paint"),
+      expected: CROPPED,
+    },
+    {
+      name: "layout containment does not",
+      content: box("contain: layout"),
+      expected: WHOLE,
+    },
+    ...["inline", "contents", "table-row"].map((display) => ({
+      name: `overflow: hidden with display: ${display} does not`,
+      content: box(
+        "",
+        `<div style="display: ${display}; overflow: hidden">${link()}</div>`,
+      ),
+      expected: WHOLE,
+    })),
+    {
+      name: "an inline <svg> does",
+      content: box(
+        "",
+        `<svg width="200" height="100"><rect id="t" x="-50" y="-20" width="300" height="140"/></svg>`,
+      ),
+      expected: CROPPED,
+    },
+    {
+      name: "a grandparent does",
+      content: box("overflow: hidden", `<div>${link()}</div>`),
+      expected: CROPPED,
+    },
+    {
+      name: "both of two nested boxes do",
+      content: box(
+        "overflow: hidden",
+        `<div style="margin: 30px 0 0 -10px; width: 100px; height: 100px; overflow: hidden">${link()}</div>`,
+      ),
+      expected: { x: 100, y: 70, width: 90, height: 70 },
+    },
+    {
+      name: "a shadow host does",
+      content: box(
+        "overflow: hidden",
+        `<template shadowrootmode="open">${link()}</template>`,
+      ),
+      expected: CROPPED,
+    },
+  ]);
+});
+
+test.describe("nothing is left", () => {
+  testCases([
+    {
+      name: "outside the box",
+      content: box(
+        "overflow: hidden",
+        `<div style="margin-left: 300px">${link()}</div>`,
+      ),
+      expected: null,
+    },
+    {
+      name: "in a box outside the viewport",
+      content: box("overflow: hidden; left: -220px", link()),
+      expected: null,
+    },
+    {
+      name: "in a box of no width",
+      content: box("overflow: hidden; width: 0"),
+      expected: null,
+    },
+    {
+      name: "in a box of no height",
+      content: box("overflow: hidden; height: 0"),
+      expected: null,
+    },
+    {
+      name: "in a box that is not rendered",
+      content: box("overflow: hidden; display: none"),
+      expected: null,
+    },
+  ]);
+});
+
+test.describe("a box with no size on the axis it does not clip", () => {
+  testCases([
+    {
+      name: "crops on the x axis",
+      content: box("overflow-x: clip; height: 0"),
+      expected: { ...WHOLE, x: 100, width: 200 },
+    },
+    {
+      name: "crops on the y axis",
+      content: box("overflow-y: clip; width: 0"),
+      expected: { ...WHOLE, y: 40, height: 100 },
+    },
+  ]);
+});
+
+test.describe("containing blocks", () => {
+  const LEFT_OUT = "overflow: hidden; width: 10px; height: 10px";
+
+  testCases([
+    {
+      name: "a static box between does not crop an absolute element",
+      content: box(
+        "overflow: hidden",
+        `<div style="${LEFT_OUT}">${link("absolute")}</div>`,
+      ),
+      expected: CROPPED,
+    },
+    {
+      name: "a relative box between does not crop a fixed element",
+      content: box(
+        "overflow: hidden; transform: scale(1)",
+        `<div style="position: relative; ${LEFT_OUT}">${link("fixed")}</div>`,
+      ),
+      expected: CROPPED,
+    },
+    ...["absolute", "fixed"].map((position) => ({
+      name: `an ${position} element that only the viewport contains is whole`,
+      content: `<div style="${LEFT_OUT}">${link(position)}</div>`,
+      expected: { ...WHOLE, x: -50, y: -20 },
+    })),
+  ]);
+});
+
+test.describe("the clip edge", () => {
+  const FILLED = link("absolute", "width: 600px; height: 400px");
+  const FRAME =
+    "border: solid; border-width: 1px 2px 3px 4px; padding: 5px 6px 7px 8px";
+
+  testCases([
+    {
+      name: "is the padding edge",
+      content: box(`overflow: hidden; ${FRAME}`, FILLED),
+      expected: { x: 104, y: 41, width: 214, height: 112 },
+    },
+    {
+      name: "is scaled with the box",
+      content: box(
+        `overflow: hidden; ${FRAME}; transform: scale(2, 3); transform-origin: 0 0`,
+        FILLED,
+      ),
+      expected: { x: 108, y: 43, width: 428, height: 336 },
+    },
+    ...[
+      {
+        margin: "10px",
+        expected: { x: 94, y: 31, width: 234, height: 132 },
+      },
+      {
+        margin: "border-box",
+        expected: { x: 100, y: 40, width: 220, height: 116 },
+      },
+      {
+        margin: "content-box 1px",
+        expected: { x: 111, y: 45, width: 202, height: 102 },
+      },
+    ].map(({ margin, expected }) => ({
+      name: `is moved by overflow-clip-margin: ${margin}`,
+      content: box(
+        `overflow: clip; ${FRAME}; overflow-clip-margin: ${margin}`,
+        FILLED,
+      ),
+      expected,
+    })),
+    ...[
+      { style: "contain: paint", isMoved: true },
+      { style: "contain: paint; overflow-x: clip", isMoved: true },
+      { style: "contain: paint; overflow: hidden", isMoved: false },
+      { style: "overflow: hidden", isMoved: false },
+    ].map(({ style, isMoved }) => ({
+      name: `is ${isMoved ? "" : "not "}moved by overflow-clip-margin with ${style}`,
+      content: box(`${style}; overflow-clip-margin: 10px`, FILLED),
+      expected: isMoved ? { x: 90, y: 30, width: 220, height: 120 } : CROPPED,
+    })),
+    {
+      name: "is not moved by overflow-clip-margin with overflow-x: clip only",
+      content: box("overflow-x: clip; overflow-clip-margin: 10px"),
+      expected: { ...WHOLE, x: 100, width: 200 },
+    },
+  ]);
+});
+
+for (const { mode, doctype } of [
+  { mode: "standards", doctype: "<!doctype html>" },
+  { mode: "quirks", doctype: "" },
+]) {
+  test.describe(`<body> and <html> in ${mode} mode`, () => {
+    // WHY: only the border keeps the padding box apart from the border box.
+    const BORDERED = `margin: 40px 0 0 100px; ${SIZE}; border: solid; border-width: 1px 2px 3px 4px`;
+    const PADDING_BOX = { x: 104, y: 41, width: 200, height: 100 };
+    const FILLED = link("relative", "width: 600px; height: 400px");
+    const UNCROPPED = { x: 54, y: 21, width: 600, height: 400 };
+
+    async function show(page: Page, html: string, body: string) {
+      await page.setContent(
+        `${doctype}<style>html { ${html} } body { ${body} }</style><body>${FILLED}</body>`,
+      );
+    }
+
+    for (const { html, body, crops } of [
+      { html: "", body: "overflow: hidden", crops: false },
+      { html: "overflow-x: clip", body: "overflow: hidden", crops: true },
+      { html: "overflow-y: clip", body: "overflow: hidden", crops: true },
+      { html: "contain: size", body: "overflow: hidden", crops: true },
+      { html: "", body: "contain: size; overflow: hidden", crops: true },
+      { html: "overflow: hidden", body: "", crops: false },
+    ]) {
+      test(`<body> with "${body}" below <html> with "${html}" ${crops ? "crops" : "does not crop"}`, async ({
+        page,
+      }) => {
+        await show(page, html, `${BORDERED}; ${body}`);
+        expect(await crop(page)).toEqual(crops ? PADDING_BOX : UNCROPPED);
+      });
+    }
+
+    for (const { html, crops } of [
+      { html: "contain: paint", crops: true },
+      { html: "contain: paint; overflow-clip-margin: 10px", crops: true },
+      { html: "overflow: hidden", crops: false },
+      { html: "overflow: hidden; contain: layout", crops: false },
+    ]) {
+      test(`<html> with "${html}" ${crops ? "crops" : "does not crop"}`, async ({
+        page,
+      }) => {
+        await show(page, `${BORDERED}; ${html}`, "margin: 0");
+        expect(await crop(page)).toEqual(crops ? PADDING_BOX : UNCROPPED);
+      });
+    }
+
+    test("<html> itself is not cropped", async ({ page }) => {
+      await show(page, `${BORDERED}; contain: paint`, "margin: 0");
+      expect(await crop(page, "html")).toEqual({
+        x: 100,
+        y: 40,
+        width: 206,
+        height: 104,
+      });
+    });
+  });
+}
