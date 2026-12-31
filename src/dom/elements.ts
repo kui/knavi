@@ -279,18 +279,6 @@ function scaleOf(drawnSize: number, offsetSize: number): number {
   return drawnSize / offsetSize;
 }
 
-export function getPaddingRects(
-  element: HTMLElement,
-  clientRects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
-    element,
-  ),
-): RectJSON<"element-padding", "layout-viewport">[] {
-  const paddingRect = getPaddingRectFromBorderArea(element);
-  return clientRects.map((r) =>
-    applyTransform(paddingRect, getBorderTransform(element, r)),
-  );
-}
-
 export function getContentRects(
   element: HTMLElement,
   rects: RectJSON<"element-border", "layout-viewport">[] = getClientRects(
