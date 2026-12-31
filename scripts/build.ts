@@ -71,7 +71,7 @@ export async function build({
     bundle: true,
     sourcemap: minify ? false : "inline",
     minify,
-    target: "chrome119",
+    target: "chrome128",
     tsconfig: path.join(SRC, "tsconfig.content-all.json"),
     pure: [
       "console.debug",

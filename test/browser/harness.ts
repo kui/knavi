@@ -47,7 +47,7 @@ async function bundleIife(name: keyof Modules): Promise<string> {
     format: "iife",
     globalName: "exported",
     // WHY: same as scripts/build.ts, so that the tests run the code that ships.
-    target: "chrome119",
+    target: "chrome128",
     tsconfig: path.join(SRC, "tsconfig.content-all.json"),
   });
   return `(() => { ${itemAt(outputFiles, 0).text}\nreturn exported; })()`;
