@@ -865,6 +865,7 @@ test.describe("clipping by <body>", () => {
       "content-visibility: auto",
       "container-type: size",
       "container-type: inline-size",
+      "container-type: size scroll-state",
     ].flatMap((style) => [
       {
         name: `a <body> below <html> with ${style}`,

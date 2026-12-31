@@ -117,6 +117,7 @@ void describe("PointerCrawler", () => {
     assert.deepEqual(counts(rect(0, 0, 12, 12), 1, 1), [2, 2]);
     assert.deepEqual(counts(rect(0, 0, 12, 12), 4, 1), [4, 2]);
     assert.deepEqual(counts(rect(0, 0, 12, 12), 1, 4), [2, 4]);
+    assert.deepEqual(counts(rect(0, 0, 14, 14), 1, 1), [4, 4]);
     assert.deepEqual(counts(rect(0, 0, 20, 20), 1, 1), [4, 4]);
     assert.deepEqual(counts(rect(0, 0, 20, 20), 0.5, 1), [2, 4]);
     assert.deepEqual(counts(rect(0, 0, 20, 20), 1, 0.5), [4, 2]);
