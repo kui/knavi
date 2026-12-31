@@ -1,0 +1,15 @@
+<p>
+  The blur key blurs the form in the iframe although its button replaces
+  <code>form.blur</code>. The iframe is in a closed shadow root, so before the
+  first hint session its frame does not know its path and blurs by itself.
+</p>
+
+<div id="host"></div>
+
+<script>
+  const root = document.getElementById("host").attachShadow({ mode: "closed" });
+  const iframe = document.createElement("iframe");
+  iframe.srcdoc =
+    '<form id="form" tabindex="0">text<button name="blur" hidden></button></form>';
+  root.appendChild(iframe);
+</script>

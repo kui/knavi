@@ -1,5 +1,6 @@
 import { sendToRuntime } from "../lib/chrome-messages";
 import { getBoundingClientRect } from "../dom/elements";
+import { pristine } from "../dom/pristine";
 import { printError } from "../lib/errors";
 import { hasMethod } from "../lib/objects";
 import { deepActiveElement } from "../dom/shadow-roots";
@@ -18,7 +19,8 @@ export default class Blur {
          its parent. Nothing to blur here means the key is not ours. */
       console.warn("Cannot relay blur: this frame's path is unknown");
       if (activeElement === document.body) return false;
-      if (hasMethod(activeElement, "blur")) activeElement.blur();
+      const element = pristine(activeElement);
+      if (hasMethod(element, "blur")) element.blur();
       return true;
     }
     const rect = getBoundingClientRect(activeElement);

@@ -120,8 +120,9 @@ HANDLERS.push({
     return isDocumentOrShadowRoot(root) && root.activeElement === target;
   },
   handle(target) {
-    if (hasMethod(target, "blur")) {
-      target.blur();
+    const element = pristine(target);
+    if (hasMethod(element, "blur")) {
+      element.blur();
     } else {
       console.warn("Cannot blur", target);
     }
@@ -315,8 +316,9 @@ HANDLERS.push({
     return isEditable(target);
   },
   handle(target) {
-    if (hasMethod(target, "focus")) {
-      target.focus();
+    const element = pristine(target);
+    if (hasMethod(element, "focus")) {
+      element.focus();
     } else {
       console.warn("Cannot focus", target);
     }
@@ -329,8 +331,9 @@ HANDLERS.push({
     return pristine(target).hasAttribute("tabindex");
   },
   handle(target) {
-    if (hasMethod(target, "focus")) {
-      target.focus();
+    const element = pristine(target);
+    if (hasMethod(element, "focus")) {
+      element.focus();
     } else {
       console.warn("Cannot focus", target);
     }
@@ -342,9 +345,10 @@ HANDLERS.push({
   isSupported(target, styleFetcher) {
     return isScrollable(target, styleFetcher.get(target));
   },
-  handle(element) {
+  handle(target) {
+    const element = pristine(target);
     if (!hasMethod(element, "focus")) {
-      console.warn("Cannot focus", element);
+      console.warn("Cannot focus", target);
       return;
     }
 
@@ -366,7 +370,8 @@ async function simulateClick(element: Element, options: ActionOptions) {
     () => dispatchMouseEvent("mouseover", element, options),
     () => dispatchMouseEvent("mousedown", element, options),
     () => {
-      if (hasMethod(element, "focus")) element.focus();
+      const focusable = pristine(element);
+      if (hasMethod(focusable, "focus")) focusable.focus();
     },
     () => dispatchMouseEvent("mouseup", element, options),
     () => dispatchMouseEvent("click", element, options),
@@ -394,5 +399,5 @@ function dispatchMouseEvent(
     altKey: options.altKey,
     metaKey: options.metaKey || options.ctrlKey,
   });
-  if (!element.dispatchEvent(event)) console.debug("canceled", type);
+  if (!pristine(element).dispatchEvent(event)) console.debug("canceled", type);
 }
