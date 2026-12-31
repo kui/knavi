@@ -11,6 +11,11 @@ export default class BlurView {
     /* WHY: a top-layer element with `position: fixed` takes viewport coordinates, whatever the
      * scroll position and the styles of <html> and <body> are. */
     this.overlay.popover = "manual";
+    // WHY: the page's ::backdrop styles, even with !important, lose to an !important one in a shadow root.
+    const style = document.createElement("style");
+    style.textContent =
+      ":host::backdrop { background: transparent !important; }";
+    this.overlay.attachShadow({ mode: "open" }).append(style);
     applyStyle(this.overlay, {
       position: "fixed",
       // WHY: the popover's default `inset: 0` would win over `left` on a right-to-left page.

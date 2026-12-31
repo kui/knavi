@@ -236,6 +236,34 @@ test.describe("blur", () => {
     expect(await background).toBe("rgba(0, 0, 0, 0)");
   });
 
+  for (const priority of ["", " !important"]) {
+    test(`root frame: the effect does not show a backdrop that the page styles with "${priority.trim() || "no priority"}"`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "input.html");
+      await page.addStyleTag({
+        content: `::backdrop { background: rgba(0, 0, 0, 0.6)${priority} }`,
+      });
+      const input = page.locator("input[type=text]");
+      await input.focus();
+      // WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
+      const background = page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            new MutationObserver(([record]) => {
+              const added = record?.addedNodes[0];
+              if (added instanceof HTMLDivElement)
+                resolve(getComputedStyle(added, "::backdrop").backgroundColor);
+            }).observe(document.body, { childList: true });
+          }),
+      );
+
+      await page.keyboard.press("Escape");
+
+      expect(await background).toBe("rgba(0, 0, 0, 0)");
+    });
+  }
+
   test("root frame: the effect leaves the page's popover open", async ({
     page,
   }) => {
