@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>iframe with a percentage padding</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+</style>
+
+<!-- WHY: a 300px block makes the 5% padding 15px. -->
+<div style="position: absolute; left: 50px; top: 40px; width: 300px">
+  <iframe
+    style="display: block; width: 200px; height: 120px; border: 0; padding: 5%"
+    srcdoc="<!doctype html><a href='#' style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; background: gold'></a>"
+  ></iframe>
+</div>
