@@ -5,6 +5,7 @@ import {
   getPaddingRects,
 } from "../dom/elements";
 import { offsets } from "../dom/rects";
+import { cancelZoom } from "./cancel-zoom";
 
 const ANIMATION_DURATION_MS = 400;
 
@@ -54,6 +55,7 @@ export default class BlurView {
 
     applyRect(this.overlay, offsets(rect, bodyOffsets));
     body.insertBefore(this.overlay, body.firstChild);
+    cancelZoom(this.overlay);
 
     const animation = this.overlay.animate(
       [
