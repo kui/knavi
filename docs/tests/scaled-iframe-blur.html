@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>blur in a scaled iframe</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+  .place {
+    position: absolute;
+  }
+  iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+  }
+</style>
+
+<iframe
+  id="scaled"
+  class="place"
+  style="left: 20px; top: 20px; width: 100px; height: 60px; transform: scale(2)"
+  srcdoc="<!doctype html><input style='position: absolute; left: 10px; top: 10px; width: 40px; height: 20px; margin: 0; box-sizing: border-box'>"
+></iframe>
+
+<!-- WHY: a 300px block makes the paddings 12px and 15px. -->
+<div class="place" style="left: 300px; top: 20px; width: 300px">
+  <iframe
+    id="bordered"
+    style="
+      width: 100px;
+      height: 80px;
+      border: solid silver;
+      border-width: 6px 0 0 10px;
+      padding: 4% 0 0 5%;
+      transform: scale(2, 0.5);
+    "
+    srcdoc="<!doctype html><input style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; margin: 0; box-sizing: border-box'>"
+  ></iframe>
+</div>
+
+<iframe
+  id="nested"
+  class="place"
+  style="
+    left: 20px;
+    top: 200px;
+    width: 200px;
+    height: 120px;
+    transform: scale(2);
+  "
+  srcdoc="<!doctype html><iframe style='position: absolute; left: 10px; top: 20px; width: 60px; height: 40px; border: 0; transform: scale(1.5); transform-origin: 0 0' srcdoc='<!doctype html><input style=&quot;position: absolute; left: 10px; top: 10px; width: 30px; height: 16px; margin: 0; box-sizing: border-box&quot;>'></iframe>"
+></iframe>
+
+<div class="place" style="left: 500px; top: 200px">
+  <iframe
+    id="zoomed"
+    style="width: 100px; height: 60px; zoom: 2"
+    srcdoc="<!doctype html><input style='position: absolute; left: 10px; top: 10px; width: 40px; height: 20px; margin: 0; box-sizing: border-box'>"
+  ></iframe>
+</div>
