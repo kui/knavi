@@ -57,6 +57,7 @@ export class HintView {
     this.initStyles();
     body.insertBefore(this.container, body.firstChild);
     this.container.showPopover();
+    cancelZoom(this.container);
     this.hints = new Hints();
   }
 
@@ -320,6 +321,13 @@ function buildHintElements(target: HintedElement): HTMLElement[] {
     });
     return h;
   });
+}
+
+/* WHY: client rects include the CSS zoom of <html> and <body>, which would apply twice to a child of <body>.
+ * Chrome before 128 leaves it out of them and has no `currentCSSZoom`, so nothing is canceled there. */
+export function cancelZoom(element: HTMLElement) {
+  element.style.zoom = "1";
+  element.style.zoom = String(1 / (element.currentCSSZoom ?? 1));
 }
 
 function px(n: number): string {

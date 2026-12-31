@@ -177,6 +177,36 @@ test.describe("blur", () => {
     await expectEffectOver(page, inputRect);
   });
 
+  for (const { name, page: fixture, zoomed } of [
+    {
+      name: "a zoomed <html>",
+      page: "css-zoom.html",
+      zoomed: "html" as const,
+    },
+    {
+      name: "a zoomed positioned <body>",
+      page: "positioned-body-input.html",
+      zoomed: "body" as const,
+    },
+  ]) {
+    test(`root frame: the effect is drawn over the input in ${name}`, async ({
+      page,
+    }) => {
+      await gotoTest(page, fixture);
+      // WHY: 2, so that no fraction of a pixel is rounded differently from the input's own rect.
+      await page.locator(zoomed).evaluate((e) => (e.style.zoom = "2"));
+      const input = page.locator("input");
+      await input.focus();
+      await recordAddedDivs(page);
+      const inputRect = await boxOf(page, "input");
+
+      await page.keyboard.press("Escape");
+
+      await expect(input).not.toBeFocused({ timeout: 3_000 });
+      await expectEffectOver(page, inputRect);
+    });
+  }
+
   for (const mode of ["open", "closed"] as const) {
     test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
       page,
