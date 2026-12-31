@@ -19,8 +19,6 @@ import { intersection, offsets } from "../dom/rects";
 import { Clipper } from "./clipper";
 import { getAreaRects, imagesOfArea } from "./image-map";
 
-export { parseOverflowClipMargin } from "./clipper";
-
 const MIN_RECT_SIZE_PX = 4;
 
 // WHY: page CSS can make a part inside these pointable (e.g. a slider's thumb, a <use>'s symbol) and script cannot read that part's style.
