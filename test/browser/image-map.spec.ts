@@ -103,16 +103,22 @@ test("an area of a <map> with an id in a shadow root has a rect (#355)", async (
   expect(await detect(page, "#a")).toEqual([rectAt(0)]);
 });
 
-test("the images that use a <map> by id and by name are in document order", async ({
-  page,
-}) => {
-  await setBody(
+// WHY: the area gets its rect on one image only, the first one, so try both orders of the keys.
+for (const [first, second] of [
+  ["#i", "#n"],
+  ["#n", "#i"],
+] as const) {
+  test(`the first image in the document has the area, using ${first} before ${second}`, async ({
     page,
-    `${img("#i")}${img("#n")}<map name="n" id="i">${area("a")}</map>`,
-  );
+  }) => {
+    await setBody(
+      page,
+      `${img(first)}${img(second)}<map name="n" id="i">${area("a")}</map>`,
+    );
 
-  expect(await detect(page, "#a")).toEqual([rectAt(0)]);
-});
+    expect(await detect(page, "#a")).toEqual([rectAt(0)]);
+  });
+}
 
 for (const [first, second] of [
   [`name="m"`, `id="m"`],

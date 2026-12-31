@@ -117,6 +117,36 @@ void describe("getAreaRects", () => {
     assert.deepEqual(warnings, []);
   });
 
+  for (const { title, item, read } of [
+    { title: "not a number", item: "x", read: 0 },
+    { title: "a unit on its own", item: "px", read: 0 },
+    { title: "too large for a number", item: "1e400", read: 0 },
+    { title: "minus infinity", item: "-Infinity", read: 0 },
+    { title: "a number with a unit", item: "30px", read: 30 },
+    { title: "a number after other characters", item: "x=30", read: 30 },
+    { title: "a number with a plus sign", item: "+30", read: 30 },
+    {
+      title: "a negative number after other characters",
+      item: "x-30",
+      read: -30,
+    },
+    { title: "a fraction after other characters", item: "x.5", read: 0.5 },
+  ]) {
+    void test(`a coords item that is ${title} ("${item}") is read as ${read}`, (t) => {
+      // WHY: a polygon shows every item in its box, including 0 and negative ones.
+      const { rects, warnings } = rectsOf(t, "poly", `${item},90,60,10,60,90`);
+      const same = rectsOf(t, "poly", `${read},90,60,10,60,90`).rects;
+      assert.deepEqual(rects, same);
+      assert.deepEqual(warnings, []);
+    });
+  }
+
+  void test("an extra item that is not a number does not reject the area", (t) => {
+    const { rects, warnings } = rectsOf(t, "rect", "10,20,50,80 px");
+    assert.deepEqual(rects, [box(110, 220, 40, 60)]);
+    assert.deepEqual(warnings, []);
+  });
+
   void test("an area can start outside the image", (t) => {
     const { rects, warnings } = rectsOf(t, "rect", "-10,-20,50,80");
     assert.deepEqual(rects, [box(100, 200, 50, 80)]);
@@ -139,15 +169,12 @@ void describe("getAreaRects", () => {
   for (const [shape, coords] of [
     ["rect", "10,20,50"],
     ["rect", ""],
-    ["rect", "10,20,50,Infinity"],
     ["circle", "60,70"],
     ["circle", "60,70,-20"],
-    ["circle", "60,70,x"],
     ["circle", "60,,20"],
     ["poly", ""],
     ["poly", "10,20,50,60"],
     ["poly", "10,20,50,60,70"],
-    ["poly", "40,30,90,10,70,a"],
   ] as const) {
     void test(`a ${shape} area with coords "${coords}" has no rect`, (t) => {
       const { area, rects, warnings } = rectsOf(t, shape, coords);

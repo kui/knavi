@@ -40,6 +40,16 @@ function invalidCoords(area: AreaGeometry): [] {
   return [];
 }
 
+function parseHtmlFloatList(list: string): number[] {
+  return list
+    .split(/[\t\n\f\r ,;]+/)
+    .filter((item) => item !== "")
+    .map((item) => {
+      const n = Number.parseFloat(item.replace(/^[^\d.-]+/, ""));
+      return Number.isFinite(n) ? n : 0;
+    });
+}
+
 function shapeRects(
   area: AreaGeometry,
   imgRect: RectJSON<"element-border", "layout-viewport">,
@@ -47,11 +57,7 @@ function shapeRects(
   const shape = area.shape.toLowerCase();
   if (shape === "default") return [imgRect];
 
-  const coords = area.coords
-    .split(/[\t\n\f\r ,;]+/)
-    .filter((c) => c !== "")
-    .map((c) => Number.parseFloat(c));
-  if (!coords.every(Number.isFinite)) return invalidCoords(area);
+  const coords = parseHtmlFloatList(area.coords);
 
   if (shape === "circle" || shape === "circ") {
     const [x, y, r] = coords;
