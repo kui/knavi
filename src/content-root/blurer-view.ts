@@ -1,10 +1,4 @@
-import {
-  Z_INDEX_OFFSET,
-  applyRect,
-  applyStyle,
-  getPaddingRects,
-} from "../dom/elements";
-import { offsets } from "../dom/rects";
+import { Z_INDEX_OFFSET, applyRect, applyStyle } from "../dom/elements";
 import { cancelZoom } from "./cancel-zoom";
 
 const ANIMATION_DURATION_MS = 400;
@@ -14,9 +8,15 @@ export default class BlurView {
 
   constructor() {
     this.overlay = document.createElement("div");
+    /* WHY: a top-layer element with `position: fixed` takes viewport coordinates, whatever the
+     * scroll position and the styles of <html> and <body> are. */
+    this.overlay.popover = "manual";
     applyStyle(this.overlay, {
-      position: "absolute",
+      position: "fixed",
+      // WHY: the popover's default `inset: 0` would win over `left` on a right-to-left page.
+      right: "auto",
       display: "block",
+      background: "transparent",
       border: "none",
       outline: "none",
       padding: "0",
@@ -37,24 +37,10 @@ export default class BlurView {
 
     this.remove();
 
-    /* WHY: The coordinates of the <body> element may need to be used as the offset of the
-     * "container" depending on the CSS position of the <body> element. See
-     * https://developer.mozilla.org/en-US/docs/Web/CSS/position#absolute_positioning */
-    const bodyPadding:
-      RectJSON<"element-padding", "layout-viewport"> | undefined =
-      getComputedStyle(body).position === "static"
-        ? undefined
-        : getPaddingRects(body)[0];
-    const bodyOffsets: CoordinatesJSON<"element-padding", "root-viewport"> =
-      (bodyPadding && { ...bodyPadding, origin: "root-viewport" }) ?? {
-        type: "element-padding",
-        origin: "root-viewport",
-        x: 0,
-        y: 0,
-      };
-
-    applyRect(this.overlay, offsets(rect, bodyOffsets));
+    // INVARIANT: the padding box that holds the overlay is the root viewport.
+    applyRect(this.overlay, { ...rect, origin: "element-padding" });
     body.insertBefore(this.overlay, body.firstChild);
+    this.overlay.showPopover();
     cancelZoom(this.overlay);
 
     const animation = this.overlay.animate(

@@ -175,6 +175,88 @@ test.describe("blur", () => {
     });
   }
 
+  for (const { name, style } of [
+    { name: "a static <body>", style: "body { position: static }" },
+    { name: "a positioned <body>", style: "body { position: relative }" },
+    {
+      name: "a positioned <html> with a margin",
+      style: "html { position: relative; margin: 30px }",
+    },
+    {
+      name: "a scaled <body>",
+      style: "body { transform: scale(2); transform-origin: 0 0 }",
+    },
+    {
+      name: "a <body> with paint containment",
+      style: "body { contain: paint; margin: 30px }",
+    },
+    { name: "a right-to-left page", style: "html { direction: rtl }" },
+  ]) {
+    test(`root frame: the effect is drawn over the input on a scrolled page with ${name} (#379)`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "blur-scroll.html");
+      await page.addStyleTag({ content: style });
+      const input = page.locator("input");
+      await input.focus();
+      await input.evaluate((e) =>
+        e.scrollIntoView({ block: "center", inline: "center" }),
+      );
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await recordAddedDivs(page);
+      const inputRect = await boxOf(page, "input");
+
+      await page.keyboard.press("Escape");
+
+      await expect(input).not.toBeFocused({ timeout: 3_000 });
+      await expectEffectOver(page, inputRect);
+    });
+  }
+
+  test("root frame: the effect does not paint over the input", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    const input = page.locator("input[type=text]");
+    await input.focus();
+    // WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
+    const background = page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          new MutationObserver(([record]) => {
+            const added = record?.addedNodes[0];
+            if (added instanceof HTMLDivElement)
+              resolve(getComputedStyle(added).backgroundColor);
+          }).observe(document.body, { childList: true });
+        }),
+    );
+
+    await page.keyboard.press("Escape");
+
+    expect(await background).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("root frame: the effect leaves the page's popover open", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.evaluate(() => {
+      const popover = document.createElement("div");
+      popover.id = "page-popover";
+      popover.popover = "auto";
+      popover.append(document.createElement("input"));
+      document.body.append(popover);
+      popover.showPopover();
+    });
+    const input = page.locator("#page-popover input");
+    await input.focus();
+
+    await page.keyboard.press("Escape");
+
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+    await expect(page.locator("#page-popover")).toBeVisible();
+  });
+
   for (const mode of ["open", "closed"] as const) {
     test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
       page,
