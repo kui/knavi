@@ -65,8 +65,7 @@ function containerOf(
   // WHY: not `offsetParent`, which only HTML elements have, and which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
-  // WHY: the overflow of the root element clips at the viewport, not at its box.
-  if (!parent || parent === document.documentElement) return null;
+  if (!parent) return null;
   if (contains(parent, styles.get(parent))) return parent;
   return containers.get(parent);
 }
