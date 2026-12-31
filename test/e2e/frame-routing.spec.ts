@@ -100,10 +100,6 @@ test.describe("blur in cross-origin and shadow-root iframes", () => {
     await setSettings(context, { blurKey: "Escape" });
   });
 
-  test.afterEach(async ({ context }) => {
-    await setSettings(context, { blurKey: "" });
-  });
-
   /* WHY: a cross-origin iframe in a shadow root gets its path only when a
      hint session starts, so its blur key works only after one has run. */
   const cases: [string, string, (page: Page) => Locator, boolean][] = [

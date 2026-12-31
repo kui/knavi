@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
+// WHY: a test here switches the storage area, which the shared browser does not reset.
 import {
-  test,
+  ownBrowserTest as test,
   expect,
   extensionIdOf,
   setSettings,

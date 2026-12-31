@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import type { Page } from "@playwright/test";
-import { test, expect, gotoTest, hints } from "./fixtures";
+import { ownBrowserTest as test, expect, gotoTest, hints } from "./fixtures";
 import {
   VIEWPORT,
   WRAPPER_OFFSET,

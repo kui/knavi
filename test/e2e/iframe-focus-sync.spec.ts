@@ -20,10 +20,6 @@ test.describe("hint session sync across frames", () => {
     });
   });
 
-  test.afterEach(async ({ context }) => {
-    await setSettings(context, { stickyKey: "", actionKey: "", cancelKey: "" });
-  });
-
   test("hint letters typed while focus is in a non-initiating iframe still hit", async ({
     page,
   }) => {

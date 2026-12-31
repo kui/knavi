@@ -21,15 +21,6 @@ test.describe("cycle key on overlapping hints", () => {
     });
   });
 
-  test.afterEach(async ({ context }) => {
-    await setSettings(context, {
-      stickyKey: "",
-      actionKey: "",
-      cancelKey: "",
-      cycleKey: "Tab",
-    });
-  });
-
   test("Tab cycles the hit and Action fires the cycled-to target", async ({
     page,
   }) => {

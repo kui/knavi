@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
+// WHY: tests here add listeners to the service worker or switch the storage area, which the shared browser does not reset.
 import {
-  test,
+  ownBrowserTest as test,
   expect,
   gotoTest,
   setSettings,

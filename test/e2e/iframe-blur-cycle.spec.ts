@@ -23,15 +23,6 @@ test.describe("iframe blur cycle (sticky mode)", () => {
     });
   });
 
-  test.afterEach(async ({ context }) => {
-    await setSettings(context, {
-      stickyKey: "",
-      actionKey: "",
-      cancelKey: "",
-      blurKey: "",
-    });
-  });
-
   test("hint action works after focus-blur-focus cycle on iframe element", async ({
     page,
   }) => {

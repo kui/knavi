@@ -22,11 +22,6 @@ test.describe("sticky mode", () => {
     await gotoTest(page, "input.html");
   });
 
-  test.afterEach(async ({ context }) => {
-    // WHY: reset to defaults so other tests are not affected.
-    await setSettings(context, { stickyKey: "", actionKey: "", cancelKey: "" });
-  });
-
   test("sticky key attaches hints and releasing it keeps hints visible", async ({
     page,
   }) => {
