@@ -61,7 +61,7 @@ function containerOf(
   containers: CachedFetcher<Element, Element | null>,
   contains: (element: Element, style: StylePropertyMapReadOnly) => boolean,
 ): Element | null {
-  // WHY: not `offsetParent`, which only HTML elements have, and which can be a <td> or <body> that does not contain the element.
+  // WHY: not `offsetParent`, which only HTML elements have, and which for an absolute element can be a <body> that does not contain it.
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
   if (!parent) return null;
