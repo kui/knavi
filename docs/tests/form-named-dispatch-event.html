@@ -1,0 +1,23 @@
+<style>
+  form {
+    width: 100px;
+    height: 30px;
+    margin: 20px;
+  }
+</style>
+
+<p>
+  The hint of the form clicks it although its button replaces
+  <code>form.dispatchEvent</code>.
+</p>
+
+<form id="form" tabindex="0" role="button">
+  text
+  <button name="dispatchEvent" hidden></button>
+</form>
+
+<script>
+  document.getElementById("form").addEventListener("click", () => {
+    document.body.dataset.clicked = "true";
+  });
+</script>

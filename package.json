@@ -63,7 +63,7 @@
     ]
   },
   "allowScripts": {
-    "@ast-grep/cli@0.51.3": true,
-    "esbuild@0.28.2": true
+    "@ast-grep/cli": true,
+    "esbuild": true
   }
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>CSS zoom around an iframe</title>
+<style>
+  html {
+    zoom: 1.5;
+  }
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+  iframe {
+    position: absolute;
+    display: block;
+    border: 0;
+  }
+</style>
+
+<iframe
+  id="corner"
+  style="left: 0; top: 0; width: 120px; height: 80px"
+  srcdoc="<!doctype html><input style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; margin: 0; box-sizing: border-box'>"
+></iframe>
+
+<iframe
+  id="offset"
+  style="
+    left: 40px;
+    top: 120px;
+    width: 120px;
+    height: 80px;
+    border: solid silver;
+    border-width: 6px 0 0 10px;
+    padding: 4px 0 0 8px;
+  "
+  srcdoc="<!doctype html><input style='position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; margin: 0; box-sizing: border-box'>"
+></iframe>
