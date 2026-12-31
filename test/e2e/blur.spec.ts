@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -12,6 +13,21 @@ declare global {
   interface Window {
     shadowInputs: Record<"open" | "closed", HTMLInputElement>;
   }
+}
+
+// WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
+function addedOverlayBackground(page: Page, pseudoElement?: "::backdrop") {
+  return page.evaluate(
+    (pseudo) =>
+      new Promise<string>((resolve) => {
+        new MutationObserver(([record]) => {
+          const added = record?.addedNodes[0];
+          if (added instanceof HTMLDivElement)
+            resolve(getComputedStyle(added, pseudo).backgroundColor);
+        }).observe(document.body, { childList: true });
+      }),
+    pseudoElement,
+  );
 }
 
 test.describe("blur", () => {
@@ -219,17 +235,7 @@ test.describe("blur", () => {
     await gotoTest(page, "input.html");
     const input = page.locator("input[type=text]");
     await input.focus();
-    // WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
-    const background = page.evaluate(
-      () =>
-        new Promise<string>((resolve) => {
-          new MutationObserver(([record]) => {
-            const added = record?.addedNodes[0];
-            if (added instanceof HTMLDivElement)
-              resolve(getComputedStyle(added).backgroundColor);
-          }).observe(document.body, { childList: true });
-        }),
-    );
+    const background = addedOverlayBackground(page);
 
     await page.keyboard.press("Escape");
 
@@ -246,17 +252,7 @@ test.describe("blur", () => {
       });
       const input = page.locator("input[type=text]");
       await input.focus();
-      // WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
-      const background = page.evaluate(
-        () =>
-          new Promise<string>((resolve) => {
-            new MutationObserver(([record]) => {
-              const added = record?.addedNodes[0];
-              if (added instanceof HTMLDivElement)
-                resolve(getComputedStyle(added, "::backdrop").backgroundColor);
-            }).observe(document.body, { childList: true });
-          }),
-      );
+      const background = addedOverlayBackground(page, "::backdrop");
 
       await page.keyboard.press("Escape");
 
