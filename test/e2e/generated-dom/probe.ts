@@ -125,13 +125,6 @@ export function judge(hintedElements: HintedElement[]): Report {
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
-  /** How large one pixel of the document of `target` is drawn. */
-  function scaleOfFrame(target: Element): number {
-    const frame = target.ownerDocument.defaultView?.frameElement;
-    if (!frame || !isFrame(frame)) return 1;
-    return frameGeometry(frame).scale * scaleOfFrame(frame);
-  }
-
   /** Whether each point of a grid over `rect` reaches `target`, by rows. */
   function reachGrid(target: Element, rect: Rect): boolean[][] {
     const axis = (length: number) =>
@@ -210,17 +203,11 @@ export function judge(hintedElements: HintedElement[]): Report {
   }
 
   /* WHY: knavi hit-tests at most 4 x 4 points and the centre of the unclipped
-     part, so it may miss a target of which only a small spot is visible. It
-     measures a target in the pixels of its frame, which can be drawn larger. */
-  function isDue(
-    target: Element,
-    visible: boolean[][],
-    unclipped: boolean[][],
-  ): boolean {
+     part, so it may miss a target of which only a small spot is visible. */
+  function isDue(visible: boolean[][], unclipped: boolean[][]): boolean {
     const box = unclippedBox(unclipped);
-    const scale = Math.max(1, scaleOfFrame(target));
-    const width = (box.columns * STEP) / scale;
-    const height = (box.rows * STEP) / scale;
+    const width = box.columns * STEP;
+    const height = box.rows * STEP;
     if (width < MIN_SIZE || height < MIN_SIZE) return false;
     if (width < SPARSE_SIZE || height < SPARSE_SIZE)
       return unclipped.every((row, y) =>
@@ -296,7 +283,7 @@ export function judge(hintedElements: HintedElement[]): Report {
   for (const { target, box, visible } of grids) {
     if (!visible.some((row) => row.includes(true))) continue;
     isolate(target, all);
-    if (!isDue(target, visible, reachGrid(target, box))) continue;
+    if (!isDue(visible, reachGrid(target, box))) continue;
     required++;
     if (!byOwner.has(target))
       violations.push({

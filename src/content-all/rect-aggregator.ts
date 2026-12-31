@@ -117,6 +117,7 @@ export class RectAggregatorContentAll {
       actualViewport,
       clientRectsFetcher,
       styleFetcher,
+      frameTransform,
     );
     const timers = new Timers("aggregateRects");
     const elementProfiles = [

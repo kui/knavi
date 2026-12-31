@@ -53,7 +53,18 @@ export function fixedContainerOf(
   return containers.get(parent);
 }
 
-function isInTopLayer(element: Element): boolean {
+/** Whether `element` is the containing block of its `position: absolute` descendants. */
+export function containsAbsolute(
+  element: Element,
+  style: StylePropertyMapReadOnly,
+): boolean {
+  return (
+    computedValue(style, "position") !== "static" ||
+    containsFixed(element, style)
+  );
+}
+
+export function isInTopLayer(element: Element): boolean {
   // WHY: not the `overlay` property, which computedStyleMap() reports as none for these.
   return pristine(element).matches(":modal, :popover-open");
 }

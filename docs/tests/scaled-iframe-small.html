@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>small links in a scaled iframe</title>
+<style>
+  html {
+    overflow: hidden;
+  }
+  body {
+    margin: 0;
+    height: 100vh;
+  }
+  iframe {
+    position: absolute;
+    border: 0;
+    transform-origin: 0 0;
+  }
+</style>
+
+<!-- WHY: the iframe cuts the link off after 4px, which are drawn 8px wide. -->
+<iframe
+  style="left: 0; top: 0; width: 76px; height: 60px; transform: scale(2)"
+  srcdoc="<!doctype html><style>html { overflow: hidden } body { margin: 0 }</style><a href='#' style='position: absolute; left: 72px; top: 0; width: 12px; height: 20px; background: gold'></a>"
+></iframe>
+
+<!-- WHY: the first link is drawn 3px wide, and the large one shows that the frame is done. -->
+<iframe
+  style="
+    left: 300px;
+    top: 0;
+    width: 200px;
+    height: 100px;
+    transform: scale(0.5);
+  "
+  srcdoc="<!doctype html><style>body { margin: 0 }</style><a href='#' style='position: absolute; left: 20px; top: 20px; width: 6px; height: 40px; background: gold'></a><a href='#' style='position: absolute; left: 80px; top: 20px; width: 40px; height: 40px; background: gold'></a>"
+></iframe>
+
+<!-- WHY: the window cuts the link off after 3px, which are drawn 12px wide. -->
+<iframe
+  style="
+    left: calc(100% - 92px);
+    top: 200px;
+    width: 100px;
+    height: 60px;
+    transform: scale(4);
+  "
+  srcdoc="<!doctype html><style>html { overflow: hidden } body { margin: 0 }</style><a href='#' style='position: absolute; left: 20px; top: 10px; width: 40px; height: 20px; background: gold'></a>"
+></iframe>
