@@ -78,8 +78,9 @@ function shapeRects(
   }
   if (shape === "poly" || shape === "polygon") {
     if (coords.length < 6) return invalidCoords(area);
-    const xs = coords.filter((_, i) => i % 2 === 0);
-    const ys = coords.filter((_, i) => i % 2 === 1);
+    const paired = coords.slice(0, coords.length - (coords.length % 2));
+    const xs = paired.filter((_, i) => i % 2 === 0);
+    const ys = paired.filter((_, i) => i % 2 === 1);
     const top = Math.min(...ys) + imgRect.y;
     const bottom = Math.max(...ys) + imgRect.y;
     const left = Math.min(...xs) + imgRect.x;

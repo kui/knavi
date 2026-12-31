@@ -98,6 +98,18 @@ void describe("getAreaRects", () => {
     });
   }
 
+  for (const { title, coords } of [
+    { title: "a number", coords: "20,20,60,20,20,60,190" },
+    { title: "0", coords: "20,20,60,20,20,60,0" },
+    { title: "a unit on its own", coords: "20,20,60,20,20,60 px" },
+  ]) {
+    void test(`a poly area ignores an unpaired last item that is ${title}`, (t) => {
+      const { rects, warnings } = rectsOf(t, "poly", coords);
+      assert.deepEqual(rects, [box(120, 220, 40, 40)]);
+      assert.deepEqual(warnings, []);
+    });
+  }
+
   for (const [title, coords] of [
     ["spaces", "10 20 50 80"],
     ["semicolons", "10;20;50;80"],
