@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BlackList,
+  blackListRe2s,
   invalidPatterns,
   parsePatterns,
   popupPatternLinesIn,
@@ -30,6 +31,21 @@ void describe("BlackList", () => {
       assert.deepStrictEqual(bl.match("https://twitter.com/k_ui"), []);
       assert.deepStrictEqual(bl.match("https://www.google.co.jp"), []);
     });
+  });
+});
+
+void describe("blackListRe2s", () => {
+  void test("converts each pattern and escapes what RE2 treats specially", () => {
+    assert.deepEqual(
+      blackListRe2s("# comment\nhttps://a.example/?q=(1)*\n\nb\\*c"),
+      ["^https://a\\.example/.q=\\(1\\).*$", "^b\\*c$"],
+    );
+  });
+  void test("lists the characters of a class", () => {
+    assert.deepEqual(blackListRe2s("[a-c\\]]"), ["^[\\x5d\\x61\\x62\\x63]$"]);
+  });
+  void test("skips invalid patterns and patterns that match no URL", () => {
+    assert.deepEqual(blackListRe2s("a[\n[あ]\nb"), ["^b$"]);
   });
 });
 

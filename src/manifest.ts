@@ -50,7 +50,7 @@ export default function manifest(pkg: Pkg): chrome.runtime.ManifestV3 {
         128: "icon128.png",
       },
     },
-    permissions: ["storage"],
+    permissions: ["storage", "declarativeContent"],
     host_permissions: ["<all_urls>"],
   };
 }

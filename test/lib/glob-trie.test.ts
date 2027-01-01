@@ -214,6 +214,13 @@ void describe("GlobTrie", () => {
         );
       });
     }
+
+    void test("matches a class that contains a line separator", () => {
+      const trie = new GlobTrie<string>();
+      trie.add("[a\u2028]", "a");
+      trie.add("[^\r]", "b");
+      assert.deepEqual(sorted(trie.collect("a")), ["a", "b"]);
+    });
   });
 
   void describe("invalid patterns", () => {
