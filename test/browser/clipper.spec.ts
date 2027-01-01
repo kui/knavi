@@ -151,33 +151,75 @@ test.describe("which boxes clip", () => {
 });
 
 test.describe("a box that the page moved here from an iframe", () => {
-  for (const { name, content } of [
-    { name: "a static element", content: link("static", MARGINS) },
-    { name: "an absolute element", content: link("absolute") },
+  for (const { name, content, expected } of [
     {
-      name: "a static element in its shadow root",
-      content: `<template shadowrootmode="open">${link("static", MARGINS)}</template>`,
+      name: "crops a static element",
+      content: box("overflow: hidden", link("static", MARGINS)),
+      expected: CROPPED,
     },
+    {
+      name: "crops an absolute element",
+      content: box("overflow: hidden", link("absolute")),
+      expected: CROPPED,
+    },
+    {
+      name: "crops a static element in its shadow root",
+      content: box(
+        "overflow: hidden",
+        `<template shadowrootmode="open">${link("static", MARGINS)}</template>`,
+      ),
+      expected: CROPPED,
+    },
+    {
+      name: "crops inside its border",
+      content: box(
+        "overflow: hidden; border: solid; border-width: 1px 2px 3px 4px",
+        link("absolute", "width: 600px; height: 400px"),
+      ),
+      expected: { x: 104, y: 41, width: 200, height: 100 },
+    },
+    {
+      name: "does not crop by its slot with overflow: hidden",
+      content: box(
+        "",
+        `<template shadowrootmode="open"><slot style="overflow: hidden"></slot></template>${link()}`,
+      ),
+      expected: WHOLE,
+    },
+    ...["contents", "inline"].map((display) => ({
+      name: `does not crop by its <span> with overflow: hidden and display: ${display}`,
+      content: box(
+        "",
+        `<span style="display: ${display}; overflow: hidden">${link()}</span>`,
+      ),
+      expected: WHOLE,
+    })),
   ]) {
-    test(`crops ${name}`, async ({ page }) => {
+    test(name, async ({ page }) => {
       await page.setContent(
         "<!doctype html><style>body { margin: 0 }</style><iframe></iframe>",
       );
-      await page.evaluate(
-        (html) => {
-          const inner = document.querySelector("iframe")?.contentDocument;
-          inner?.body.setHTMLUnsafe(html);
-          const moved = inner?.body.firstElementChild;
-          if (!moved) throw new Error("No box in the iframe");
-          const { shadowRoot } = moved;
-          document.body.prepend(moved);
-          // WHY: the test checks nothing if the box got this frame's classes after all.
-          if (moved instanceof Element || shadowRoot instanceof ShadowRoot)
-            throw new Error("The box belongs to this frame's realm");
-        },
-        box("overflow: hidden", content),
-      );
-      expect(await crop(page)).toEqual(CROPPED);
+      await page.evaluate((html) => {
+        const inner = document.querySelector("iframe")?.contentDocument;
+        inner?.body.setHTMLUnsafe(html);
+        const moved = inner?.body.firstElementChild;
+        if (!moved) throw new Error("No box in the iframe");
+        const { shadowRoot } = moved;
+        const tree = [
+          moved,
+          ...moved.querySelectorAll("*"),
+          ...(shadowRoot
+            ? [shadowRoot, ...shadowRoot.querySelectorAll("*")]
+            : []),
+        ];
+        // WHY: a node that nothing refers to can get this frame's classes later.
+        Object.assign(window, { tree });
+        document.body.prepend(moved);
+        // WHY: the test checks nothing if the tree got this frame's classes after all.
+        if (tree.some((n) => n instanceof Node))
+          throw new Error("The tree belongs to this frame's realm");
+      }, content);
+      expect(await crop(page)).toEqual(expected);
     });
   }
 });

@@ -74,6 +74,10 @@ export function isElement(target: EventTarget): target is Element {
   return "getAttribute" in target;
 }
 
+export function isHtmlElement(element: Element): element is HTMLElement {
+  return "offsetWidth" in element;
+}
+
 function isSlottable(node: Node): node is Node & Slottable {
   return "assignedSlot" in node;
 }
