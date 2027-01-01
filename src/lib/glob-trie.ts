@@ -138,8 +138,8 @@ export function globToRe2(expr: string): string | undefined {
       source += "$";
     } else if (sexpr.length > 1) {
       // WHY: lists the characters, as RE2 rejects some classes that JavaScript accepts, such as `[^]`.
-      const matcher = new Node(null, sexpr).charClassMatcher();
-      const members = ASCII.filter((c) => matcher?.test(c) === true);
+      const matcher = charClassRegExp(sexpr.slice(2, -1));
+      const members = ASCII.filter((c) => matcher.test(c));
       if (members.length === 0) return undefined;
       source += `[${members.map(hexEscape).join("")}]`;
     } else {
