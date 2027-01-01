@@ -12,11 +12,10 @@ globalThis.KNAVI_FILE = "background";
 chrome.runtime.onInstalled.addListener((details) => {
   migration.onInstalled(details, libSettings).catch(printError);
 });
-chrome.tabs.onActivated.addListener(actionIcon.onActivated);
-chrome.tabs.onUpdated.addListener(actionIcon.onUpdated);
+chrome.runtime.onInstalled.addListener(actionIcon.onInstalled);
+chrome.runtime.onStartup.addListener(actionIcon.onStartup);
 chrome.storage.onChanged.addListener(actionIcon.onStorageChanged);
 chrome.storage.onChanged.addListener(settings.onStorageChanged);
-actionIcon.init();
 
 chrome.runtime.onMessage.addListener(
   rectAggregator.router

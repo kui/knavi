@@ -120,6 +120,39 @@ export function escapeGlob(s: string): string {
   return s.replace(/[\\*?[\]]/g, "\\$&");
 }
 
+const ASCII = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i));
+
+/**
+ * Converts a pattern to a regular expression that matches the same ASCII
+ * strings and is valid in both RE2 and JavaScript, or returns undefined when
+ * the pattern matches no ASCII string. Throws GlobSyntaxError like `add`.
+ */
+export function globToRe2(expr: string): string | undefined {
+  let source = "^";
+  for (const sexpr of compile(expr)) {
+    if (sexpr === STAR) {
+      source += ".*";
+    } else if (sexpr === ANY) {
+      source += ".";
+    } else if (sexpr === END) {
+      source += "$";
+    } else if (sexpr.length > 1) {
+      // WHY: lists the characters, as RE2 rejects some classes that JavaScript accepts, such as `[^]`.
+      const matcher = new Node(null, sexpr).charClassMatcher();
+      const members = ASCII.filter((c) => matcher?.test(c) === true);
+      if (members.length === 0) return undefined;
+      source += `[${members.map(hexEscape).join("")}]`;
+    } else {
+      source += sexpr.replace(/[\\^$.*+?()[\]{}|]/, "\\$&");
+    }
+  }
+  return source;
+}
+
+function hexEscape(c: string): string {
+  return "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0");
+}
+
 export default class GlobTrie<T> {
   private readonly root = new Node<T>();
 

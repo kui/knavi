@@ -1,4 +1,4 @@
-import GlobTrie, { GlobSyntaxError, escapeGlob } from "./glob-trie";
+import GlobTrie, { GlobSyntaxError, escapeGlob, globToRe2 } from "./glob-trie";
 
 export class BlackList {
   private patterns: GlobTrie<string>;
@@ -19,6 +19,21 @@ export class BlackList {
   match(url: string) {
     return this.patterns.collect(url);
   }
+}
+
+/**
+ * Returns an RE2 regular expression for each pattern that can match a URL.
+ * Like `BlackList`, skips lines that are not valid patterns.
+ */
+export function blackListRe2s(text: string): string[] {
+  return parsePatterns(text).flatMap((p) => {
+    try {
+      return globToRe2(p) ?? [];
+    } catch (e) {
+      if (!(e instanceof GlobSyntaxError)) throw e;
+      return [];
+    }
+  });
 }
 
 /** Returns the normalized, non-comment, non-empty pattern lines. */

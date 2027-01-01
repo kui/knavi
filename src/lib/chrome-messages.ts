@@ -1,5 +1,7 @@
-import { MAX_CAUSE_DEPTH } from "./errors";
 import type { SingleLetter } from "./strings";
+
+// WHY: each send adds one link, so this leaves room for several relays while stopping a cause chain that loops.
+const MAX_CAUSE_DEPTH = 10;
 
 /**
  * Assigned by content-root when it accepts a hint session. Taken from the

@@ -1,67 +1,44 @@
 import settings from "../lib/settings";
-import { BlackList } from "../lib/blacklist";
-import { printError, printErrorUnlessTargetGone } from "../lib/errors";
+import { blackListRe2s } from "../lib/blacklist";
+import { printError } from "../lib/errors";
 import {
   AREA_MARKER,
   isRelevantChange,
   readActiveArea,
 } from "../lib/settings-change";
 
-const ENABLED_ICON = {
-  16: "icon16.png",
-  48: "icon48.png",
-  128: "icon128.png",
-};
 const DISABLED_ICON = {
   16: "icon-disabled16.png",
   48: "icon-disabled48.png",
   128: "icon-disabled128.png",
 };
 
-/* WHY: caches the promise, not the list, so an invalidation during a read
-   cannot be overwritten by that read's stale result: the invalidation clears
-   this variable and the stale read only fills its own (discarded) promise. */
-let cachedList: Promise<BlackList> | undefined;
+// WHY: RE2 has no negative lookahead to write "neither http: nor https:" with.
+const NOT_WEB_PAGE = "^(?:[^h]|h[^t]|ht[^t]|htt[^p]|http[^s:]|https[^:])";
 
-function loadBlackList(): Promise<BlackList> {
-  if (cachedList) return cachedList;
-  /* WHY: getStorage() is read-only (back-fill runs only on install/update), so
-     updating the icon never writes default settings. getSingle still yields
-     the default blacklist before any back-fill has run. */
-  const loading = settings
-    .getStorage()
-    .then((storage) => storage.getSingle("blackList"))
-    .then((text) => new BlackList(text));
-  cachedList = loading;
-  loading.catch(() => {
-    if (cachedList === loading) cachedList = undefined;
-  });
-  return loading;
+async function loadImageData(path: string): Promise<ImageData> {
+  const response = await fetch(chrome.runtime.getURL(path));
+  const bitmap = await createImageBitmap(await response.blob());
+  const { width, height } = bitmap;
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  if (!context) throw new Error(`No 2d context to draw ${path}`);
+  context.drawImage(bitmap, 0, 0);
+  return context.getImageData(0, 0, width, height);
 }
 
-function isDisabled(url: string | undefined, list: BlackList): boolean {
-  if (url === undefined) return true;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return true;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
-  return list.match(url).length > 0;
+async function loadDisabledIcon(): Promise<Record<number, ImageData>> {
+  return Object.fromEntries(
+    await Promise.all(
+      Object.entries(DISABLED_ICON).map(
+        async ([size, path]) => [size, await loadImageData(path)] as const,
+      ),
+    ),
+  );
 }
 
-/**
- * `chrome.action.setIcon`'s Promise form resolves successfully even on error,
- * while still populating `chrome.runtime.lastError`. So `.catch()` never
- * fires and Chromium logs an "Unchecked runtime.lastError" warning. The
- * callback form is the only way to observe the error: read `lastError`
- * inside the callback (which marks it checked) and surface it as a rejection.
- * See https://issues.chromium.org/issues/337214677
- */
-function setIconChecked(details: chrome.action.TabIconDetails): Promise<void> {
+function callChecked(call: (callback: () => void) => void): Promise<void> {
   return new Promise((resolve, reject) => {
-    chrome.action.setIcon(details, () => {
+    call(() => {
       const err = chrome.runtime.lastError;
       if (err) reject(new Error(err.message));
       else resolve();
@@ -69,44 +46,43 @@ function setIconChecked(details: chrome.action.TabIconDetails): Promise<void> {
   });
 }
 
-async function updateTab(tabId: number): Promise<void> {
-  const loading = loadBlackList();
-  const list = await loading;
-  // WHY: read after the blacklist, which can take long enough for the tab to navigate.
-  const { url } = await chrome.tabs.get(tabId);
-  // WHY: starts over instead of giving up, as the update that follows the invalidation can fail.
-  if (loading !== cachedList) return updateTab(tabId);
-  await setIconChecked({
-    tabId,
-    path: isDisabled(url, list) ? DISABLED_ICON : ENABLED_ICON,
-  });
+async function replaceRules(): Promise<void> {
+  const { onPageChanged, PageStateMatcher, SetIcon } =
+    chrome.declarativeContent;
+  const storage = await settings.getStorage();
+  const blackList = await storage.getSingle("blackList");
+  const imageData = await loadDisabledIcon();
+  /* HACK: no second rule for the enabled icon: after history.pushState ends a
+     match of the higher-priority rule, Chrome 161 ignores the other's icon. */
+  const rule = {
+    conditions: [NOT_WEB_PAGE, ...blackListRe2s(blackList)].map(
+      (urlMatches) => new PageStateMatcher({ pageUrl: { urlMatches } }),
+    ),
+    actions: [new SetIcon({ imageData })],
+  };
+  await callChecked((done) => onPageChanged.removeRules(undefined, done));
+  await callChecked((done) => onPageChanged.addRules([rule], done));
 }
 
-async function updateActiveTabs() {
-  // WHY: makes a failed read reject once here instead of once per tab.
-  await loadBlackList();
-  const tabs = await chrome.tabs.query({ active: true });
-  await Promise.all(
-    tabs
-      .map((t) => t.id)
-      .filter((id) => id !== undefined)
-      .map((id) => updateTab(id).catch(printErrorUnlessTargetGone)),
-  );
+let registration: Promise<void> = Promise.resolve();
+
+/**
+ * Registers the rules that show the disabled icon, for the current blacklist.
+ * Never rejects; errors are printed.
+ */
+function registerRules(): Promise<void> {
+  // WHY: one at a time, so that the last one to finish has read the newest blacklist.
+  registration = registration.then(replaceRules).catch(printError);
+  return registration;
 }
 
-export function onActivated({ tabId }: chrome.tabs.OnActivatedInfo) {
-  updateTab(tabId).catch(printErrorUnlessTargetGone);
+export function onInstalled() {
+  void registerRules();
 }
 
-export function onUpdated(
-  tabId: number,
-  changeInfo: chrome.tabs.OnUpdatedInfo,
-) {
-  /* WHY: The exact onUpdated firing behavior (e.g. for history.pushState/
-     replaceState navigations) is not documented, so we react broadly to any
-     URL/status change and re-evaluate from the tab's current URL. */
-  if (changeInfo.url === undefined && changeInfo.status === undefined) return;
-  updateTab(tabId).catch(printErrorUnlessTargetGone);
+/** Retries what may have failed in the previous browser session. */
+export function onStartup() {
+  void registerRules();
 }
 
 export function onStorageChanged(
@@ -122,28 +98,15 @@ export async function handleStorageChange(
   area: chrome.storage.AreaName,
 ): Promise<void> {
   try {
-    await reloadOnChange(changes, area);
+    if (!(await isRelevantChange(changes, area, ["blackList"], readActiveArea)))
+      return;
+    /* WHY: getStorage() memoizes the area, and the listener of the settings
+       module that resets it may run after this one. */
+    if (area === "local" && AREA_MARKER in changes) {
+      await settings.getStorage(true);
+    }
+    await registerRules();
   } catch (e) {
     printError(e);
   }
-}
-
-async function reloadOnChange(
-  changes: Record<string, chrome.storage.StorageChange>,
-  area: chrome.storage.AreaName,
-): Promise<void> {
-  if (!(await isRelevantChange(changes, area, ["blackList"], readActiveArea)))
-    return;
-  cachedList = undefined;
-  /* WHY: settings.getStorage() memoizes the area, and the settings module
-     resets it from its own listener. Resetting here too keeps the icon
-     correct whichever listener runs first. */
-  if (area === "local" && AREA_MARKER in changes) {
-    await settings.getStorage(true);
-  }
-  await updateActiveTabs();
-}
-
-export function init() {
-  updateActiveTabs().catch(printError);
 }
