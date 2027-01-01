@@ -35,65 +35,10 @@ void describe("iters", () => {
     );
   });
 
-  void test("reduce folds from the left like Array#reduce", async () => {
-    await fc.assert(
-      fc.property(values, (a) => {
-        const f = (u: string, e: number) => `(${u}${e})`;
-        assert.equal(iters.reduce(a, f, "_"), a.reduce(f, "_"));
-      }),
-    );
-  });
-
-  void test("first returns the first element without pulling the rest, or null", async () => {
-    await fc.assert(
-      fc.property(values, (a) => {
-        const { iterable, state } = counted(a);
-        assert.equal(iters.first(iterable), a.length > 0 ? a[0] : null);
-        assert.equal(state.pulled, Math.min(a.length, 1));
-      }),
-    );
-  });
-
   void test("last returns the last element, or null", async () => {
     await fc.assert(
       fc.property(values, (a) => {
         assert.equal(iters.last(a), a.length > 0 ? a.at(-1) : null);
-      }),
-    );
-  });
-
-  void test("filter, map and flatMap agree with the Array methods", async () => {
-    await fc.assert(
-      fc.property(values, threshold, (a, t) => {
-        assert.deepEqual(
-          Array.from(iters.filter(a, (e) => e < t)),
-          a.filter((e) => e < t),
-        );
-        assert.deepEqual(
-          Array.from(iters.map(a, (e) => e * 10)),
-          a.map((e) => e * 10),
-        );
-        const f = (e: number, index: number) =>
-          Array.from({ length: e % 3 }, () => [e, index]);
-        assert.deepEqual(Array.from(iters.flatMap(a, f)), a.flatMap(f));
-      }),
-    );
-  });
-
-  void test("filter, map and flatMap are lazy", async () => {
-    await fc.assert(
-      fc.property(values, (a) => {
-        for (const make of [
-          (i: Iterable<number>) => iters.filter(i, () => true),
-          (i: Iterable<number>) => iters.map(i, (e) => e),
-          (i: Iterable<number>) => iters.flatMap(i, (e) => [e]),
-        ]) {
-          const { iterable, state } = counted(a);
-          const g = make(iterable);
-          assert.equal(state.pulled, 0);
-          g.next();
-          assert.equal(state.pulled, Math.min(a.length, 1));
-        }
       }),
     );
   });

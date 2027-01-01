@@ -1,12 +1,9 @@
 import { traverseParent } from "../dom/elements";
 import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
-import { filter, first } from "../lib/iters";
 import { intersection } from "../dom/rects";
 
 export function imagesOfArea(element: HTMLAreaElement): Element[] {
-  const map = first(
-    filter(traverseParent(element), (e) => e instanceof HTMLMapElement),
-  );
+  const map = traverseParent(element).find((e) => e instanceof HTMLMapElement);
   if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];

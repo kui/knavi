@@ -1,4 +1,3 @@
-import { map } from "../lib/iters";
 import { isForm, pristine } from "./pristine";
 import { applyTransform, resize } from "./rects";
 import { assignedSlotOf, isElement, shadowRootOf } from "./shadow-roots";
@@ -221,24 +220,17 @@ export function getOffsetsByBorder(
 export function getClientRects(
   element: Element,
 ): RectJSON<"element-border", "layout-viewport">[] {
-  return [
-    ...map(
-      pristine(element).getClientRects(),
-      ({
-        x,
-        y,
-        width,
-        height,
-      }: DOMRectReadOnly): RectJSON<"element-border", "layout-viewport"> => ({
-        type: "element-border",
-        origin: "layout-viewport",
-        x,
-        y,
-        width,
-        height,
-      }),
-    ),
-  ];
+  return Array.from(
+    pristine(element).getClientRects(),
+    ({ x, y, width, height }) => ({
+      type: "element-border",
+      origin: "layout-viewport",
+      x,
+      y,
+      width,
+      height,
+    }),
+  );
 }
 
 export function getPaddingRectFromBorderArea(

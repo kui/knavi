@@ -8,7 +8,7 @@ import {
 import { pristine } from "../dom/pristine";
 import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
-import { first, flatMap, last, takeWhile } from "../lib/iters";
+import { last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
 import { hasMethod } from "../lib/objects";
 
@@ -78,13 +78,14 @@ export class ActionFinder {
   }
 
   find(target: Element): Action | undefined {
-    const profiles = first(
-      flatMap(this.handlers, (handler) => {
+    const profiles = this.handlers
+      .values()
+      .flatMap((handler) => {
         const profile = handler.isSupported(target, this.styleFetcher);
         if (profile === false) return [];
         return [{ profile, handler }];
-      }),
-    );
+      })
+      .next().value;
     if (!profiles) return undefined;
 
     const { profile, handler } = profiles;

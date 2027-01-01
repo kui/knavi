@@ -1,5 +1,4 @@
 import { Z_INDEX_OFFSET, applyStyle, styleByRect } from "../dom/elements";
-import { flatMap } from "../lib/iters";
 import { boundRects } from "../dom/rects";
 import * as vp from "./viewports";
 import { cancelZoom } from "./cancel-zoom";
@@ -223,11 +222,12 @@ export class HintView {
   }
 
   private moveOverlay(hints: Hints) {
-    const hintedRects = [
-      ...flatMap(hints.all(), ({ hinted }) => {
-        return hinted.state === "disabled" ? [] : hinted.rects;
-      }),
-    ];
+    const hintedRects = hints
+      .all()
+      .flatMap(({ hinted }) =>
+        hinted.state === "disabled" ? [] : hinted.rects,
+      )
+      .toArray();
     if (hintedRects.length === 0) {
       this.overlay.style.display = "none";
       return;
@@ -263,7 +263,7 @@ export class HintView {
     if (!this.hints) throw Error("Illegal state");
     try {
       this.container.remove();
-      for (const e of flatMap(this.hints.all(), (h) => h.hints)) e.remove();
+      for (const e of this.hints.all().flatMap((h) => h.hints)) e.remove();
     } finally {
       this.hints = null;
     }

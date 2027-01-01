@@ -1,5 +1,3 @@
-import { map } from "../lib/iters";
-
 /**
  * Moves the origin of `target` to the type of `c`, where `c` is relative to
  * the current origin of `target`.
@@ -112,10 +110,10 @@ export function intersection<
   if (!head) return null;
 
   const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
-  const left = Math.max(...map(domRects, (r) => r.left));
-  const right = Math.min(...map(domRects, (r) => r.right));
-  const top = Math.max(...map(domRects, (r) => r.top));
-  const bottom = Math.min(...map(domRects, (r) => r.bottom));
+  const left = Math.max(...domRects.map((r) => r.left));
+  const right = Math.min(...domRects.map((r) => r.right));
+  const top = Math.max(...domRects.map((r) => r.top));
+  const bottom = Math.min(...domRects.map((r) => r.bottom));
 
   if (left >= right || top >= bottom) return null;
   return {
@@ -136,10 +134,10 @@ export function boundRects<
   if (!head) throw new Error("rects must not be empty");
 
   const domRects = rects.map((r) => DOMRectReadOnly.fromRect(r));
-  const left = Math.min(...map(domRects, (r) => r.left));
-  const right = Math.max(...map(domRects, (r) => r.right));
-  const top = Math.min(...map(domRects, (r) => r.top));
-  const bottom = Math.max(...map(domRects, (r) => r.bottom));
+  const left = Math.min(...domRects.map((r) => r.left));
+  const right = Math.max(...domRects.map((r) => r.right));
+  const top = Math.min(...domRects.map((r) => r.top));
+  const bottom = Math.max(...domRects.map((r) => r.bottom));
 
   return {
     type: head.type,
