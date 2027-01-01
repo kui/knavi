@@ -63,7 +63,7 @@ test.describe("what a click must land on", () => {
       expected: false,
     },
     {
-      name: "an element covered at its centre only",
+      name: "an element visible only at its left and right edges",
       html: `<a id="t" style="${at(40)}"></a><div style="${at(60, 60)}"></div>`,
       expected: true,
     },

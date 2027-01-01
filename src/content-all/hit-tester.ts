@@ -31,7 +31,6 @@ const POINTABLE_PSEUDO_ELEMENTS = [
   "::scroll-marker",
 ];
 
-/** Tells whether a click in a box of an element reaches the element. */
 export class HitTester {
   private readonly ignoresPointerCache = new Cache<Element, boolean>();
   private readonly pointerCrawler: PointerCrawler;
