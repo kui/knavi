@@ -223,6 +223,18 @@ void describe("action icon after a storage change", () => {
     assert.equal(isDisabled("https://new.example/"), true);
   });
 
+  void it("prints a failed read of the active area", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    t.mock.method(chrome.storage.local, "get", () =>
+      Promise.reject(new Error("local storage down")),
+    );
+    await actionIcon.handleStorageChange(blackListChange, "sync");
+    assert.match(
+      String(errors.mock.calls[0]?.arguments[0]),
+      /local storage down/,
+    );
+  });
+
   void it("prints an addRules error reported through lastError", async (t) => {
     const errors = t.mock.method(console, "error", () => undefined);
     addRulesError = "Rule invalid.";
