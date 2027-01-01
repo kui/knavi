@@ -62,7 +62,7 @@ function containerOf(
   containers: CachedFetcher<Element, Element | null>,
   contains: (element: Element, style: StylePropertyMapReadOnly) => boolean,
 ): Element | null {
-  // WHY: not `offsetParent`, which only HTML elements have, and which is null for every fixed element in the older versions of Chrome that knavi supports (e.g. 119).
+  // WHY: not `offsetParent`, which only HTML elements have.
   if (isInTopLayer(element)) return null;
   const parent = composedParent(element);
   // WHY: the overflow of the root element clips at the viewport, not at its box.
