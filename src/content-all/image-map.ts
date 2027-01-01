@@ -4,7 +4,7 @@ import { intersection } from "../dom/rects";
 
 export function imagesOfArea(element: HTMLAreaElement): Element[] {
   const map = traverseParent(element).find((e) => e instanceof HTMLMapElement);
-  if (!(map instanceof HTMLMapElement)) return [];
+  if (!map) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];
   const keys = [map.name, map.id].filter(

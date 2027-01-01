@@ -78,36 +78,37 @@ export class ActionFinder {
   }
 
   find(target: Element): Action | undefined {
-    const profiles = this.handlers
-      .values()
-      .flatMap((handler) => {
-        const profile = handler.isSupported(target, this.styleFetcher);
-        if (profile === false) return [];
-        return [{ profile, handler }];
-      })
-      .next().value;
-    if (!profiles) return undefined;
-
-    const { profile, handler } = profiles;
-    const heuristic = handler.heuristic ?? false;
-    if (profile === true) {
-      return {
-        descriptions: handler.getDescriptions(),
-        heuristic,
-        handle: (options) => handler.handle(target, options),
-        handleAt: (t, options) => handler.handle(t, options),
-      };
+    for (const handler of this.handlers) {
+      const profile = handler.isSupported(target, this.styleFetcher);
+      if (profile !== false) return actionOf(target, handler, profile);
     }
+    return undefined;
+  }
+}
 
-    const { actualTarget } = profile;
+function actionOf(
+  target: Element,
+  handler: ActionHandler,
+  profile: true | ActionProfile,
+): Action {
+  const heuristic = handler.heuristic ?? false;
+  if (profile === true) {
     return {
       descriptions: handler.getDescriptions(),
       heuristic,
-      handle: (options) => handler.handle(actualTarget, options),
+      handle: (options) => handler.handle(target, options),
       handleAt: (t, options) => handler.handle(t, options),
-      actualTarget,
     };
   }
+
+  const { actualTarget } = profile;
+  return {
+    descriptions: handler.getDescriptions(),
+    heuristic,
+    handle: (options) => handler.handle(actualTarget, options),
+    handleAt: (t, options) => handler.handle(t, options),
+    actualTarget,
+  };
 }
 
 const HANDLERS: BuiltinActionHandler[] = [];
