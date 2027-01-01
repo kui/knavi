@@ -96,6 +96,10 @@ for (const [first, second] of [
   [`name="m"`, `id="m"`],
   [`id="m"`, `name="m"`],
   [`name="m"`, `name="m"`],
+  [`name="#m"`, `name="m"`],
+  [`name="m"`, `name="#m"`],
+  [`name="#m"`, `id="m"`],
+  [`id="m"`, `name="#m"`],
 ]) {
   test(`only the first of <map ${first}> and <map ${second}> has the image`, async ({
     page,
@@ -110,10 +114,56 @@ for (const [first, second] of [
   });
 }
 
-test('usemap="#" uses no <map>', async ({ page }) => {
-  await setBody(page, `${img("#")}<map name="" id="">${area("a")}</map>`);
+for (const attributes of [`name="" id=""`, `name="#"`]) {
+  test(`usemap="#" does not use <map ${attributes}>`, async ({ page }) => {
+    await setBody(page, `${img("#")}<map ${attributes}>${area("a")}</map>`);
 
-  expect(await detect(page, "#a")).toEqual([]);
+    expect(await detect(page, "#a")).toEqual([]);
+  });
+}
+
+for (const { usemap, attributes, hit } of [
+  { usemap: "#m", attributes: `name="#m"`, hit: true },
+  { usemap: "##m", attributes: `name="#m"`, hit: false },
+  { usemap: "##m", attributes: `name="##m"`, hit: true },
+  { usemap: "#m", attributes: `id="#m"`, hit: false },
+  { usemap: "##m", attributes: `id="#m"`, hit: true },
+]) {
+  test(`usemap="${usemap}" ${hit ? "uses" : "does not use"} <map ${attributes}> (#396)`, async ({
+    page,
+  }) => {
+    await setBody(page, `${img(usemap)}<map ${attributes}>${area("a")}</map>`);
+
+    expect(await detect(page, "#a")).toEqual(hit ? [rectAt(0)] : []);
+  });
+}
+
+for (const { usemap, first, second } of [
+  { usemap: "##m", first: `name="#m"`, second: `name="##m"` },
+  { usemap: "#m", first: `id="#m"`, second: `name="#m"` },
+]) {
+  test(`usemap="${usemap}" skips <map ${first}> for <map ${second}> (#396)`, async ({
+    page,
+  }) => {
+    await setBody(
+      page,
+      `${img(usemap)}<map ${first}>${area("a")}</map><map ${second}>${area("b")}</map>`,
+    );
+
+    expect(await detect(page, "#a")).toEqual([]);
+    expect(await detect(page, "#b")).toEqual([rectAt(0)]);
+  });
+}
+
+test("a <map> in an <svg> does not take the image from a later <map>", async ({
+  page,
+}) => {
+  await setBody(
+    page,
+    `${img("#m")}<svg style="display: block" height="0"><map name="m" id="m"></map></svg><map name="m">${area("a")}</map>`,
+  );
+
+  expect(await detect(page, "#a")).toEqual([rectAt(0)]);
 });
 
 for (const { usemap, name } of [

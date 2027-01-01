@@ -10,9 +10,7 @@ export function imagesOfArea(element: HTMLAreaElement): Element[] {
   if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];
-  const keys = [map.name, map.id].filter(
-    (key) => key !== "" && findMap(root, key) === map,
-  );
+  const keys = mapKeys(map).filter((key) => findMap(root, key) === map);
   return [...root.querySelectorAll("img[usemap]")].filter((img) =>
     keys.includes(hashName(img.getAttribute("usemap") ?? "")),
   );
@@ -23,9 +21,19 @@ function hashName(reference: string): string {
   return hash < 0 ? "" : reference.slice(hash + 1);
 }
 
-function findMap(root: Document | ShadowRoot, key: string): Element | null {
-  const value = CSS.escape(key);
-  return root.querySelector(`map[name="${value}"], map[id="${value}"]`);
+// WHY: Chromium drops one leading "#" from the name but not from the id, though HTML compares the name as written.
+function mapKeys(map: HTMLMapElement): string[] {
+  return [map.name.replace(/^#/, ""), map.id].filter((key) => key !== "");
+}
+
+function findMap(
+  root: Document | ShadowRoot,
+  key: string,
+): Element | undefined {
+  return [...root.querySelectorAll("map")].find(
+    // WHY: an SVG <map> also matches the selector, but has no name property and is not an image map.
+    (map) => map instanceof HTMLMapElement && mapKeys(map).includes(key),
+  );
 }
 
 // WHY: the warnings below print `area`, so pass the <area> itself to tell which element is wrong.
