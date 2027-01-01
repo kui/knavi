@@ -16,17 +16,21 @@ declare global {
 }
 
 // WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
-function addedOverlayBackground(page: Page, pseudoElement?: "::backdrop") {
+function addedOverlayStyle(
+  page: Page,
+  property: "background-color" | "display",
+  pseudoElement?: "::backdrop",
+) {
   return page.evaluate(
-    (pseudo) =>
+    ([name, pseudo]) =>
       new Promise<string>((resolve) => {
         new MutationObserver(([record]) => {
           const added = record?.addedNodes[0];
           if (added instanceof HTMLDivElement)
-            resolve(getComputedStyle(added, pseudo).backgroundColor);
+            resolve(getComputedStyle(added, pseudo).getPropertyValue(name));
         }).observe(document.body, { childList: true });
       }),
-    pseudoElement,
+    [property, pseudoElement] as const,
   );
 }
 
@@ -253,7 +257,7 @@ test.describe("blur", () => {
     await gotoTest(page, "input.html");
     const input = page.locator("input[type=text]");
     await input.focus();
-    const background = addedOverlayBackground(page);
+    const background = addedOverlayStyle(page, "background-color");
 
     await page.keyboard.press("Escape");
 
@@ -266,15 +270,15 @@ test.describe("blur", () => {
     }) => {
       await gotoTest(page, "input.html");
       await page.addStyleTag({
-        content: `::backdrop { background: rgba(0, 0, 0, 0.6)${priority} }`,
+        content: `::backdrop { display: block${priority}; background: rgba(0, 0, 0, 0.6)${priority}; backdrop-filter: blur(4px)${priority} }`,
       });
       const input = page.locator("input[type=text]");
       await input.focus();
-      const background = addedOverlayBackground(page, "::backdrop");
+      const display = addedOverlayStyle(page, "display", "::backdrop");
 
       await page.keyboard.press("Escape");
 
-      expect(await background).toBe("rgba(0, 0, 0, 0)");
+      expect(await display).toBe("none");
     });
   }
 

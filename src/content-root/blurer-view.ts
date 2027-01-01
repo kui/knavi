@@ -13,8 +13,7 @@ export default class BlurView {
     this.overlay.popover = "manual";
     // WHY: the page's ::backdrop styles, even with !important, lose to an !important one in a shadow root.
     const style = document.createElement("style");
-    style.textContent =
-      ":host::backdrop { background: transparent !important; }";
+    style.textContent = ":host::backdrop { display: none !important; }";
     this.overlay.attachShadow({ mode: "open" }).append(style);
     applyStyle(this.overlay, {
       position: "fixed",
