@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseOverflowClipMargin } from "../../src/content-all/rect-detector.js";
+import { parseOverflowClipMargin } from "../../src/content-all/clipper.js";
 
 void describe("parseOverflowClipMargin", () => {
   for (const [value, expected] of [

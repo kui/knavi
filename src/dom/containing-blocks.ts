@@ -1,4 +1,5 @@
 import type { CachedFetcher } from "../lib/cache";
+import { hasLayoutOrPaintContainment } from "./containment";
 import { composedParent, computedValue } from "./elements";
 import { pristine } from "./pristine";
 
@@ -31,8 +32,6 @@ const TRANSFORMS: InitialValues = [
   ["offset-path", "none"],
   ["offset-position", "normal"],
 ];
-
-const CONTAINMENTS = new Set(["layout", "paint", "strict", "content"]);
 
 /**
  * The element whose box is the containing block of `element` if it is
@@ -107,13 +106,7 @@ function containsFixed(
   if (display === "inline" || display === "ruby") return false;
   if (hasAny(TRANSFORMS)) return true;
   if (NON_CLIPPING_DISPLAYS.has(display)) return false;
-  return (
-    willChange.includes("contain") ||
-    computedValue(style, "content-visibility") !== "visible" ||
-    computedValue(style, "contain")
-      .split(" ")
-      .some((v) => CONTAINMENTS.has(v))
-  );
+  return willChange.includes("contain") || hasLayoutOrPaintContainment(style);
 }
 
 function willChangeOf(style: StylePropertyMapReadOnly): string[] {
