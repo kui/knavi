@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -12,6 +13,25 @@ declare global {
   interface Window {
     shadowInputs: Record<"open" | "closed", HTMLInputElement>;
   }
+}
+
+// WHY: the overlay is removed when its animation ends, so read its style as soon as it is added.
+function addedOverlayStyle(
+  page: Page,
+  property: "background-color" | "display",
+  pseudoElement?: "::backdrop",
+) {
+  return page.evaluate(
+    ([name, pseudo]) =>
+      new Promise<string>((resolve) => {
+        new MutationObserver(([record]) => {
+          const added = record?.addedNodes[0];
+          if (added instanceof HTMLDivElement)
+            resolve(getComputedStyle(added, pseudo).getPropertyValue(name));
+        }).observe(document.body, { childList: true });
+      }),
+    [property, pseudoElement] as const,
+  );
 }
 
 test.describe("blur", () => {
@@ -174,6 +194,155 @@ test.describe("blur", () => {
       await expectEffectOver(page, inputRect);
     });
   }
+
+  for (const { name, style } of [
+    { name: "a static <body>", style: "body { position: static }" },
+    { name: "a positioned <body>", style: "body { position: relative }" },
+    {
+      name: "a positioned <html> with a margin",
+      style: "html { position: relative; margin: 30px }",
+    },
+    {
+      name: "a scaled <body>",
+      style: "body { transform: scale(2); transform-origin: 0 0 }",
+    },
+    {
+      name: "a <body> with paint containment",
+      style: "body { contain: paint; margin: 30px }",
+    },
+    { name: "a right-to-left page", style: "html { direction: rtl }" },
+    {
+      name: "styles for [popover]",
+      style: "[popover] { transform: translate(-50%, -50%); min-width: 500px }",
+    },
+  ]) {
+    test(`root frame: the effect is drawn over the input on a scrolled page with ${name} (#379)`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "blur-scroll.html");
+      await page.addStyleTag({ content: style });
+      const input = page.locator("input");
+      await input.focus();
+      await input.evaluate((e) =>
+        e.scrollIntoView({ block: "center", inline: "center" }),
+      );
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await recordAddedDivs(page);
+      const inputRect = await boxOf(page, "input");
+
+      await page.keyboard.press("Escape");
+
+      await expect(input).not.toBeFocused({ timeout: 3_000 });
+      await expectEffectOver(page, inputRect);
+    });
+  }
+
+  test("root frame: the effect is drawn over the input on a vertical right-to-left page", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.addStyleTag({
+      content: "html { writing-mode: vertical-rl; direction: rtl }",
+    });
+    const input = page.locator("input[type=text]");
+    await input.focus();
+    await recordAddedDivs(page);
+    const inputRect = await boxOf(page, "input[type=text]");
+
+    await page.keyboard.press("Escape");
+
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+    await expectEffectOver(page, inputRect);
+  });
+
+  test("root frame: the effect does not paint over the input", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    const input = page.locator("input[type=text]");
+    await input.focus();
+    const background = addedOverlayStyle(page, "background-color");
+
+    await page.keyboard.press("Escape");
+
+    expect(await background).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  for (const priority of ["", " !important"]) {
+    test(`root frame: the effect does not show a backdrop that the page styles with "${priority.trim() || "no priority"}"`, async ({
+      page,
+    }) => {
+      await gotoTest(page, "input.html");
+      await page.addStyleTag({
+        content: `::backdrop { display: block${priority}; background: rgba(0, 0, 0, 0.6)${priority}; backdrop-filter: blur(4px)${priority} }`,
+      });
+      const input = page.locator("input[type=text]");
+      await input.focus();
+      const display = addedOverlayStyle(page, "display", "::backdrop");
+
+      await page.keyboard.press("Escape");
+
+      expect(await display).toBe("none");
+    });
+  }
+
+  test("root frame: the effect leaves the page's popover open", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.evaluate(() => {
+      const popover = document.createElement("div");
+      popover.id = "page-popover";
+      popover.popover = "auto";
+      popover.append(document.createElement("input"));
+      document.body.append(popover);
+      popover.showPopover();
+    });
+    const input = page.locator("#page-popover input");
+    await input.focus();
+
+    await page.keyboard.press("Escape");
+
+    await expect(input).not.toBeFocused({ timeout: 3_000 });
+    await expect(page.locator("#page-popover")).toBeVisible();
+  });
+
+  test("root frame: a click goes through the effect and leaves the page's popover open", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.evaluate(() => {
+      const popover = document.createElement("div");
+      popover.id = "page-popover";
+      popover.popover = "auto";
+      popover.append(document.createElement("input"));
+      document.body.append(popover);
+      popover.showPopover();
+    });
+    const input = page.locator("#page-popover input");
+    await input.focus();
+    const { x, y, width, height } = await boxOf(page, "#page-popover input");
+    // WHY: pausing the animation keeps the overlay while the click is made.
+    const added = page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          new MutationObserver(([record]) => {
+            const overlay = record?.addedNodes[0];
+            if (!(overlay instanceof HTMLDivElement)) return;
+            for (const a of overlay.getAnimations()) a.pause();
+            resolve();
+          }).observe(document.body, { childList: true });
+        }),
+    );
+    await page.keyboard.press("Escape");
+    await added;
+
+    // WHY: locator.click() would wait for an overlay that takes clicks to go away.
+    await page.mouse.click(x + width / 2, y + height / 2);
+
+    await expect(page.locator("#page-popover")).toBeVisible();
+    await expect(input).toBeFocused();
+  });
 
   for (const mode of ["open", "closed"] as const) {
     test(`root frame: blur key blurs a focused input in ${mode === "open" ? "an open" : "a closed"} shadow root and draws the effect over it (#230)`, async ({
