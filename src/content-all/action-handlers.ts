@@ -8,7 +8,7 @@ import {
 import { pristine } from "../dom/pristine";
 import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
-import { first, flatMap, last, takeWhile } from "../lib/iters";
+import { last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
 import { hasMethod } from "../lib/objects";
 
@@ -78,35 +78,37 @@ export class ActionFinder {
   }
 
   find(target: Element): Action | undefined {
-    const profiles = first(
-      flatMap(this.handlers, (handler) => {
-        const profile = handler.isSupported(target, this.styleFetcher);
-        if (profile === false) return [];
-        return [{ profile, handler }];
-      }),
-    );
-    if (!profiles) return undefined;
-
-    const { profile, handler } = profiles;
-    const heuristic = handler.heuristic ?? false;
-    if (profile === true) {
-      return {
-        descriptions: handler.getDescriptions(),
-        heuristic,
-        handle: (options) => handler.handle(target, options),
-        handleAt: (t, options) => handler.handle(t, options),
-      };
+    for (const handler of this.handlers) {
+      const profile = handler.isSupported(target, this.styleFetcher);
+      if (profile !== false) return actionOf(target, handler, profile);
     }
+    return undefined;
+  }
+}
 
-    const { actualTarget } = profile;
+function actionOf(
+  target: Element,
+  handler: ActionHandler,
+  profile: true | ActionProfile,
+): Action {
+  const heuristic = handler.heuristic ?? false;
+  if (profile === true) {
     return {
       descriptions: handler.getDescriptions(),
       heuristic,
-      handle: (options) => handler.handle(actualTarget, options),
+      handle: (options) => handler.handle(target, options),
       handleAt: (t, options) => handler.handle(t, options),
-      actualTarget,
     };
   }
+
+  const { actualTarget } = profile;
+  return {
+    descriptions: handler.getDescriptions(),
+    heuristic,
+    handle: (options) => handler.handle(actualTarget, options),
+    handleAt: (t, options) => handler.handle(t, options),
+    actualTarget,
+  };
 }
 
 const HANDLERS: BuiltinActionHandler[] = [];
@@ -208,12 +210,10 @@ HANDLERS.push({
   async handle(target: HTMLSelectElement) {
     target.focus();
     await nextAnimationFrame();
-    if ("showPicker" in target && typeof target.showPicker === "function") {
-      try {
-        target.showPicker();
-      } catch {
-        // WHY: NotAllowedError when the frame lacks user activation; focus is enough.
-      }
+    try {
+      target.showPicker();
+    } catch {
+      // WHY: NotAllowedError when the frame lacks user activation; focus is enough.
     }
   },
 });

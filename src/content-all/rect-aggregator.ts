@@ -9,7 +9,6 @@ import {
   getContentRects,
   listAll,
 } from "../dom/elements";
-import { flatMap } from "../lib/iters";
 import { Timers } from "../lib/metrics";
 import { RectDetector } from "./rect-detector";
 import {
@@ -120,8 +119,8 @@ export class RectAggregatorContentAll {
       frameTransform,
     );
     const timers = new Timers("aggregateRects");
-    const elementProfiles = [
-      ...flatMap(listAll(), (element, index): ElementProfile[] => {
+    const elementProfiles = listAll()
+      .flatMap((element, index): ElementProfile[] => {
         // WHY: hit-testing is the costly part of detection, and most visible elements have no action.
         let timerEnd = timers.start("mayDetect");
         const mayDetect = detector.mayDetect(element);
@@ -151,8 +150,8 @@ export class RectAggregatorContentAll {
             ...action,
           },
         ];
-      }),
-    ];
+      })
+      .toArray();
     timers.print();
     detector.printMetrics();
     return dropDuplicateHints(bondByActualTarget(elementProfiles));

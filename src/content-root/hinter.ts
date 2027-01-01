@@ -1,7 +1,7 @@
 import { waitUntil } from "../dom/animations";
 import type { HintView } from "./hinter-view";
 import { itemAt } from "../lib/arrays";
-import { map, zip } from "../lib/iters";
+import { zip } from "../lib/iters";
 import type { RectAggregatorClient } from "./rect-aggregator-client";
 import type { SingleLetter } from "../lib/strings";
 import { Router } from "../lib/chrome-messages";
@@ -108,15 +108,11 @@ export class HinterContentRoot {
       if (this.context !== context) break;
       if (!this.view.isStarted()) this.view.start();
       if (elementRects.length === 0) continue;
-      const hintTexts = take(hintTextGenerator, elementRects.length);
+      const hintTexts = pullNext(hintTextGenerator, elementRects.length);
       hintTexts.sort(compareByHintLettersOrder(letters));
-      const targets: HintedElement[] = [
-        ...map(zip(elementRects, hintTexts), ([er, hint]): HintedElement => ({
-          state: "init",
-          hint,
-          ...er,
-        })),
-      ];
+      const targets = zip(elementRects, hintTexts)
+        .map(([er, hint]): HintedElement => ({ state: "init", hint, ...er }))
+        .toArray();
       context.targets.push(...targets);
       /* WHY: letters typed before these targets existed are only in
          inputSequence; without applying them here the targets stay "init" and
@@ -294,10 +290,11 @@ function cycleBadgeFor(
   return { count, index, total: set.length };
 }
 
-function take<T>(iter: Generator<T>, length: number): T[] {
+// WHY: not Iterator#take, which closes the generator that later batches pull from.
+function pullNext<T>(generator: Generator<T>, count: number): T[] {
   const result: T[] = [];
-  while (result.length < length) {
-    const r = iter.next();
+  while (result.length < count) {
+    const r = generator.next();
     if (r.done === true) break;
     result.push(r.value);
   }
