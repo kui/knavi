@@ -263,6 +263,14 @@ test.describe("the clip edge", () => {
       ),
       expected,
     })),
+    {
+      name: "is moved by overflow-clip-margin: content-box with a percentage padding",
+      content: box(
+        "",
+        `<div style="overflow: clip; overflow-clip-margin: content-box; height: 60px; padding: 5% 10% 15% 20%">${link("relative", "width: 600px; height: 400px")}</div>`,
+      ),
+      expected: { x: 140, y: 50, width: 140, height: 60 },
+    },
     ...[
       { style: "contain: paint", isMoved: true },
       { style: "contain: paint; overflow-x: clip", isMoved: true },
