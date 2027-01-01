@@ -10,11 +10,17 @@ export function imagesOfArea(element: HTMLAreaElement): Element[] {
   if (!(map instanceof HTMLMapElement)) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];
-  const selectors = [map.name, map.id]
-    .filter((key) => key !== "" && findMap(root, key) === map)
-    .map((key) => `img[usemap="#${CSS.escape(key)}"]`);
-  if (selectors.length === 0) return [];
-  return [...root.querySelectorAll(selectors.join(", "))];
+  const keys = [map.name, map.id].filter(
+    (key) => key !== "" && findMap(root, key) === map,
+  );
+  return [...root.querySelectorAll("img[usemap]")].filter((img) =>
+    keys.includes(hashName(img.getAttribute("usemap") ?? "")),
+  );
+}
+
+function hashName(reference: string): string {
+  const hash = reference.indexOf("#");
+  return hash < 0 ? "" : reference.slice(hash + 1);
 }
 
 function findMap(root: Document | ShadowRoot, key: string): Element | null {

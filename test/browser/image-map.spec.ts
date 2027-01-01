@@ -115,3 +115,29 @@ test('usemap="#" uses no <map>', async ({ page }) => {
 
   expect(await detect(page, "#a")).toEqual([]);
 });
+
+for (const { usemap, name } of [
+  { usemap: "x#m", name: "m" },
+  { usemap: "a#b#c", name: "b#c" },
+]) {
+  test(`usemap="${usemap}" uses the <map> named ${name} (#383)`, async ({
+    page,
+  }) => {
+    await setBody(page, `${img(usemap)}<map name="${name}">${area("a")}</map>`);
+
+    expect(await detect(page, "#a")).toEqual([rectAt(0)]);
+  });
+}
+
+for (const { usemap, name } of [
+  { usemap: "m", name: "m" },
+  { usemap: "a#b#c", name: "c" },
+]) {
+  test(`usemap="${usemap}" does not use the <map> named ${name} (#383)`, async ({
+    page,
+  }) => {
+    await setBody(page, `${img(usemap)}<map name="${name}">${area("a")}</map>`);
+
+    expect(await detect(page, "#a")).toEqual([]);
+  });
+}
