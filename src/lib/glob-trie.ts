@@ -143,7 +143,7 @@ export function globToRe2(expr: string): string | undefined {
       if (members.length === 0) return undefined;
       source += `[${members.map(hexEscape).join("")}]`;
     } else {
-      source += sexpr.replace(/[\\^$.*+?()[\]{}|]/, "\\$&");
+      source += sexpr.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
     }
   }
   return source;
