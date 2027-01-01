@@ -34,7 +34,7 @@ class Node<T> {
 
   charClassMatcher(): RegExp | null {
     if (this.matcher === undefined) {
-      const guts = this.sexpr?.match(/^:\[(.*?)\]$/)?.[1];
+      const guts = this.sexpr?.match(/^:\[(.*)\]$/s)?.[1];
       this.matcher = guts === undefined ? null : charClassRegExp(guts);
     }
     return this.matcher;
