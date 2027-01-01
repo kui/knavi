@@ -1,50 +1,19 @@
 import { Cache, type CachedFetcher } from "../lib/cache";
 import {
   computedValue,
-  containsComposed,
   getBoundingClientRect,
   traverseComposedParent,
 } from "../dom/elements";
-import {
-  isCheckboxOrRadio,
-  labelsForHiddenControl,
-  labelsOf,
-} from "../dom/labels";
+import { isCheckboxOrRadio, labelsForHiddenControl } from "../dom/labels";
 import { pristine } from "../dom/pristine";
-import { shadowRootOf } from "../dom/shadow-roots";
 import { Timers } from "../lib/metrics";
-import { PointerCrawler } from "./rect-detector-pointer-crawler";
-import type { Scale } from "./rect-detector-pointer-crawler";
+import type { Scale } from "./pointer-crawler";
 import { intersection, offsets } from "../dom/rects";
 import { Clipper } from "./clipper";
+import { HitTester } from "./hit-tester";
 import { getAreaRects, imagesOfArea } from "./image-map";
 
 const MIN_RECT_SIZE_PX = 4;
-
-// WHY: page CSS can make a part inside these pointable (e.g. a slider's thumb, a <use>'s symbol) and script cannot read that part's style.
-const OPAQUE_CONTENT_NAMES = new Set([
-  "audio",
-  "details",
-  "input",
-  "meter",
-  "progress",
-  "select",
-  "slot",
-  "use",
-  "video",
-]);
-
-const POINTABLE_PSEUDO_ELEMENTS = [
-  "::before",
-  "::after",
-  "::backdrop",
-  // WHY: not `::scroll-button(*)`, which reports only one of the buttons.
-  "::scroll-button(up)",
-  "::scroll-button(down)",
-  "::scroll-button(left)",
-  "::scroll-button(right)",
-  "::scroll-marker",
-];
 
 interface VisibleBox {
   /** The element whose box is drawn: the <img> for an <area>. */
@@ -60,9 +29,8 @@ export class RectDetector {
     RectJSON<"element-border", "actual-viewport">[]
   >();
   private readonly boxCache = new Cache<Element, VisibleBox[]>();
-  private readonly ignoresPointerCache = new Cache<Element, boolean>();
-  private readonly pointerCrawler: PointerCrawler;
   private readonly clipper: Clipper;
+  private readonly hitTester: HitTester;
 
   private readonly timers = new Timers("RectDetector");
 
@@ -78,8 +46,8 @@ export class RectDetector {
     >,
     private readonly scale: Scale = { scaleX: 1, scaleY: 1 },
   ) {
-    this.pointerCrawler = new PointerCrawler(scale);
     this.clipper = new Clipper(viewport, clientRectsFetcher, styleFetcher);
+    this.hitTester = new HitTester(styleFetcher, scale);
   }
 
   detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
@@ -185,8 +153,8 @@ export class RectDetector {
 
       timerEnd = this.timers.start("isPointable");
       const isPointable = area
-        ? this.isImagePointable(element, croppedRect)
-        : this.isPointable(element, croppedRect);
+        ? this.hitTester.isImagePointable(element, croppedRect)
+        : this.hitTester.isPointable(element, croppedRect);
       timerEnd();
       return isPointable ? [offsets(croppedRect, this.viewport)] : [];
     });
@@ -199,66 +167,9 @@ export class RectDetector {
     );
   }
 
-  private isPointable(
-    element: Element,
-    rect: RectJSON<"element-border", "layout-viewport">,
-  ) {
-    const labels = labelsOf(element);
-    // WHY: an icon with `pointer-events: none` would otherwise cost a hit test for every sample point.
-    if (labels.length === 0 && this.ignoresPointer(element)) return false;
-    const targets = [element, ...labels];
-    for (const e of this.pointerCrawler.crawl(rect)) {
-      if (targets.some((t) => containsComposed(t, e))) return true;
-    }
-    return false;
-  }
-
-  /** True when `element` and all its content have `pointer-events: none`, as far as script can tell. */
-  private ignoresPointer(element: Element): boolean {
-    return this.ignoresPointerCache.getOr(
-      element,
-      () =>
-        // WHY: not computedValue(), because a child its parent does not render (e.g. one a script added to an <img> that shows its alt text) has no computed value.
-        this.styleFetcher.get(element).get("pointer-events")?.toString() ===
-          "none" &&
-        !OPAQUE_CONTENT_NAMES.has(pristine(element).localName) &&
-        !shadowRootOf(element) &&
-        !this.mayScroll(element) &&
-        POINTABLE_PSEUDO_ELEMENTS.every((pseudo) =>
-          // WHY: "" means that the element cannot have this pseudo-element, or that this Chrome version does not support it.
-          ["none", ""].includes(
-            getComputedStyle(element, pseudo).pointerEvents,
-          ),
-        ) &&
-        [...pristine(element).children].every((child) =>
-          this.ignoresPointer(child),
-        ),
-    );
-  }
-
-  // WHY: script cannot read the style of `::scroll-marker-group` and `::column::scroll-marker`, so ignoresPointer() rules out the elements that can have them.
-  private mayScroll(element: Element): boolean {
-    return (
-      !(element instanceof SVGElement) &&
-      computedValue(this.styleFetcher.get(element), "overflow-x") !== "visible"
-    );
-  }
-
-  private isImagePointable(
-    img: Element,
-    rect: RectJSON<"element-border", "layout-viewport">,
-  ) {
-    for (const e of this.pointerCrawler.crawl(rect)) {
-      // WHY: any area of the image counts, because the sampled points of a thin polygon's bounding box may all hit its neighbours.
-      const hits = e instanceof HTMLAreaElement ? imagesOfArea(e) : [e];
-      if (hits.includes(img)) return true;
-    }
-    return false;
-  }
-
   printMetrics() {
     this.timers.print();
-    this.pointerCrawler.printMetrics();
+    this.hitTester.printMetrics();
   }
 }
 

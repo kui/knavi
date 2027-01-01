@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { partial } from "../support/fakes.js";
 import { itemAt } from "../../src/lib/arrays.js";
-import { PointerCrawler } from "../../src/content-all/rect-detector-pointer-crawler.js";
+import { PointerCrawler } from "../../src/content-all/pointer-crawler.js";
 
 type R = RectJSON<"element-border", "layout-viewport">;
 
