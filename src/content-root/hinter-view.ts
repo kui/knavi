@@ -37,6 +37,12 @@ export class HintView {
     this.activeOverlay = this.root.appendChild(document.createElement("div"));
     this.activeOverlay.id = ACTIVE_OVERLAY_ID;
 
+    // WHY: not in default-style.css, as a saved CSS setting does not get changes to the default.
+    const backdropStyle = document.createElement("style");
+    backdropStyle.textContent = ":host::backdrop { display: none !important; }";
+    this.root.append(backdropStyle);
+
+    // INVARIANT: after the built-in style, so that the CSS setting can override it.
     this.style = this.root.appendChild(document.createElement("style"));
   }
 
