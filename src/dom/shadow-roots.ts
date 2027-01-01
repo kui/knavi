@@ -63,6 +63,10 @@ export function isDocumentOrShadowRoot(
   return "activeElement" in node;
 }
 
+export function isShadowRoot(node: Node): node is ShadowRoot {
+  return isDocumentOrShadowRoot(node) && "host" in node;
+}
+
 export function isElement(target: EventTarget): target is Element {
   return "getAttribute" in target;
 }

@@ -11,8 +11,12 @@ class FakeNode {
   get parentNode(): FakeNode | null {
     return this.parent;
   }
+  getAttribute(): null {
+    return null;
+  }
 }
 class FakeShadowRoot extends FakeNode {
+  readonly activeElement = null;
   readonly host: FakeNode;
   constructor(host: FakeNode) {
     super();
@@ -22,9 +26,8 @@ class FakeShadowRoot extends FakeNode {
 class FakeLabel extends FakeNode {
   control: FakeNode | null = null;
 }
-// WHY: the code checks `instanceof ShadowRoot`, `Element` and `HTMLLabelElement`, which Node.js lacks.
-(globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
-(globalThis as Record<string, unknown>).Element = FakeNode;
+// WHY: the code reads `document` and checks `instanceof HTMLLabelElement`, which Node.js lacks.
+(globalThis as Record<string, unknown>).document = {};
 (globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 
 const { foldTargets } = await import("../../src/content-all/container-fold.js");

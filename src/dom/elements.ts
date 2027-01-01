@@ -1,7 +1,12 @@
 import { map } from "../lib/iters";
 import { isForm, pristine } from "./pristine";
 import { applyTransform, resize } from "./rects";
-import { assignedSlotOf, isElement, shadowRootOf } from "./shadow-roots";
+import {
+  assignedSlotOf,
+  isElement,
+  isShadowRoot,
+  shadowRootOf,
+} from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
 
@@ -112,8 +117,9 @@ export function* traverseComposedParent(
 /** The parent of `element` in the flat tree, as `traverseComposedParent()` walks it. */
 export function composedParent(element: Element): Element | null {
   const parent = flatParent(element);
-  const p = parent instanceof ShadowRoot ? parent.host : parent;
-  return p instanceof Element ? p : null;
+  if (!parent) return null;
+  if (isShadowRoot(parent)) return parent.host;
+  return isElement(parent) ? parent : null;
 }
 
 /**
@@ -130,7 +136,7 @@ export function containsComposed(ancestor: Node, node: Node | null): boolean {
 }
 
 function flatParent(node: Node): Node | null {
-  if (node instanceof ShadowRoot) return node.host;
+  if (isShadowRoot(node)) return node.host;
   const { parentNode } = pristine(node);
   return assignedSlotOf(node, parentNode) ?? parentNode;
 }

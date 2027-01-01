@@ -277,6 +277,22 @@ test.describe("traverseComposedParent", () => {
   });
 });
 
+test("an element at the top of its tree has no composed parent", async ({
+  page,
+}) => {
+  const elements = await loadModule(page, "dom/elements");
+  expect(
+    await elements.evaluate((m) => {
+      const inFragment = document.createElement("a");
+      document.createDocumentFragment().append(inFragment);
+      const detached = document.createElement("a");
+      return [document.documentElement, detached, inFragment].map((e) =>
+        m.composedParent(e),
+      );
+    }),
+  ).toEqual([null, null, null]);
+});
+
 test.describe("an element the page moved here from a same-origin iframe", () => {
   /** Moves `#moved` out of an iframe after the iframe's own code has touched its whole tree. */
   async function moveFromIframe(page: Page, html: string) {
@@ -308,6 +324,13 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
     await moveFromIframe(page, HOST);
     expect(
       await contains(page, element("shadow-button"), element("span")),
+    ).toBe(true);
+  });
+
+  test("still contains what is in its shadow root", async ({ page }) => {
+    await moveFromIframe(page, HOST);
+    expect(
+      await contains(page, element("moved"), element("shadow-button")),
     ).toBe(true);
   });
 

@@ -21,6 +21,7 @@ class FakeNode {
   }
 }
 class FakeShadowRoot extends FakeNode {
+  readonly activeElement = null;
   readonly host: FakeNode;
   constructor(host: FakeNode) {
     super();
@@ -30,8 +31,7 @@ class FakeShadowRoot extends FakeNode {
 class FakeInput extends FakeNode {
   type = "checkbox";
 }
-// WHY: the code checks `instanceof ShadowRoot` and `HTMLInputElement`, which Node.js lacks.
-(globalThis as Record<string, unknown>).ShadowRoot = FakeShadowRoot;
+// WHY: the code checks `instanceof HTMLInputElement`, which Node.js lacks.
 (globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
 
 const { dropDuplicateHints } =

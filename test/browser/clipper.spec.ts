@@ -43,6 +43,9 @@ function link(position = "relative", size = "width: 300px; height: 140px") {
   return `<a id="t" href="#" style="display: block; position: ${position}; left: -50px; top: -20px; ${size}"></a>`;
 }
 
+/** Makes a static link() stick out too. */
+const MARGINS = "margin: -20px 0 0 -50px; width: 400px; height: 200px";
+
 const BOX = "position: absolute; left: 100px; top: 40px";
 const SIZE = "width: 200px; height: 100px";
 
@@ -140,11 +143,43 @@ test.describe("which boxes clip", () => {
       content: box(
         "",
         `<template shadowrootmode="open"><div style="${SIZE}; overflow: hidden"><slot></slot></div></template>
-        ${link(position, "margin: -20px 0 0 -50px; width: 400px; height: 200px")}`,
+        ${link(position, MARGINS)}`,
       ),
       expected: CROPPED,
     })),
   ]);
+});
+
+test.describe("a box that the page moved here from an iframe", () => {
+  for (const { name, content } of [
+    { name: "a static element", content: link("static", MARGINS) },
+    { name: "an absolute element", content: link("absolute") },
+    {
+      name: "a static element in its shadow root",
+      content: `<template shadowrootmode="open">${link("static", MARGINS)}</template>`,
+    },
+  ]) {
+    test(`crops ${name}`, async ({ page }) => {
+      await page.setContent(
+        "<!doctype html><style>body { margin: 0 }</style><iframe></iframe>",
+      );
+      await page.evaluate(
+        (html) => {
+          const inner = document.querySelector("iframe")?.contentDocument;
+          inner?.body.setHTMLUnsafe(html);
+          const moved = inner?.body.firstElementChild;
+          if (!moved) throw new Error("No box in the iframe");
+          const { shadowRoot } = moved;
+          document.body.prepend(moved);
+          // WHY: the test checks nothing if the box got this frame's classes after all.
+          if (moved instanceof Element || shadowRoot instanceof ShadowRoot)
+            throw new Error("The box belongs to this frame's realm");
+        },
+        box("overflow: hidden", content),
+      );
+      expect(await crop(page)).toEqual(CROPPED);
+    });
+  }
 });
 
 test.describe("nothing is left", () => {
