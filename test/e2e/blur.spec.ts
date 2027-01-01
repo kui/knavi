@@ -211,6 +211,10 @@ test.describe("blur", () => {
       style: "body { contain: paint; margin: 30px }",
     },
     { name: "a right-to-left page", style: "html { direction: rtl }" },
+    {
+      name: "styles for [popover]",
+      style: "[popover] { transform: translate(-50%, -50%); min-width: 500px }",
+    },
   ]) {
     test(`root frame: the effect is drawn over the input on a scrolled page with ${name} (#379)`, async ({
       page,
@@ -301,6 +305,43 @@ test.describe("blur", () => {
 
     await expect(input).not.toBeFocused({ timeout: 3_000 });
     await expect(page.locator("#page-popover")).toBeVisible();
+  });
+
+  test("root frame: a click goes through the effect and leaves the page's popover open", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    await page.evaluate(() => {
+      const popover = document.createElement("div");
+      popover.id = "page-popover";
+      popover.popover = "auto";
+      popover.append(document.createElement("input"));
+      document.body.append(popover);
+      popover.showPopover();
+    });
+    const input = page.locator("#page-popover input");
+    await input.focus();
+    const { x, y, width, height } = await boxOf(page, "#page-popover input");
+    // WHY: pausing the animation keeps the overlay while the click is made.
+    const added = page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          new MutationObserver(([record]) => {
+            const overlay = record?.addedNodes[0];
+            if (!(overlay instanceof HTMLDivElement)) return;
+            for (const a of overlay.getAnimations()) a.pause();
+            resolve();
+          }).observe(document.body, { childList: true });
+        }),
+    );
+    await page.keyboard.press("Escape");
+    await added;
+
+    // WHY: locator.click() would wait for an overlay that takes clicks to go away.
+    await page.mouse.click(x + width / 2, y + height / 2);
+
+    await expect(page.locator("#page-popover")).toBeVisible();
+    await expect(input).toBeFocused();
   });
 
   for (const mode of ["open", "closed"] as const) {

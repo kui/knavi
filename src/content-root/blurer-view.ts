@@ -1,4 +1,4 @@
-import { Z_INDEX_OFFSET, applyRect, applyStyle } from "../dom/elements";
+import { applyRect, applyStyle } from "../dom/elements";
 import { cancelZoom } from "./cancel-zoom";
 
 const ANIMATION_DURATION_MS = 400;
@@ -16,16 +16,12 @@ export default class BlurView {
     style.textContent = ":host::backdrop { display: none !important; }";
     this.overlay.attachShadow({ mode: "open" }).append(style);
     applyStyle(this.overlay, {
+      // WHY: undoes the popover's default styles and the page's ones for it; it must come first.
+      all: "initial",
       position: "fixed",
-      // WHY: the popover's default `inset: 0` would win over `top` or `left` in some writing modes.
-      inset: "auto",
       display: "block",
-      background: "transparent",
-      border: "none",
-      outline: "none",
-      padding: "0",
-      margin: "0",
-      zIndex: Z_INDEX_OFFSET.toString(),
+      // WHY: in the top layer, it would take clicks and so close the page's popovers.
+      pointerEvents: "none",
     });
   }
 
