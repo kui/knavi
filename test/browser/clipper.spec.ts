@@ -135,6 +135,15 @@ test.describe("which boxes clip", () => {
       ),
       expected: CROPPED,
     },
+    ...["static", "relative"].map((position) => ({
+      name: `a box around the slot of a ${position} element does`,
+      content: box(
+        "",
+        `<template shadowrootmode="open"><div style="${SIZE}; overflow: hidden"><slot></slot></div></template>
+        ${link(position, "margin: -20px 0 0 -50px; width: 400px; height: 200px")}`,
+      ),
+      expected: CROPPED,
+    })),
   ]);
 });
 
