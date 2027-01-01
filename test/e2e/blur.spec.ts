@@ -12,6 +12,7 @@ import {
 declare global {
   interface Window {
     shadowInputs: Record<"open" | "closed", HTMLInputElement>;
+    pausedEffects: { overlay: HTMLDivElement; animations: Animation[] }[];
   }
 }
 
@@ -342,6 +343,54 @@ test.describe("blur", () => {
 
     await expect(page.locator("#page-popover")).toBeVisible();
     await expect(input).toBeFocused();
+  });
+
+  test("root frame: an effect stays until its own animation ends, whatever happens to an earlier one (#397)", async ({
+    page,
+  }) => {
+    await gotoTest(page, "input.html");
+    // WHY: paused animations end only when the test finishes them, so no timing is involved.
+    await page.evaluate(() => {
+      window.pausedEffects = [];
+      new MutationObserver((records) => {
+        for (const overlay of records.flatMap((r) => [...r.addedNodes])) {
+          if (!(overlay instanceof HTMLDivElement)) continue;
+          const animations = overlay.getAnimations();
+          for (const a of animations) a.pause();
+          window.pausedEffects.push({ overlay, animations });
+        }
+      }).observe(document.body, { childList: true });
+    });
+    const effects = () => page.evaluate(() => window.pausedEffects.length);
+    // WHY: knavi listens first, so once this listener is called, knavi's has run too.
+    const finish = (which: "earlier" | "latest") =>
+      page.evaluate(async (w) => {
+        const effect = window.pausedEffects.at(-1);
+        if (!effect) throw new Error("No effect was shown");
+        const { overlay, animations } = effect;
+        const chosen =
+          w === "latest" ? animations.slice(-1) : animations.slice(0, -1);
+        await Promise.all(
+          chosen.map(
+            (a) =>
+              new Promise((resolve) => {
+                a.addEventListener("finish", resolve);
+                a.finish();
+              }),
+          ),
+        );
+        return overlay.isConnected;
+      }, which);
+
+    await page.locator("input[type=text]").focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(effects).toBe(1);
+    await page.locator("input[type=email]").focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(effects).toBe(2);
+
+    expect(await finish("earlier")).toBe(true);
+    expect(await finish("latest")).toBe(false);
   });
 
   for (const mode of ["open", "closed"] as const) {

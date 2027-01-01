@@ -5,6 +5,7 @@ const ANIMATION_DURATION_MS = 400;
 
 export default class BlurView {
   private overlay: HTMLDivElement;
+  private latestAnimation: Animation | null = null;
 
   constructor() {
     this.overlay = document.createElement("div");
@@ -58,6 +59,10 @@ export default class BlurView {
         duration: ANIMATION_DURATION_MS,
       },
     );
-    animation.addEventListener("finish", () => this.remove());
+    this.latestAnimation = animation;
+    // WHY: an earlier animation outlives the overlay's removal and can finish during a later effect.
+    animation.addEventListener("finish", () => {
+      if (this.latestAnimation === animation) this.remove();
+    });
   }
 }
