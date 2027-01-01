@@ -1,6 +1,3 @@
-const BACKDROP_RULE =
-  ":host::backdrop { background-color: transparent !important; }";
-
 const CYCLE_BADGE_RULES = `.hint::before {
   content: "⟳ " attr(data-cycle-key) " " attr(data-cycle-index) "/" attr(data-cycle-total);
   text-transform: none;
@@ -37,24 +34,9 @@ interface MigrationSettings {
   backfillDefaults(): Promise<void>;
 }
 
-export function isOlderThan400(version: string): boolean {
-  const [major = NaN] = version.split(".").map(Number);
-  return major < 4;
-}
-
 export function isOlderThan420(version: string): boolean {
   const [major = NaN, minor = NaN] = version.split(".").map(Number);
   return major < 4 || (major === 4 && minor < 2);
-}
-
-export async function migrate400(storage: StorageHandle) {
-  const css = await storage.getSingle("css");
-  if (css === undefined || css === null || css.includes(":host::backdrop"))
-    return;
-  const comment =
-    "/* Added automatically on migration to v4.0.0. You can remove this if not needed. */";
-  await storage.setSingle("css", comment + "\n" + BACKDROP_RULE + "\n\n" + css);
-  console.debug("[knavi] migration 4.0.0: prepended backdrop rule to css");
 }
 
 export async function migrate420(storage: StorageHandle) {
@@ -101,6 +83,5 @@ async function handleUpdate(
 ) {
   await settings.backfillDefaults();
   const storage = await settings.getStorage();
-  if (isOlderThan400(previousVersion)) await migrate400(storage);
   if (isOlderThan420(previousVersion)) await migrate420(storage);
 }

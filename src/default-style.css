@@ -1,7 +1,3 @@
-:host::backdrop {
-  background-color: transparent !important;
-}
-
 #overlay {
   background-color: #999;
   transition-property: left, top, width, height;
