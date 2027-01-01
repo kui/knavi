@@ -90,6 +90,7 @@ export class RectDetector {
   );
   private readonly pointerCrawler: PointerCrawler;
   private bodyClipsItself: boolean | undefined;
+  private rootClipsItself: boolean | undefined;
 
   private readonly timers = new Timers("RectDetector");
 
@@ -222,8 +223,7 @@ export class RectDetector {
     element: Element,
     rect: RectJSON<"element-border", "layout-viewport">,
   ): RectJSON<"element-border", "layout-viewport"> | null {
-    if (element === document.body || element === document.documentElement)
-      return rect;
+    if (element === document.documentElement) return rect;
 
     const elementPosition = computedValue(
       this.styleFetcher.get(element),
@@ -252,6 +252,13 @@ export class RectDetector {
       // WHY: otherwise the viewport takes over the overflow of <body>.
       this.bodyClipsItself ??= this.keepsBodyOverflow(parent);
       if (!this.bodyClipsItself) return rect;
+    }
+    if (parent === document.documentElement) {
+      // WHY: the viewport takes over the overflow of <html>, but not its paint containment.
+      this.rootClipsItself ??= hasPaintContainment(
+        this.styleFetcher.get(parent),
+      );
+      if (!this.rootClipsItself) return rect;
     }
 
     const clipAxes = this.clipAxesOf(parent);
@@ -353,6 +360,8 @@ export class RectDetector {
     element: HTMLElement,
   ): RectJSON<"element-padding", "element-border"> {
     const padding = paddingRectOf(element);
+    // WHY: Chromium ignores overflow-clip-margin on the root element.
+    if (element === document.documentElement) return padding;
     const style = this.styleFetcher.get(element);
     const overflows = [
       computedValue(style, "overflow-x"),
@@ -468,9 +477,12 @@ function paddingRectOf(
   element: HTMLElement,
 ): RectJSON<"element-padding", "element-border"> {
   const padding = getPaddingRectFromBorderArea(pristine(element));
-  if (element !== document.body || document.compatMode !== "BackCompat")
-    return padding;
-  // WHY: in quirks mode the clientWidth and clientHeight of <body> are those of the viewport.
+  const viewportElement =
+    document.compatMode === "BackCompat"
+      ? document.body
+      : document.documentElement;
+  if (element !== viewportElement) return padding;
+  // WHY: the clientWidth and clientHeight of this element are those of the viewport.
   const { borderRightWidth, borderBottomWidth } = getComputedStyle(element);
   const { offsetWidth, offsetHeight } = pristine(element);
   return {

@@ -1108,6 +1108,161 @@ test.describe("clipping by <body>", () => {
   }
 });
 
+test.describe("clipping by <html>", () => {
+  const link = (style: string) =>
+    `<a href="#" style="${style}; display: block; left: -50px; top: 40px; width: 120px; height: 30px"></a>`;
+  const ABSOLUTE = link("position: absolute");
+  const CROPPED = { x: 100, y: 100, width: 70, height: 30 };
+
+  /** `content` sticks out of an <html> whose border box starts at (100, 60). */
+  async function show(
+    page: Page,
+    {
+      html,
+      content = ABSOLUTE,
+      doctype = "<!doctype html>",
+    }: { html: string; content?: string; doctype?: string },
+  ): Promise<void> {
+    await page.setContent(
+      `${doctype}<style>html { margin: 60px 0 0 100px; width: 300px; height: 200px; ${html} } body { margin: 0 }</style><body>${content}</body>`,
+    );
+  }
+
+  for (const { name, html, content } of [
+    ...[
+      "contain: paint",
+      "contain: content",
+      "contain: strict",
+      "content-visibility: auto",
+      "contain: paint; overflow: hidden",
+      "contain: paint; overflow-x: clip",
+    ].map((style) => ({
+      name: `an absolute link with ${style}`,
+      html: style,
+      content: ABSOLUTE,
+    })),
+    ...["relative", "fixed"].map((position) => ({
+      name: `a ${position} link`,
+      html: "contain: paint",
+      content: link(`position: ${position}`),
+    })),
+    {
+      name: "an absolute link in a relative <body>",
+      html: "contain: paint",
+      content: `<style>body { position: relative }</style>${ABSOLUTE}`,
+    },
+    {
+      name: "a link in an absolute <body>",
+      html: "contain: paint",
+      content: `<style>body { position: absolute }</style>${ABSOLUTE}`,
+    },
+  ]) {
+    test(`crops ${name}`, async ({ page }) => {
+      await show(page, { html, content });
+      // WHY: Chromium starts to hit-test the content of `content-visibility: auto` a few frames after it is added.
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.elementFromPoint(110, 110)?.localName),
+        )
+        .toBe("a");
+      expect(await detect(page, "a")).toEqual([near(CROPPED)]);
+    });
+  }
+
+  for (const html of [
+    "overflow: hidden",
+    "overflow: clip",
+    "overflow: hidden; transform: scale(1)",
+    "overflow: hidden; position: relative",
+    "contain: layout",
+    "will-change: contain",
+  ]) {
+    for (const position of ["absolute", "relative", "fixed"]) {
+      test(`does not crop a link that is ${position} with ${html}`, async ({
+        page,
+      }) => {
+        await show(page, {
+          html,
+          content: link(`position: ${position}`).replace("-50px", "350px"),
+        });
+        await expectWholeBox(page, "a");
+      });
+    }
+  }
+
+  for (const { name, tag, attrs } of [
+    { name: "a modal dialog", tag: "dialog", attrs: "" },
+    { name: "a popover", tag: "div", attrs: "popover" },
+  ]) {
+    for (const position of ["absolute", "fixed"]) {
+      test(`does not crop ${name} that is ${position}`, async ({ page }) => {
+        await show(page, {
+          html: "contain: paint",
+          content: `<${tag} id="t" ${attrs} style="position: ${position}; inset: auto; left: 50px; top: 40px; margin: 0">text</${tag}>`,
+        });
+        await page.locator("#t").evaluate((e: HTMLElement) => {
+          if (e instanceof HTMLDialogElement) e.showModal();
+          else e.showPopover();
+        });
+        await expectWholeBox(page, "#t");
+      });
+    }
+  }
+
+  for (const { mode, doctype } of [
+    { mode: "standards", doctype: "<!doctype html>" },
+    { mode: "quirks", doctype: "" },
+  ]) {
+    const FILLING =
+      '<a href="#" style="position: absolute; left: -100px; top: -100px; width: 900px; height: 900px"></a>';
+
+    for (const { name, html, expected } of [
+      {
+        name: "the padding edge of a border",
+        html: "border: solid; border-width: 10px 20px 30px 40px; padding: 5px",
+        expected: { x: 140, y: 70, width: 310, height: 210 },
+      },
+      {
+        name: "the padding edge whatever the overflow-clip-margin",
+        html: "overflow-clip-margin: content-box 10px; padding: 5px",
+        expected: { x: 100, y: 60, width: 310, height: 210 },
+      },
+      {
+        name: "its drawn size when scaled",
+        html: "transform: scale(0.5); transform-origin: 0 0",
+        expected: { x: 100, y: 60, width: 150, height: 100 },
+      },
+    ]) {
+      test(`crops at ${name} in ${mode} mode`, async ({ page }) => {
+        await show(page, {
+          doctype,
+          html: `contain: paint; ${html}`,
+          content: FILLING,
+        });
+        expect(await detect(page, "a")).toEqual([near(expected)]);
+      });
+    }
+
+    for (const position of ["absolute", "fixed"]) {
+      test(`crops a link that is ${position} at the scrolled <html> in ${mode} mode`, async ({
+        page,
+      }) => {
+        await show(page, {
+          doctype,
+          html: "contain: paint; width: 3000px; height: 3000px",
+          content: link(`position: ${position}`),
+        });
+        await page.evaluate(() => {
+          scrollTo(50, 30);
+        });
+        expect(await detect(page, "a")).toEqual([
+          near({ x: 50, y: 70, width: 70, height: 30 }),
+        ]);
+      });
+    }
+  }
+});
+
 test("a sticky element sticking out of its overflow: hidden parent is cropped", async ({
   page,
 }) => {
