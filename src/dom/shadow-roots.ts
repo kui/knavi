@@ -63,8 +63,19 @@ export function isDocumentOrShadowRoot(
   return "activeElement" in node;
 }
 
+export function isShadowRoot(
+  node: Node & { [Symbol.toStringTag]?: string },
+): node is ShadowRoot {
+  // WHY: a form can have controls named after any member, such as `host`.
+  return node[Symbol.toStringTag] === "ShadowRoot";
+}
+
 export function isElement(target: EventTarget): target is Element {
   return "getAttribute" in target;
+}
+
+export function isHtmlElement(element: Element): element is HTMLElement {
+  return "offsetWidth" in element;
 }
 
 function isSlottable(node: Node): node is Node & Slottable {

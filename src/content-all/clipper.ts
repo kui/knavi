@@ -4,9 +4,14 @@ import {
   fixedContainerOf,
 } from "../dom/containing-blocks";
 import { hasContainment, hasPaintContainment } from "../dom/containment";
-import { computedValue, getPaddingRectFromBorderArea } from "../dom/elements";
+import {
+  composedParent,
+  computedValue,
+  getPaddingRectFromBorderArea,
+} from "../dom/elements";
 import { pristine } from "../dom/pristine";
 import { boundRects, intersection, resize } from "../dom/rects";
+import { isHtmlElement } from "../dom/shadow-roots";
 import { Cache, CachedFetcher } from "../lib/cache";
 
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;
@@ -23,6 +28,7 @@ export class Clipper {
     Element,
     RectJSON<"element-padding", "layout-viewport"> | null
   >();
+  private readonly composedParents = new CachedFetcher(composedParent);
   private readonly fixedContainers = new CachedFetcher(
     (e: Element): Element | null =>
       fixedContainerOf(e, this.styleFetcher, this.fixedContainers),
@@ -58,24 +64,14 @@ export class Clipper {
       "position",
     );
     let parent: Element | null;
-    if (elementPosition === "fixed" || elementPosition === "absolute") {
-      const containers =
-        elementPosition === "fixed"
-          ? this.fixedContainers
-          : this.absoluteContainers;
-      parent = containers.get(element);
-      if (!parent) return rect;
+    if (elementPosition === "fixed") {
+      parent = this.fixedContainers.get(element);
+    } else if (elementPosition === "absolute") {
+      parent = this.absoluteContainers.get(element);
     } else {
-      const { parentNode } = pristine(element);
-      parent =
-        parentNode instanceof ShadowRoot
-          ? parentNode.host
-          : pristine(element).parentElement;
-      if (!parent) {
-        console.warn("No parent element", element);
-        return null;
-      }
+      parent = this.composedParents.get(element);
     }
+    if (!parent) return rect;
     if (parent === document.body) {
       // WHY: otherwise the viewport takes over the overflow of <body>.
       this.bodyClipsItself ??= this.keepsBodyOverflow(parent);
@@ -114,7 +110,7 @@ export class Clipper {
     const x = paint || computedValue(style, "overflow-x") !== "visible";
     const y = paint || computedValue(style, "overflow-y") !== "visible";
     if (!x && !y) return null;
-    if (!(element instanceof HTMLElement)) return { x, y };
+    if (!isHtmlElement(element)) return { x, y };
     const display = computedValue(style, "display");
     // WHY: an inline HTML element has client sizes of 0, so cropping by it would drop every hint inside it although it does not clip. Inline <svg> is not an HTMLElement and does clip.
     if (display === "inline" || display === "contents") return null;
@@ -148,8 +144,7 @@ export class Clipper {
     const rects = this.clientRectsFetcher.get(element);
     if (rects.length === 0) return null;
     const border = boundRects(...rects);
-    if (!(element instanceof HTMLElement))
-      return { ...border, type: "element-padding" };
+    if (!isHtmlElement(element)) return { ...border, type: "element-padding" };
     const { offsetWidth, offsetHeight } = pristine(element);
     if ((clipAxes.x && offsetWidth === 0) || (clipAxes.y && offsetHeight === 0))
       return null;

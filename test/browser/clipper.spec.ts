@@ -43,6 +43,9 @@ function link(position = "relative", size = "width: 300px; height: 140px") {
   return `<a id="t" href="#" style="display: block; position: ${position}; left: -50px; top: -20px; ${size}"></a>`;
 }
 
+/** Makes a static link() stick out too. */
+const MARGINS = "margin: -20px 0 0 -50px; width: 400px; height: 200px";
+
 const BOX = "position: absolute; left: 100px; top: 40px";
 const SIZE = "width: 200px; height: 100px";
 
@@ -135,7 +138,90 @@ test.describe("which boxes clip", () => {
       ),
       expected: CROPPED,
     },
+    ...["static", "relative"].map((position) => ({
+      name: `a box around the slot of a ${position} element does`,
+      content: box(
+        "",
+        `<template shadowrootmode="open"><div style="${SIZE}; overflow: hidden"><slot></slot></div></template>
+        ${link(position, MARGINS)}`,
+      ),
+      expected: CROPPED,
+    })),
   ]);
+});
+
+test.describe("a box that the page moved here from an iframe", () => {
+  for (const { name, content, expected } of [
+    {
+      name: "crops a static element",
+      content: box("overflow: hidden", link("static", MARGINS)),
+      expected: CROPPED,
+    },
+    {
+      name: "crops an absolute element",
+      content: box("overflow: hidden", link("absolute")),
+      expected: CROPPED,
+    },
+    {
+      name: "crops a static element in its shadow root",
+      content: box(
+        "overflow: hidden",
+        `<template shadowrootmode="open">${link("static", MARGINS)}</template>`,
+      ),
+      expected: CROPPED,
+    },
+    {
+      name: "crops inside its border",
+      content: box(
+        "overflow: hidden; border: solid; border-width: 1px 2px 3px 4px",
+        link("absolute", "width: 600px; height: 400px"),
+      ),
+      expected: { x: 104, y: 41, width: 200, height: 100 },
+    },
+    {
+      name: "does not crop by its slot with overflow: hidden",
+      content: box(
+        "",
+        `<template shadowrootmode="open"><slot style="overflow: hidden"></slot></template>${link()}`,
+      ),
+      expected: WHOLE,
+    },
+    ...["contents", "inline"].map((display) => ({
+      name: `does not crop by its <span> with overflow: hidden and display: ${display}`,
+      content: box(
+        "",
+        `<span style="display: ${display}; overflow: hidden">${link()}</span>`,
+      ),
+      expected: WHOLE,
+    })),
+  ]) {
+    test(name, async ({ page }) => {
+      await page.setContent(
+        "<!doctype html><style>body { margin: 0 }</style><iframe></iframe>",
+      );
+      await page.evaluate((html) => {
+        const inner = document.querySelector("iframe")?.contentDocument;
+        inner?.body.setHTMLUnsafe(html);
+        const moved = inner?.body.firstElementChild;
+        if (!moved) throw new Error("No box in the iframe");
+        const { shadowRoot } = moved;
+        const tree = [
+          moved,
+          ...moved.querySelectorAll("*"),
+          ...(shadowRoot
+            ? [shadowRoot, ...shadowRoot.querySelectorAll("*")]
+            : []),
+        ];
+        // WHY: a node that nothing refers to can get this frame's classes later.
+        Object.assign(window, { tree });
+        document.body.prepend(moved);
+        // WHY: the test checks nothing if the tree got this frame's classes after all.
+        if (tree.some((n) => n instanceof Node))
+          throw new Error("The tree belongs to this frame's realm");
+      }, content);
+      expect(await crop(page)).toEqual(expected);
+    });
+  }
 });
 
 test.describe("nothing is left", () => {
@@ -254,6 +340,14 @@ test.describe("the clip edge", () => {
       ),
       expected,
     })),
+    {
+      name: "is moved by overflow-clip-margin: content-box with a percentage padding",
+      content: box(
+        "",
+        `<div style="overflow: clip; overflow-clip-margin: content-box; height: 60px; padding: 5% 10% 15% 20%">${link("relative", "width: 600px; height: 400px")}</div>`,
+      ),
+      expected: { x: 140, y: 50, width: 140, height: 60 },
+    },
     ...[
       { style: "contain: paint", isMoved: true },
       { style: "contain: paint; overflow-x: clip", isMoved: true },
