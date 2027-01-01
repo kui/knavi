@@ -75,14 +75,8 @@ async function init() {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const tabId = tab?.id;
-  let url: URL;
-  try {
-    url = new URL(tab?.url ?? tab?.pendingUrl ?? "");
-  } catch {
-    showInvalidPage(ui);
-    return;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
+  const url = URL.parse(tab?.url ?? tab?.pendingUrl ?? "");
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) {
     showInvalidPage(ui);
     return;
   }
