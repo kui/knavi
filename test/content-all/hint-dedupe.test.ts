@@ -21,7 +21,7 @@ class FakeNode {
   }
 }
 class FakeShadowRoot extends FakeNode {
-  readonly activeElement = null;
+  readonly [Symbol.toStringTag] = "ShadowRoot";
   readonly host: FakeNode;
   constructor(host: FakeNode) {
     super();

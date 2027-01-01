@@ -413,6 +413,13 @@ test.describe("hinting an element of a link in a rich text editor", () => {
 });
 
 test.describe("a form with a control named after a DOM property", () => {
+  test("is not taken for a shadow root", async ({ page }) => {
+    await page.setContent(
+      '<form><input name="host"><input name="activeElement"><a id="t" href="#">x</a></form>',
+    );
+    expect(await parents(page, "t")).toEqual(["form", "body", "html"]);
+  });
+
   /** Forms that detection reads in different ways, each with a control named `NAME`. */
   const FORMS = (() => {
     const control =
