@@ -208,12 +208,10 @@ HANDLERS.push({
   async handle(target: HTMLSelectElement) {
     target.focus();
     await nextAnimationFrame();
-    if ("showPicker" in target && typeof target.showPicker === "function") {
-      try {
-        target.showPicker();
-      } catch {
-        // WHY: NotAllowedError when the frame lacks user activation; focus is enough.
-      }
+    try {
+      target.showPicker();
+    } catch {
+      // WHY: NotAllowedError when the frame lacks user activation; focus is enough.
     }
   },
 });

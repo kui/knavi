@@ -174,3 +174,29 @@ test.describe("the action on a form with a control named after a method", () => 
     );
   });
 });
+
+test("the action on a select focuses it and opens its picker", async ({
+  page,
+}) => {
+  await page.setContent("<!doctype html><select><option>a</option></select>");
+  const modules = {
+    actions: await loadModule(page, "content-all/action-handlers"),
+    cache: await loadModule(page, "lib/cache"),
+    elements: await loadModule(page, "dom/elements"),
+  };
+  const select = page.locator("select");
+  await select.evaluate(async (target, m) => {
+    const styles = new m.cache.CachedFetcher(m.elements.computedStyleMapOf);
+    await new m.actions.ActionFinder([], styles).find(target)?.handle({
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+    });
+  }, modules);
+
+  await expect(select).toBeFocused();
+  await expect
+    .poll(() => select.evaluate((e) => e.matches(":open")))
+    .toBe(true);
+});
