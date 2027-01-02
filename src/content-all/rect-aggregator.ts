@@ -51,6 +51,7 @@ interface AggregationContext {
 
 export class RectAggregatorContentAll {
   private elements: ElementProfile[] = [];
+  private latestSessionId: SessionId = 0;
 
   constructor(private readonly framePath: FramePath) {}
 
@@ -81,9 +82,13 @@ export class RectAggregatorContentAll {
       styleFetcher: new CachedFetcher((e: Element) => computedStyleMapOf(e)),
     };
 
+    this.latestSessionId = Math.max(this.latestSessionId, sessionId);
     console.time("aggregateRects");
-    this.elements = await this.aggregateRects(context);
+    const elements = await this.aggregateRects(context);
     console.timeEnd("aggregateRects");
+    // WHY: an overlapping older session can finish last, and a hint's index only fits the elements of its own session.
+    if (sessionId < this.latestSessionId) return;
+    this.elements = elements;
     console.debug("Aggrigate rects", this.elements);
 
     await sendToRuntime("ResponseRectsFragment", {
