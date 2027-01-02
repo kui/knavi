@@ -59,17 +59,18 @@ export class Clipper {
   ): RectJSON<"element-border", "layout-viewport"> | null {
     if (element === document.documentElement) return rect;
 
-    const elementPosition = computedValue(
-      this.styleFetcher.get(element),
-      "position",
-    );
+    const style = this.styleFetcher.get(element);
+    const position = computedValue(style, "position");
+    const isOutOfFlow =
+      (position === "absolute" || position === "fixed") &&
+      computedValue(style, "display") !== "contents";
     let parent: Element | null;
-    if (elementPosition === "fixed") {
-      parent = this.fixedContainers.get(element);
-    } else if (elementPosition === "absolute") {
-      parent = this.absoluteContainers.get(element);
-    } else {
+    if (!isOutOfFlow) {
       parent = this.composedParents.get(element);
+    } else if (position === "fixed") {
+      parent = this.fixedContainers.get(element);
+    } else {
+      parent = this.absoluteContainers.get(element);
     }
     if (!parent) return rect;
     if (parent === document.body) {

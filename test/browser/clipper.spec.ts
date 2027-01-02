@@ -292,6 +292,32 @@ test.describe("containing blocks", () => {
       ),
       expected: CROPPED,
     },
+    ...["absolute", "fixed"].flatMap((position) => [
+      {
+        name: `a static box crops through a display: contents element with position: ${position}`,
+        content: box(
+          "",
+          `<div style="${SIZE}; overflow: hidden"><span style="display: contents; position: ${position}">${link("static", MARGINS)}</span></div>`,
+        ),
+        expected: CROPPED,
+      },
+      {
+        name: `a static shadow host crops through a slot with position: ${position}`,
+        content: box(
+          "",
+          `<div style="${SIZE}; overflow: hidden"><template shadowrootmode="open"><slot style="position: ${position}"></slot></template>${link("static", MARGINS)}</div>`,
+        ),
+        expected: CROPPED,
+      },
+      {
+        name: `a static box between does not crop static content of an element with position: ${position}`,
+        content: box(
+          "overflow: hidden; transform: scale(1)",
+          `<div style="${LEFT_OUT}"><div style="position: ${position}">${link("static", MARGINS)}</div></div>`,
+        ),
+        expected: CROPPED,
+      },
+    ]),
     ...["absolute", "fixed"].map((position) => ({
       name: `an ${position} element that only the viewport contains is whole`,
       content: `<div style="${LEFT_OUT}">${link(position)}</div>`,
