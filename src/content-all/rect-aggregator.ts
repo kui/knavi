@@ -19,6 +19,7 @@ import {
   reverse,
   unapplyTransform,
 } from "../dom/rects";
+import { zip } from "../lib/iters";
 import settingsClient from "../lib/settings-client";
 import { printError } from "../lib/errors";
 import type { FramePath } from "./frame-path";
@@ -50,6 +51,7 @@ interface AggregationContext {
 
 export class RectAggregatorContentAll {
   private elements: ElementProfile[] = [];
+  private latestSessionId: SessionId = 0;
 
   constructor(private readonly framePath: FramePath) {}
 
@@ -80,9 +82,13 @@ export class RectAggregatorContentAll {
       styleFetcher: new CachedFetcher((e: Element) => computedStyleMapOf(e)),
     };
 
+    this.latestSessionId = Math.max(this.latestSessionId, sessionId);
     console.time("aggregateRects");
-    this.elements = await this.aggregateRects(context);
+    const elements = await this.aggregateRects(context);
     console.timeEnd("aggregateRects");
+    // WHY: an overlapping older session can finish last, and a hint's index only fits the elements of its own session.
+    if (sessionId < this.latestSessionId) return;
+    this.elements = elements;
     console.debug("Aggrigate rects", this.elements);
 
     await sendToRuntime("ResponseRectsFragment", {
@@ -119,8 +125,8 @@ export class RectAggregatorContentAll {
       frameTransform,
     );
     const timers = new Timers("aggregateRects");
-    const elementProfiles = listAll()
-      .flatMap((element, index): ElementProfile[] => {
+    const candidates = listAll()
+      .flatMap((element, index) => {
         // WHY: hit-testing is the costly part of detection, and most visible elements have no action.
         let timerEnd = timers.start("mayDetect");
         const mayDetect = detector.mayDetect(element);
@@ -130,13 +136,19 @@ export class RectAggregatorContentAll {
         timerEnd = timers.start("findAction");
         const action = actionFinder.find(element);
         timerEnd();
-        if (!action) return [];
+        return action ? [{ index, element, action }] : [];
+      })
+      .toArray();
 
-        timerEnd = timers.start("detect");
-        const rects = detector.detect(element);
-        timerEnd();
+    const timerEnd = timers.start("detectAll");
+    const detected = await detector.detectAll(
+      candidates.map(({ element }) => element),
+    );
+    timerEnd();
+
+    const elementProfiles = zip(candidates, detected)
+      .flatMap(([{ index, element, action }, rects]): ElementProfile[] => {
         if (rects.length === 0) return [];
-
         return [
           {
             id: { index, frameId },

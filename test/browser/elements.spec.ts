@@ -466,8 +466,8 @@ test.describe("a form with a control named after a DOM property", () => {
       dedupe: await loadModule(page, "content-all/hint-dedupe"),
     };
     return page.evaluate(
-      ({ m, forms, allNames }) => {
-        const hintsNow = () => {
+      async ({ m, forms, allNames }) => {
+        const hintsNow = async () => {
           const styles = new m.cache.CachedFetcher(
             m.elements.computedStyleMapOf,
           );
@@ -485,12 +485,14 @@ test.describe("a form with a control named after a DOM property", () => {
           );
           const finder = new m.actions.ActionFinder(["b"], styles);
           const all = [...m.elements.listAll()];
-          const found = all.flatMap((e) => {
-            if (!detector.mayDetect(e)) return [];
+          const candidates = all.filter((e) => detector.mayDetect(e));
+          const detected = await detector.detectAll(candidates);
+          const found = candidates.flatMap((e, i) => {
             const action = finder.find(e);
-            const rects = detector
-              .detect(e)
-              .map((r) => ({ ...r, origin: "root-viewport" as const }));
+            const rects = (detected[i] ?? []).map((r) => ({
+              ...r,
+              origin: "root-viewport" as const,
+            }));
             return action && rects.length > 0
               ? [{ element: e, rects, ...action }]
               : [];
@@ -505,14 +507,16 @@ test.describe("a form with a control named after a DOM property", () => {
             rects: c.rects,
           }));
         };
-        return allNames.map((name) => {
+        const results = [];
+        for (const name of allNames) {
           document.body.setHTMLUnsafe(forms.replaceAll("NAME", name));
           try {
-            return { name, hints: hintsNow() };
+            results.push({ name, hints: await hintsNow() });
           } catch (e) {
-            return { name, error: String(e) };
+            results.push({ name, error: String(e) });
           }
-        });
+        }
+        return results;
       },
       { m: modules, forms: FORMS, allNames: names },
     );

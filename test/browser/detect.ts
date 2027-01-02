@@ -25,7 +25,7 @@ export async function detect(
     cache: await loadModule(page, "lib/cache"),
   };
   return page.locator(selector).evaluate(
-    (element, { rectDetector, elements, cache, area, drawnAt }) => {
+    async (element, { rectDetector, elements, cache, area, drawnAt }) => {
       const detector = new rectDetector.RectDetector(
         {
           type: "actual-viewport",
@@ -36,9 +36,8 @@ export async function detect(
         new cache.CachedFetcher(elements.computedStyleMapOf),
         drawnAt,
       );
-      return detector
-        .detect(element)
-        .map(({ x, y, width, height }) => ({ x, y, width, height }));
+      const [rects = []] = await detector.detectAll([element]);
+      return rects.map(({ x, y, width, height }) => ({ x, y, width, height }));
     },
     { ...modules, area: viewport, drawnAt: scale },
   );

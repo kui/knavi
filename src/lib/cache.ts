@@ -10,6 +10,10 @@ export class Cache<Key, Value> {
     this.c.set(k, { value });
     return value;
   }
+
+  clear(): void {
+    this.c.clear();
+  }
 }
 
 export class CachedFetcher<Key, Value> {
@@ -19,5 +23,9 @@ export class CachedFetcher<Key, Value> {
 
   get(k: Key): Value {
     return this.c.getOr(k, this.fallback);
+  }
+
+  clear(): void {
+    this.c.clear();
   }
 }
