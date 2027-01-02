@@ -63,7 +63,8 @@ export class RectDetector {
     this.boxCache.clear();
     this.clientRectsFetcher.clear();
 
-    return elements.map((e) => this.detect(e, bounds));
+    // WHY: the page can remove an element during the wait, and it has no computed style then.
+    return elements.map((e) => (e.isConnected ? this.detect(e, bounds) : []));
   }
 
   private detect(

@@ -260,6 +260,25 @@ for (const { name, style, box } of [
   });
 }
 
+for (const type of ["checkbox", "radio"]) {
+  test(`a ${type} that is removed after the rendering has no rect`, async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html><input type="${type}">`);
+    await page.locator("input").evaluate((input) => {
+      window.IntersectionObserver = class extends IntersectionObserver {
+        override observe(target: Element) {
+          requestAnimationFrame(() => {
+            input.remove();
+          });
+          super.observe(target);
+        }
+      };
+    });
+    expect(await detect(page, "input")).toEqual([]);
+  });
+}
+
 test("a link in a strong perspective is still cropped", async ({ page }) => {
   await page.setContent(
     `<!doctype html><style>body { margin: 0 }</style><div style="position: absolute; left: 100px; top: 40px; width: 200px; height: 100px; overflow: hidden"><div style="perspective: 100px; padding: 0.5px"><div style="transform: rotateY(33deg)"><a href="#" style="display: block; position: relative; left: -50px; top: -20px; width: 300.4px; height: 140.3px"></a></div></div></div>`,
