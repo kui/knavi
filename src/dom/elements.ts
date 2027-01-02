@@ -1,11 +1,13 @@
+import {
+  isDocument,
+  isElement,
+  isHtmlInputElement,
+  isHtmlTextAreaElement,
+  isShadowRoot,
+} from "./node-guards";
 import { isForm, pristine } from "./pristine";
 import { applyTransform, resize } from "./rects";
-import {
-  assignedSlotOf,
-  isElement,
-  isShadowRoot,
-  shadowRootOf,
-} from "./shadow-roots";
+import { assignedSlotOf, shadowRootOf } from "./shadow-roots";
 
 export const Z_INDEX_OFFSET = 2147483647;
 
@@ -53,13 +55,13 @@ const NON_TEXT_INPUT_TYPES = new Set([
 ]);
 
 export function isEditable(element: EventTarget) {
-  if (element instanceof HTMLInputElement)
+  if (isHtmlInputElement(element))
     return (
       !element.disabled &&
       !element.readOnly &&
       !NON_TEXT_INPUT_TYPES.has(element.type)
     );
-  if (element instanceof HTMLTextAreaElement)
+  if (isHtmlTextAreaElement(element))
     return !element.disabled && !element.readOnly;
   if (
     "selectionStart" in element &&
@@ -301,7 +303,7 @@ export function getContentRects(
 }
 
 export function* listAll(parent: ParentNode = document): Generator<Element> {
-  const d = parent instanceof Document ? parent.body : parent;
+  const d = isDocument(parent) ? parent.body : parent;
   for (const e of d.querySelectorAll("*")) {
     yield e;
     const root = shadowRootOf(e);

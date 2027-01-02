@@ -304,10 +304,18 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
       d.body.setHTMLUnsafe(srcdoc);
       const moved = d.querySelector("#moved");
       if (!moved) throw new Error("No #moved");
-      const tree = [...(moved.shadowRoot?.querySelectorAll("*") ?? [])];
+      const tree = [
+        moved,
+        ...moved.querySelectorAll("*"),
+        ...(moved.shadowRoot
+          ? [moved.shadowRoot, ...moved.shadowRoot.querySelectorAll("*")]
+          : []),
+      ];
+      // WHY: a node that nothing refers to can get this frame's classes later.
+      Object.assign(window, { movedTree: tree });
       document.body.append(moved);
       // WHY: the test checks nothing if the tree got this frame's classes after all.
-      if ([moved, ...tree].some((e) => e instanceof Element))
+      if (tree.some((e) => e instanceof Node))
         throw new Error("The moved tree belongs to this frame's realm");
     }, html);
   }
@@ -363,14 +371,119 @@ test.describe("an element the page moved here from a same-origin iframe", () => 
     expect(await contains(page, documentNode, element("span"))).toBe(true);
   });
 
-  test("is not editable when ARIA says it is read-only", async ({ page }) => {
-    await moveFromIframe(page, '<input id="moved" aria-readonly="true">');
+  test("is not editable when a custom element's ARIA says it is read-only", async ({
+    page,
+  }) => {
+    await moveFromIframe(
+      page,
+      '<x-editor id="moved" aria-readonly="true"></x-editor>',
+    );
     const elements = await loadModule(page, "dom/elements");
     expect(
-      await page
-        .locator("#moved")
-        .evaluate((e, m) => m.isEditable(e), elements),
+      await page.locator("#moved").evaluate((e, m) => {
+        Object.assign(e, { selectionStart: 0 });
+        return m.isEditable(e);
+      }, elements),
     ).toBe(false);
+  });
+
+  test("recognises moved inputs and textareas in isEditable", async ({
+    page,
+  }) => {
+    // WHY: type="number" has null selectionStart and aria-readonly on <textarea> tests the native branch instead of the custom-element fallback.
+    await moveFromIframe(
+      page,
+      '<div id="moved"><input id="num" type="number"><input id="box" type="checkbox"><input id="ro" readonly><textarea id="area" aria-readonly="true"></textarea><textarea id="roarea" readonly></textarea></div>',
+    );
+    const elements = await loadModule(page, "dom/elements");
+    expect(
+      await page.evaluate(
+        (m) =>
+          ["num", "box", "ro", "area", "roarea"].map((id) => {
+            const el = document.getElementById(id);
+            if (!el) throw new Error(`Missing #${id}`);
+            return m.isEditable(el);
+          }),
+        elements,
+      ),
+    ).toEqual([true, false, false, true, false]);
+  });
+
+  test("opens a closed shadow root on a moved host (#339)", async ({
+    page,
+  }) => {
+    await page.setContent("<iframe></iframe>");
+    const pair = await page.evaluateHandle(() => {
+      const d = document.querySelector("iframe")?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      const host = d.createElement("div");
+      host.id = "moved";
+      const closedRoot = host.attachShadow({ mode: "closed" });
+      document.body.append(host);
+      if (host instanceof Node)
+        throw new Error("The moved host belongs to this frame's realm");
+      return { host, closedRoot };
+    });
+    const shadowRoots = await loadModule(page, "dom/shadow-roots");
+    expect(
+      await page.evaluate(
+        ({ m, moved }) => {
+          Object.assign(globalThis, {
+            chrome: {
+              dom: {
+                openOrClosedShadowRoot: (e: Element) =>
+                  e === moved.host ? moved.closedRoot : e.shadowRoot,
+              },
+            },
+          });
+          return m.shadowRootOf(moved.host) === moved.closedRoot;
+        },
+        { m: shadowRoots, moved: pair },
+      ),
+    ).toBe(true);
+  });
+
+  test("lists only body descendants for an iframe document", async ({
+    page,
+  }) => {
+    await page.setContent("<iframe></iframe>");
+    await page.evaluate(() => {
+      const d = document.querySelector("iframe")?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      d.head.innerHTML = "<title>t</title>";
+      d.body.innerHTML = '<a id="a"></a><span id="b"></span>';
+      if (d instanceof Document)
+        throw new Error("The iframe document belongs to this frame's realm");
+    });
+    const elements = await loadModule(page, "dom/elements");
+    expect(
+      await page.evaluate((m) => {
+        const d = document.querySelector("iframe")?.contentDocument;
+        if (!d) throw new Error("No iframe document");
+        return Array.from(m.listAll(d), (e) => e.localName);
+      }, elements),
+    ).toEqual(["a", "span"]);
+  });
+
+  test("recognises a moved label and checkbox in labels.ts", async ({
+    page,
+  }) => {
+    await moveFromIframe(
+      page,
+      '<div id="moved"><label id="lbl"><input id="cb" type="checkbox">ok</label></div>',
+    );
+    const labels = await loadModule(page, "dom/labels");
+    expect(
+      await page.evaluate((m) => {
+        const lbl = document.getElementById("lbl");
+        const cb = document.getElementById("cb");
+        if (!lbl || !cb) throw new Error("Missing moved label or checkbox");
+        return {
+          isLabel: m.isLabelOf(lbl, cb),
+          isCheckbox: m.isCheckboxOrRadio(cb),
+        };
+      }, labels),
+    ).toEqual({ isLabel: true, isCheckbox: true });
   });
 });
 

@@ -9,12 +9,12 @@ const sentToRuntime: { type: string; payload: Message }[] = [];
 
 class FakeHTMLElement {
   readonly localName = "x-host";
+  readonly offsetWidth = 0;
   readonly closedRoot: unknown;
   constructor(closedRoot: unknown = null) {
     this.closedRoot = closedRoot;
   }
 }
-(globalThis as Record<string, unknown>).HTMLElement = FakeHTMLElement;
 
 (globalThis as Record<string, unknown>).chrome = {
   dom: {

@@ -200,3 +200,108 @@ test("the action on a select focuses it and opens its picker", async ({
     .poll(() => select.evaluate((e) => e.matches(":open")))
     .toBe(true);
 });
+
+test.describe("an element the page moved here from a same-origin iframe", () => {
+  async function findMovedAction(page: Page, html: string) {
+    await page.setContent("<!doctype html><iframe></iframe>");
+    await page.evaluate((srcdoc) => {
+      const d = document.querySelector("iframe")?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      d.body.setHTMLUnsafe(srcdoc);
+      const moved = d.body.firstElementChild;
+      if (!moved) throw new Error("No element in iframe");
+      const tree = [moved, ...moved.querySelectorAll("*")];
+      // WHY: a node that nothing refers to can get this frame's classes later.
+      Object.assign(window, { movedTree: tree });
+      document.body.prepend(moved);
+      // WHY: the test checks nothing if the tree got this frame's classes after all.
+      if (tree.some((n) => n instanceof Node))
+        throw new Error("The moved tree belongs to this frame's realm");
+    }, html);
+    const modules = {
+      actions: await loadModule(page, "content-all/action-handlers"),
+      cache: await loadModule(page, "lib/cache"),
+      elements: await loadModule(page, "dom/elements"),
+    };
+    return page.locator("#t").evaluate((target, m) => {
+      const styles = new m.cache.CachedFetcher(m.elements.computedStyleMapOf);
+      const action = new m.actions.ActionFinder([], styles).find(target);
+      return {
+        short: action?.descriptions.short,
+        heuristic: action?.heuristic,
+        actualTargetId: action?.actualTarget?.id,
+      };
+    }, modules);
+  }
+
+  for (const { name, html, expected } of [
+    {
+      name: "focuses an <iframe>",
+      html: '<iframe id="t"></iframe>',
+      expected: {
+        short: "Focus iframe",
+        heuristic: false,
+        actualTargetId: undefined,
+      },
+    },
+    {
+      name: "clicks a checkbox <input>",
+      html: '<input id="t" type="checkbox">',
+      expected: { short: "Click", heuristic: false, actualTargetId: undefined },
+    },
+    {
+      name: "focuses a text <input>",
+      html: '<input id="t" type="text">',
+      expected: { short: "Focus", heuristic: false, actualTargetId: undefined },
+    },
+    {
+      name: "opens a closed <details>",
+      html: '<details id="t"><summary>s</summary></details>',
+      expected: { short: "Open", heuristic: false, actualTargetId: undefined },
+    },
+    {
+      name: "closes an open <details>",
+      html: '<details id="t" open><summary>s</summary></details>',
+      expected: { short: "Close", heuristic: false, actualTargetId: undefined },
+    },
+    {
+      name: "focuses a <select>",
+      html: '<select id="t"><option>a</option></select>',
+      expected: { short: "Focus", heuristic: false, actualTargetId: undefined },
+    },
+    {
+      name: "clicks an HTML link",
+      html: '<a id="t" href="#">link</a>',
+      expected: { short: "Click", heuristic: false, actualTargetId: "t" },
+    },
+    {
+      name: "clicks an SVG link",
+      html: '<svg width="40" height="40"><a id="link" href="#"><rect id="t" width="20" height="20"/></a></svg>',
+      expected: { short: "Click", heuristic: false, actualTargetId: "link" },
+    },
+    {
+      name: "clicks a link inside a contenteditable host",
+      html: '<div contenteditable><a id="link" href="#"><b id="t">text</b></a></div>',
+      expected: { short: "Click", heuristic: false, actualTargetId: "link" },
+    },
+    {
+      name: "heuristically clicks an HTML element with cursor: pointer",
+      html: '<div id="box" style="cursor: pointer"><span id="t">text</span></div>',
+      expected: { short: "Click?", heuristic: true, actualTargetId: "box" },
+    },
+    {
+      name: "heuristically clicks an SVG element with cursor: pointer",
+      html: '<svg id="box" style="cursor: pointer" width="40" height="40"><rect id="t" width="20" height="20"/></svg>',
+      expected: { short: "Click?", heuristic: true, actualTargetId: "box" },
+    },
+    {
+      name: "edits a <textarea>",
+      html: '<textarea id="t"></textarea>',
+      expected: { short: "Edit", heuristic: false, actualTargetId: undefined },
+    },
+  ]) {
+    test(name, async ({ page }) => {
+      expect(await findMovedAction(page, html)).toEqual(expected);
+    });
+  }
+});

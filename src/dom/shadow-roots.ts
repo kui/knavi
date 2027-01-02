@@ -1,3 +1,4 @@
+import { isElement, isHtmlElement } from "./node-guards";
 import { isForm, pristine } from "./pristine";
 
 /* WHY: frames share DOM wrappers, and chrome.dom.openOrClosedShadowRoot()
@@ -49,33 +50,10 @@ const SHADOW_HOST_NAMES = new Set([
 
 function canHostShadowRoot(element: Element): element is HTMLElement {
   return (
-    element instanceof HTMLElement &&
+    isHtmlElement(element) &&
     (SHADOW_HOST_NAMES.has(element.localName) ||
       (!isForm(element) && element.localName.includes("-")))
   );
-}
-
-/* WHY: an element the page moved here from another frame, and what it leads to,
-   keep that frame's classes, so `instanceof` is false for them. */
-export function isDocumentOrShadowRoot(
-  node: Node,
-): node is Document | ShadowRoot {
-  return "activeElement" in node;
-}
-
-export function isShadowRoot(
-  node: Node & { [Symbol.toStringTag]?: string },
-): node is ShadowRoot {
-  // WHY: a form can have controls named after any member, such as `host`.
-  return node[Symbol.toStringTag] === "ShadowRoot";
-}
-
-export function isElement(target: EventTarget): target is Element {
-  return "getAttribute" in target;
-}
-
-export function isHtmlElement(element: Element): element is HTMLElement {
-  return "offsetWidth" in element;
 }
 
 function isSlottable(node: Node): node is Node & Slottable {

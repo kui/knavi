@@ -9,6 +9,7 @@ import {
   getContentRects,
   listAll,
 } from "../dom/elements";
+import { isHtmlIFrameElement } from "../dom/node-guards";
 import { Timers } from "../lib/metrics";
 import { RectDetector } from "./rect-detector";
 import {
@@ -91,7 +92,7 @@ export class RectAggregatorContentAll {
     });
 
     const iframes = this.elements.flatMap(({ element, rects }) =>
-      element instanceof HTMLIFrameElement ? [{ element, rect: rects[0] }] : [],
+      isHtmlIFrameElement(element) ? [{ element, rect: rects[0] }] : [],
     );
     const childPaths = this.framePath.childPaths(iframes.map((i) => i.element));
     iframes.forEach(({ element, rect }, i) =>

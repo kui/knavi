@@ -1,0 +1,68 @@
+<!doctype html>
+<style>
+  body {
+    margin: 20px;
+  }
+  #donor {
+    width: 300px;
+    height: 180px;
+    border: 1px solid #ccc;
+  }
+</style>
+
+<iframe id="donor"></iframe>
+<div id="container"></div>
+<p id="result">initial</p>
+
+<script>
+  const donor = document.getElementById("donor");
+  const d = donor.contentDocument;
+  const container = document.getElementById("container");
+  const result = document.getElementById("result");
+
+  const closedHost = d.createElement("div");
+  closedHost.id = "moved-closed-host";
+  closedHost.setAttribute("tabindex", "0");
+  closedHost.style.padding = "20px";
+  const closedRoot = closedHost.attachShadow({ mode: "closed" });
+  const closedButton = d.createElement("button");
+  closedButton.id = "moved-closed-button";
+  closedButton.textContent = "closed button";
+  closedButton.addEventListener("click", () => {
+    result.textContent = "closed-clicked";
+  });
+  closedRoot.appendChild(closedButton);
+
+  const movedIframe = d.createElement("iframe");
+  movedIframe.id = "moved-iframe";
+  movedIframe.style.width = "200px";
+  movedIframe.style.height = "60px";
+
+  const movedLink = d.createElement("a");
+  movedLink.id = "moved-link";
+  movedLink.href = "#moved";
+  movedLink.textContent = "moved link";
+  movedLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    result.textContent = "link-clicked";
+  });
+
+  d.body.append(closedHost, movedIframe, movedLink);
+
+  const keep = [closedHost, closedRoot, closedButton, movedIframe, movedLink];
+  // WHY: a node that nothing refers to can get this frame's classes later.
+  window.movedRefs = { keep, closedButton };
+
+  window.moveFromDonor = () => {
+    container.append(closedHost, movedIframe, movedLink);
+    // WHY: moving an <iframe> reloads its browsing context, so populate it after moving.
+    const innerDoc = movedIframe.contentDocument;
+    const innerButton = innerDoc.createElement("button");
+    innerButton.id = "inner-button";
+    innerButton.textContent = "inner button";
+    innerButton.addEventListener("click", () => {
+      result.textContent = "iframe-clicked";
+    });
+    innerDoc.body.appendChild(innerButton);
+  };
+</script>

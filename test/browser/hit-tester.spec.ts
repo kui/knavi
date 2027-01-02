@@ -204,6 +204,31 @@ test.describe("pointer-events: none elements", () => {
     });
   }
 
+  test("a moved <svg> icon is not pointable, without a hit test (#339)", async ({
+    page,
+  }) => {
+    await page.setContent("<!doctype html><iframe></iframe>");
+    await page.evaluate((none) => {
+      const d = document.querySelector("iframe")?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      d.body.setHTMLUnsafe(
+        `<button><svg id="t" width="40" height="40" style="${none}"><path d="M0 0H40V40H0Z"/></svg></button>`,
+      );
+      const moved = d.body.firstElementChild;
+      if (!moved) throw new Error("No moved button");
+      const tree = [moved, ...moved.querySelectorAll("*")];
+      // WHY: a node that nothing refers to can get this frame's classes later.
+      Object.assign(window, { movedTree: tree });
+      document.body.prepend(moved);
+      if (tree.some((n) => n instanceof Node))
+        throw new Error("The moved tree belongs to this frame's realm");
+      document.elementFromPoint = () => {
+        throw new Error("hit-tested");
+      };
+    }, NONE);
+    expect(await isPointable(page)).toBe(false);
+  });
+
   test("a child that <img> does not render is no error", async ({ page }) => {
     await page.setContent(
       `<div id="t" style="${NONE}">text<img src="data:," alt="alt" style="overflow: visible"></div>`,

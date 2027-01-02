@@ -5,8 +5,16 @@ import {
   traverseComposedParent,
   traverseParent,
 } from "../dom/elements";
+import {
+  isDocumentOrShadowRoot,
+  isHtmlDetailsElement,
+  isHtmlElement,
+  isHtmlIFrameElement,
+  isHtmlInputElement,
+  isHtmlSelectElement,
+  isSvgElement,
+} from "../dom/node-guards";
 import { pristine } from "../dom/pristine";
-import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
 import type { CachedFetcher } from "../lib/cache";
 import { last, takeWhile } from "../lib/iters";
 import { ACTIONS, type ActionId } from "../lib/actions";
@@ -134,7 +142,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "focus-iframe",
   isSupported(target) {
-    return target instanceof HTMLIFrameElement;
+    return isHtmlIFrameElement(target);
   },
   handle(target: HTMLIFrameElement) {
     target.focus();
@@ -154,7 +162,7 @@ HANDLERS.push({
   id: "click-input",
   isSupported(target) {
     return (
-      target instanceof HTMLInputElement &&
+      isHtmlInputElement(target) &&
       !target.disabled &&
       CLICKABLE_INPUT_TYPES.has(target.type)
     );
@@ -167,9 +175,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "focus-input",
   isSupported(target) {
-    return (
-      target instanceof HTMLInputElement && !target.readOnly && !target.disabled
-    );
+    return isHtmlInputElement(target) && !target.readOnly && !target.disabled;
   },
   async handle(target: HTMLInputElement) {
     target.focus();
@@ -185,7 +191,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "open-details",
   isSupported(target) {
-    return target instanceof HTMLDetailsElement && !target.open;
+    return isHtmlDetailsElement(target) && !target.open;
   },
   handle(target: HTMLDetailsElement) {
     target.open = true;
@@ -195,7 +201,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "close-details",
   isSupported(target) {
-    return target instanceof HTMLDetailsElement && target.open;
+    return isHtmlDetailsElement(target) && target.open;
   },
   handle(target: HTMLDetailsElement) {
     target.open = false;
@@ -205,7 +211,7 @@ HANDLERS.push({
 HANDLERS.push({
   id: "focus-select",
   isSupported(target) {
-    return target instanceof HTMLSelectElement && !target.disabled;
+    return isHtmlSelectElement(target) && !target.disabled;
   },
   async handle(target: HTMLSelectElement) {
     target.focus();
@@ -239,6 +245,12 @@ const CLICKABLE_SELECTORS = [
   "[role=tab]",
 ].join(",");
 
+function isHtmlOrSvgElement(
+  element: Element,
+): element is HTMLElement | SVGElement {
+  return isHtmlElement(element) || isSvgElement(element);
+}
+
 HANDLERS.push({
   id: "click",
   isSupported(target) {
@@ -249,7 +261,7 @@ HANDLERS.push({
       : traverseComposedParent(target, true);
     for (const element of candidates)
       if (
-        (element instanceof HTMLElement || element instanceof SVGElement) &&
+        isHtmlOrSvgElement(element) &&
         // WHY: not pristine(), whose check would add up over every ancestor of every element.
         Element.prototype.matches.call(element, CLICKABLE_SELECTORS)
       )
@@ -268,11 +280,12 @@ HANDLERS.push({
  */
 function startsEditing(target: Element): boolean {
   if (!isEditable(target)) return false;
-  if (!(target instanceof HTMLElement) || !pristine(target).isContentEditable)
+  if (!isHtmlElement(target) || !pristine(target).isContentEditable)
     return true;
   const { parentElement } = pristine(target);
   return !(
-    parentElement instanceof HTMLElement &&
+    parentElement !== null &&
+    isHtmlElement(parentElement) &&
     pristine(parentElement).isContentEditable
   );
 }
@@ -290,18 +303,14 @@ HANDLERS.push({
     // WHY: an editable element inherits `cursor: pointer` from a link around it, which says nothing about clicking it.
     if (startsEditing(target)) return false;
     const parents = takeWhile(traverseParent(target, true), (element) => {
-      if (!(element instanceof HTMLElement || element instanceof SVGElement))
-        return false;
+      if (!isHtmlOrSvgElement(element)) return false;
       const cursorStyle = styleFetcher.get(element).get("cursor")?.toString();
       return (
         cursorStyle !== undefined && CLICKABLE_CURSOR_TYPES.has(cursorStyle)
       );
     });
     const actualTarget = last(parents);
-    if (
-      actualTarget instanceof HTMLElement ||
-      actualTarget instanceof SVGElement
-    )
+    if (actualTarget && isHtmlOrSvgElement(actualTarget))
       return { actualTarget };
     return false;
   },

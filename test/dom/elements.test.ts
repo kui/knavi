@@ -1,8 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { partial } from "../support/fakes.js";
+import { getBorderTransform, isEditable } from "../../src/dom/elements.js";
 
 class FakeInput implements EventTarget {
+  readonly [Symbol.toStringTag] = "HTMLInputElement";
   type = "text";
   disabled = false;
   readOnly = false;
@@ -13,6 +15,7 @@ class FakeInput implements EventTarget {
   removeEventListener() {}
 }
 class FakeTextarea implements EventTarget {
+  readonly [Symbol.toStringTag] = "HTMLTextAreaElement";
   disabled = false;
   readOnly = false;
   addEventListener() {}
@@ -21,12 +24,6 @@ class FakeTextarea implements EventTarget {
   }
   removeEventListener() {}
 }
-// WHY: patch globals before importing the module so instanceof checks work in Node.js.
-(globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
-(globalThis as Record<string, unknown>).HTMLTextAreaElement = FakeTextarea;
-
-const { getBorderTransform, isEditable } =
-  await import("../../src/dom/elements.js");
 
 function input(overrides: Partial<FakeInput> = {}): EventTarget {
   return Object.assign(new FakeInput(), overrides);

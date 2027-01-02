@@ -5,6 +5,7 @@ import {
   traverseComposedParent,
 } from "../dom/elements";
 import { isCheckboxOrRadio, labelsForHiddenControl } from "../dom/labels";
+import { isHtmlAreaElement } from "../dom/node-guards";
 import { pristine } from "../dom/pristine";
 import { Timers } from "../lib/metrics";
 import type { Scale } from "./pointer-crawler";
@@ -87,13 +88,12 @@ export class RectDetector {
   private boxesInViewport(element: Element): VisibleBox[] {
     return this.boxCache.getOr(element, () => {
       // WHY: an <area> has no box of its own (Chromium renders it display:none, so its checkVisibility is always false); it is shown where its <img> is.
-      const boxes =
-        element instanceof HTMLAreaElement
-          ? imagesOfArea(element).map((img) => ({
-              element: img,
-              area: element,
-            }))
-          : [{ element, area: null }];
+      const boxes = isHtmlAreaElement(element)
+        ? imagesOfArea(element).map((img) => ({
+            element: img,
+            area: element,
+          }))
+        : [{ element, area: null }];
       return boxes.flatMap((box) => {
         const rects = this.rectsInViewport(box.element, box.area);
         return rects.length > 0 ? [{ ...box, rects }] : [];
