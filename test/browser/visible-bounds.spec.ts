@@ -274,6 +274,15 @@ test.describe("a box larger in the observer than in the page", () => {
   });
 });
 
+test("a box that the observer rounds to whole pixels is cropped", async ({
+  page,
+}) => {
+  await page.setContent(
+    `<!doctype html><style>body { margin: 0 }</style><div style="${BOX}; ${SIZE}; overflow: hidden"><div style="transform: translate(0.3px, 0.3px)">${link()}</div></div>`,
+  );
+  expect(await crop(page)).toEqual(CROPPED);
+});
+
 test("no elements have no visible bounds", async ({ page }) => {
   const visible = await loadModule(page, "content-all/visible-bounds");
   expect(

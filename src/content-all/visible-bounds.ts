@@ -1,8 +1,8 @@
 import { getBoundingClientRect } from "../dom/elements";
-import { containsRect, intersection } from "../dom/rects";
+import { intersection } from "../dom/rects";
 
-// WHY: the observer rounds some boxes to whole pixels.
-const TOLERANCE_PX = 1;
+// WHY: the observer rounds boxes before it applies a transform, which changes the size by 1 % or so. It sees a split block at half its size or less, unless it is rotated.
+const MIN_SIZE_RATIO = 0.9;
 
 /**
  * The part of each element's bounding box that the clipping of its ancestors,
@@ -23,12 +23,10 @@ export async function visibleBoundsOf(
     entries.map(({ target, boundingClientRect, intersectionRect }) => {
       const whole = getBoundingClientRect(target);
       // WHY: for a block split over CSS columns, Chromium intersects a box where the block is not. Then nothing is cropped, and the hit test alone decides.
-      // WHY: not equality, as the observer's box is larger for a rotated link of several lines and for an SVG stroke.
-      const isKnown = containsRect(
-        toJson(boundingClientRect),
-        whole,
-        TOLERANCE_PX,
-      );
+      // WHY: by size, as the page may have moved the element since. Not equality, as the observer's box is larger for a rotated link of several lines and for an SVG stroke.
+      const isKnown =
+        boundingClientRect.width >= whole.width * MIN_SIZE_RATIO &&
+        boundingClientRect.height >= whole.height * MIN_SIZE_RATIO;
       return [target, isKnown ? toJson(intersectionRect) : whole];
     }),
   );

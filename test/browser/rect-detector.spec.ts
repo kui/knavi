@@ -219,6 +219,57 @@ test("a link that moves farther than its size at every frame has its whole box",
   ]);
 });
 
+for (const { name, style, box } of [
+  {
+    name: "overflow: hidden",
+    style: "overflow: hidden",
+    box: '<a href="#" style="display: block; width: 150px; height: 50px"></a>',
+  },
+  {
+    name: "clip-path",
+    style: "clip-path: inset(0)",
+    box: '<a href="#" style="display: block; width: 150px; height: 50px"></a>',
+  },
+  {
+    name: "overflow: hidden, with two lines",
+    style: "overflow: hidden; font: 16px/25px monospace",
+    box: '<a href="#"><img style="width: 150px; height: 20px"><br><img style="width: 150px; height: 20px"></a>',
+  },
+]) {
+  test(`a link that moves after the rendering is still cropped by ${name}`, async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="position: absolute; left: 200px; top: 100px; width: 200px; height: 100px; ${style}"><div id="moving" style="position: relative">${box}</div></div>`,
+    );
+    await page.locator("#moving").evaluate((moving: HTMLElement) => {
+      // WHY: the observer calls back in a task after the rendering, and this timer runs before it.
+      window.IntersectionObserver = class extends IntersectionObserver {
+        override observe(target: Element) {
+          requestAnimationFrame(() =>
+            setTimeout(() => (moving.style.left = "-30px")),
+          );
+          super.observe(target);
+        }
+      };
+    });
+    const rects = await detect(page, "a");
+    expect(rects.length).toBeGreaterThan(0);
+    for (const rect of rects)
+      expect(rect).toMatchObject({ x: 200, width: 120 });
+  });
+}
+
+test("a link in a strong perspective is still cropped", async ({ page }) => {
+  await page.setContent(
+    `<!doctype html><style>body { margin: 0 }</style><div style="position: absolute; left: 100px; top: 40px; width: 200px; height: 100px; overflow: hidden"><div style="perspective: 100px; padding: 0.5px"><div style="transform: rotateY(33deg)"><a href="#" style="display: block; position: relative; left: -50px; top: -20px; width: 300.4px; height: 140.3px"></a></div></div></div>`,
+  );
+  const [rect] = await detect(page, "a");
+  expect(rect).toBeDefined();
+  expect(rect?.x).toBeGreaterThanOrEqual(100);
+  expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(300);
+});
+
 test.describe("a link split over two columns", () => {
   const COLUMNS =
     "columns: 2; column-gap: 0; width: 300px; height: 60px; font: 16px/20px monospace";
@@ -271,6 +322,18 @@ test.describe("a link split over two columns", () => {
     expect(await detect(page, "a")).toEqual([
       { x: 150, y: 40, width: 150, height: 10 },
       { x: 0, y: 0, width: 150, height: 50 },
+    ]);
+  });
+
+  test("has both parts when the columns go from top to bottom", async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<!doctype html><style>body { margin: 0 }</style><div style="writing-mode: vertical-lr; columns: 2; column-gap: 0; width: 60px; height: 300px"><div style="width: 40px"></div><a href="#" style="display: block; width: 60px"></a></div>`,
+    );
+    expect(await detect(page, "a")).toEqual([
+      { x: 40, y: 0, width: 10, height: 150 },
+      { x: 0, y: 150, width: 50, height: 150 },
     ]);
   });
 
