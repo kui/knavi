@@ -1,4 +1,4 @@
-import { Cache, type CachedFetcher } from "../lib/cache";
+import { Cache, CachedFetcher } from "../lib/cache";
 import {
   computedValue,
   getBoundingClientRect,
@@ -9,9 +9,13 @@ import { pristine } from "../dom/pristine";
 import { Timers } from "../lib/metrics";
 import type { Scale } from "./pointer-crawler";
 import { intersection, offsets } from "../dom/rects";
-import { Clipper } from "./clipper";
 import { HitTester } from "./hit-tester";
 import { getAreaRects, imagesOfArea } from "./image-map";
+import {
+  cropByVisibleBounds,
+  visibleBoundsOf,
+  type VisibleBounds,
+} from "./visible-bounds";
 
 const MIN_RECT_SIZE_PX = 4;
 
@@ -24,12 +28,7 @@ interface VisibleBox {
 }
 
 export class RectDetector {
-  private readonly cache = new Cache<
-    Element,
-    RectJSON<"element-border", "actual-viewport">[]
-  >();
   private readonly boxCache = new Cache<Element, VisibleBox[]>();
-  private readonly clipper: Clipper;
   private readonly hitTester: HitTester;
 
   private readonly timers = new Timers("RectDetector");
@@ -46,25 +45,50 @@ export class RectDetector {
     >,
     private readonly scale: Scale = { scaleX: 1, scaleY: 1 },
   ) {
-    this.clipper = new Clipper(viewport, clientRectsFetcher, styleFetcher);
     this.hitTester = new HitTester(styleFetcher, scale);
   }
 
-  detect(e: Element): RectJSON<"element-border", "actual-viewport">[] {
-    return this.cache.getOr(e, (key) => {
-      const rects = this.detectInBoxes(this.boxesInViewport(key));
-      if (rects.length > 0) return rects;
-      const labelRects = labelsForHiddenControl(key).flatMap((label) =>
-        this.detect(label),
-      );
-      if (labelRects.length > 0) return labelRects;
-      return this.detectInBoxes(this.transparentBoxesInViewport(key));
-    });
+  /** The visible rects of each of `elements`, in their order. */
+  async detectAll(
+    elements: Element[],
+  ): Promise<RectJSON<"element-border", "actual-viewport">[][]> {
+    const timerEnd = this.timers.start("observe");
+    const bounds = await visibleBoundsOf(
+      new Set(
+        elements.flatMap((e) => this.boxesOf(e)).map(({ element }) => element),
+      ),
+    );
+    timerEnd();
+    // WHY: an animation or a scroll has moved the elements since these were read, so `bounds` and the hit test would not fit them.
+    this.boxCache.clear();
+    this.clientRectsFetcher.clear();
+
+    const cache: CachedFetcher<
+      Element,
+      RectJSON<"element-border", "actual-viewport">[]
+    > = new CachedFetcher((e) =>
+      this.detect(e, bounds, (label) => cache.get(label)),
+    );
+    return elements.map((e) => cache.get(e));
+  }
+
+  private detect(
+    e: Element,
+    bounds: VisibleBounds,
+    detectLabel: (
+      label: Element,
+    ) => RectJSON<"element-border", "actual-viewport">[],
+  ): RectJSON<"element-border", "actual-viewport">[] {
+    const rects = this.detectInBoxes(this.boxesInViewport(e), bounds);
+    if (rects.length > 0) return rects;
+    const labelRects = labelsForHiddenControl(e).flatMap(detectLabel);
+    if (labelRects.length > 0) return labelRects;
+    return this.detectInBoxes(this.transparentBoxesInViewport(e), bounds);
   }
 
   /**
-   * False when `detect(e)` finds nothing for `e`, judged only by the checks that
-   * need no hit test. True does not mean that it finds something.
+   * False when `detectAll()` finds nothing for `e`, judged only by the checks
+   * that need no hit test. True does not mean that it finds something.
    */
   mayDetect(e: Element): boolean {
     return (
@@ -74,11 +98,21 @@ export class RectDetector {
     );
   }
 
+  /** Every box that the rects of `e` may come from. */
+  private boxesOf(e: Element): VisibleBox[] {
+    return [
+      ...this.boxesInViewport(e),
+      ...labelsForHiddenControl(e).flatMap((label) => this.boxesOf(label)),
+      ...this.transparentBoxesInViewport(e),
+    ];
+  }
+
   private detectInBoxes(
     boxes: VisibleBox[],
+    bounds: VisibleBounds,
   ): RectJSON<"element-border", "actual-viewport">[] {
     for (const box of boxes) {
-      const rects = this.detectInBox(box);
+      const rects = this.detectInBox(box, bounds);
       if (rects.length > 0) return rects;
     }
     return [];
@@ -140,18 +174,15 @@ export class RectDetector {
     });
   }
 
-  private detectInBox({
-    element,
-    area,
-    rects,
-  }: VisibleBox): RectJSON<"element-border", "actual-viewport">[] {
+  private detectInBox(
+    { element, area, rects }: VisibleBox,
+    bounds: VisibleBounds,
+  ): RectJSON<"element-border", "actual-viewport">[] {
     return rects.flatMap((rect) => {
-      let timerEnd = this.timers.start("crop");
-      const croppedRect = this.clipper.crop(element, rect);
-      timerEnd();
+      const croppedRect = cropByVisibleBounds(bounds, element, rect);
       if (!croppedRect || this.isSmallRect(croppedRect)) return [];
 
-      timerEnd = this.timers.start("isPointable");
+      const timerEnd = this.timers.start("isPointable");
       const isPointable = area
         ? this.hitTester.isImagePointable(element, croppedRect)
         : this.hitTester.isPointable(element, croppedRect);

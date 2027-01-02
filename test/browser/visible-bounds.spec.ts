@@ -2,16 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Box } from "./detect";
 import { loadModule } from "./harness";
 
-/** What `Clipper` leaves of the border box of `selector`, which must not take a hit test. */
+/** What is visible of the border box of `selector`, which must not take a hit test. */
 async function crop(page: Page, selector = "#t"): Promise<Box | null> {
   const modules = {
-    clipper: await loadModule(page, "content-all/clipper"),
+    visible: await loadModule(page, "content-all/visible-bounds"),
     elements: await loadModule(page, "dom/elements"),
-    cache: await loadModule(page, "lib/cache"),
   };
   return page
     .locator(selector)
-    .evaluate((element, { clipper, elements, cache }) => {
+    .evaluate(async (element, { visible, elements }) => {
       const throwing = () => {
         throw new Error("hit-tested");
       };
@@ -20,18 +19,11 @@ async function crop(page: Page, selector = "#t"): Promise<Box | null> {
           elementFromPoint: throwing,
           elementsFromPoint: throwing,
         });
-      const cropped = new clipper.Clipper(
-        {
-          type: "actual-viewport",
-          origin: "layout-viewport",
-          x: 0,
-          y: 0,
-          width: innerWidth,
-          height: innerHeight,
-        },
-        new cache.CachedFetcher(elements.getClientRects),
-        new cache.CachedFetcher(elements.computedStyleMapOf),
-      ).crop(element, elements.getBoundingClientRect(element));
+      const cropped = visible.cropByVisibleBounds(
+        await visible.visibleBoundsOf(new Set([element])),
+        element,
+        elements.getBoundingClientRect(element),
+      );
       if (!cropped) return null;
       const { x, y, width, height } = cropped;
       return { x, y, width, height };
@@ -224,6 +216,74 @@ test.describe("a box that the page moved here from an iframe", () => {
   }
 });
 
+test.describe("clip-path", () => {
+  const INSET = "clip-path: inset(10px 20px 30px 40px)";
+  testCases([
+    {
+      name: "of an ancestor crops",
+      content: box(INSET),
+      expected: { x: 140, y: 50, width: 140, height: 60 },
+    },
+    {
+      name: "of an ancestor crops to the bounding box of a shape",
+      content: box("clip-path: circle(30px at 100px 50px)"),
+      expected: { x: 170, y: 60, width: 60, height: 60 },
+    },
+    {
+      name: "of the element itself crops",
+      content: box("", link("relative", `${SIZE}; ${INSET}`)),
+      expected: { x: 90, y: 30, width: 140, height: 60 },
+    },
+    {
+      name: "of a static ancestor crops an absolute element",
+      content: box(
+        "",
+        `<div style="${SIZE}; ${INSET}">${link("absolute")}</div>`,
+      ),
+      expected: { x: 140, y: 50, width: 140, height: 60 },
+    },
+    {
+      name: "that hides everything leaves nothing",
+      content: box("clip-path: inset(50%)"),
+      expected: null,
+    },
+  ]);
+});
+
+test.describe("a box larger in the observer than in the page", () => {
+  testCases([
+    {
+      name: "is cropped for an SVG link with a stroke",
+      content: box(
+        "overflow: hidden",
+        `<svg width="300" height="100"><a id="t" href="#"><rect x="150" y="20" width="100" height="40" stroke="red" stroke-width="12"/></a></svg>`,
+      ),
+      expected: { x: 250, y: 60, width: 50, height: 40 },
+    },
+  ]);
+
+  test("is cropped for a rotated link of several lines", async ({ page }) => {
+    await page.setContent(
+      `<!doctype html><div style="${BOX}; ${SIZE}; overflow: hidden"><div style="width: 200px; transform: rotate(20deg)"><a id="t" href="#">${"aaaa bbbb ".repeat(30)}</a></div></div>`,
+    );
+    const cropped = await crop(page);
+    expect(cropped?.x).toBeGreaterThanOrEqual(100);
+    expect(cropped?.y).toBeGreaterThanOrEqual(40);
+    expect(cropped?.width).toBeLessThanOrEqual(200);
+    expect(cropped?.height).toBeLessThanOrEqual(100);
+  });
+});
+
+test("no elements have no visible bounds", async ({ page }) => {
+  const visible = await loadModule(page, "content-all/visible-bounds");
+  expect(
+    await page.evaluate(
+      async (m) => (await m.visibleBoundsOf(new Set())).size,
+      visible,
+    ),
+  ).toBe(0);
+});
+
 test.describe("nothing is left", () => {
   testCases([
     {
@@ -319,9 +379,9 @@ test.describe("containing blocks", () => {
       },
     ]),
     ...["absolute", "fixed"].map((position) => ({
-      name: `an ${position} element that only the viewport contains is whole`,
+      name: `an ${position} element that only the viewport contains is cropped by it alone`,
       content: `<div style="${LEFT_OUT}">${link(position)}</div>`,
-      expected: { ...WHOLE, x: -50, y: -20 },
+      expected: { x: 0, y: 0, width: 250, height: 120 },
     })),
   ]);
 });

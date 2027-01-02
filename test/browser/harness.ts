@@ -3,13 +3,12 @@ import { build } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type * as ActionHandlersModule from "../../src/content-all/action-handlers";
-import type * as ClipperModule from "../../src/content-all/clipper";
 import type * as ContainerFoldModule from "../../src/content-all/container-fold";
 import type * as HintDedupeModule from "../../src/content-all/hint-dedupe";
 import type * as HitTesterModule from "../../src/content-all/hit-tester";
 import type * as RectDetectorModule from "../../src/content-all/rect-detector";
+import type * as VisibleBoundsModule from "../../src/content-all/visible-bounds";
 import type * as ViewportsModule from "../../src/content-root/viewports";
-import type * as ContainmentModule from "../../src/dom/containment";
 import type * as ElementsModule from "../../src/dom/elements";
 import { itemAt } from "../../src/lib/arrays";
 import type * as CacheModule from "../../src/lib/cache";
@@ -17,13 +16,12 @@ import type * as CacheModule from "../../src/lib/cache";
 /** The modules under `src/` that tests load, by path without the extension. */
 interface Modules {
   "content-all/action-handlers": typeof ActionHandlersModule;
-  "content-all/clipper": typeof ClipperModule;
   "content-all/container-fold": typeof ContainerFoldModule;
   "content-all/hint-dedupe": typeof HintDedupeModule;
   "content-all/hit-tester": typeof HitTesterModule;
   "content-all/rect-detector": typeof RectDetectorModule;
+  "content-all/visible-bounds": typeof VisibleBoundsModule;
   "content-root/viewports": typeof ViewportsModule;
-  "dom/containment": typeof ContainmentModule;
   "dom/elements": typeof ElementsModule;
   "lib/cache": typeof CacheModule;
 }

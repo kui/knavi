@@ -1,3 +1,4 @@
+import { containsRect } from "../dom/rects";
 import { containsComposed } from "../dom/elements";
 import { isCheckboxOrRadio, labelsOf } from "../dom/labels";
 
@@ -56,7 +57,7 @@ function coveredWrappers<C extends DedupeCandidate>(candidates: C[]): C[] {
       inputs.some(
         (input) =>
           candidate.rects.every((r) =>
-            input.rects.some((outer) => containsRect(outer, r)),
+            input.rects.some((outer) => containsRect(outer, r, SUBPIXEL_PX)),
           ) && containsComposed(target(candidate), target(input)),
       ),
   );
@@ -100,16 +101,6 @@ function coversHintOf(
     heuristic.rects.some(
       (r) => r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height,
     ),
-  );
-}
-
-function containsRect(outer: Rect, inner: Rect): boolean {
-  const slack = SUBPIXEL_PX;
-  return (
-    outer.x <= inner.x + slack &&
-    outer.y <= inner.y + slack &&
-    inner.x + inner.width <= outer.x + outer.width + slack &&
-    inner.y + inner.height <= outer.y + outer.height + slack
   );
 }
 

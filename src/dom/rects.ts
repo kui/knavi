@@ -126,6 +126,20 @@ export function intersection<
   };
 }
 
+/** Whether `inner` is in `outer`, or sticks out of it by at most `slack` at each side. */
+export function containsRect<Origin extends CoordinateType>(
+  outer: RectJSON<CoordinateType, Origin>,
+  inner: RectJSON<CoordinateType, Origin>,
+  slack: number,
+): boolean {
+  return (
+    outer.x <= inner.x + slack &&
+    outer.y <= inner.y + slack &&
+    inner.x + inner.width <= outer.x + outer.width + slack &&
+    inner.y + inner.height <= outer.y + outer.height + slack
+  );
+}
+
 export function boundRects<
   Type extends CoordinateType,
   Origin extends CoordinateType,
