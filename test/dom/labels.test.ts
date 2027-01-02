@@ -1,19 +1,20 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { partial } from "../support/fakes.js";
+import {
+  isLabelOf,
+  labelsForHiddenControl,
+  labelsOf,
+} from "../../src/dom/labels.js";
 
 class FakeInput {
+  readonly [Symbol.toStringTag] = "HTMLInputElement";
   type = "text";
 }
 class FakeLabel {
+  readonly [Symbol.toStringTag] = "HTMLLabelElement";
   control: unknown = null;
 }
-// WHY: patch globals before importing the module so instanceof checks work in Node.js.
-(globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
-(globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
-
-const { isLabelOf, labelsForHiddenControl, labelsOf } =
-  await import("../../src/dom/labels.js");
 
 function el(value: object): Element {
   return partial<Element>(value);

@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { fake } from "../support/fakes.js";
+import { dropDuplicateHints } from "../../src/content-all/hint-dedupe.js";
 
 class FakeNode {
   readonly parent: FakeNode | null;
@@ -29,13 +30,9 @@ class FakeShadowRoot extends FakeNode {
   }
 }
 class FakeInput extends FakeNode {
+  readonly [Symbol.toStringTag] = "HTMLInputElement";
   type = "checkbox";
 }
-// WHY: the code checks `instanceof HTMLInputElement`, which Node.js lacks.
-(globalThis as Record<string, unknown>).HTMLInputElement = FakeInput;
-
-const { dropDuplicateHints } =
-  await import("../../src/content-all/hint-dedupe.js");
 
 type Candidate = Parameters<typeof dropDuplicateHints>[0][number];
 

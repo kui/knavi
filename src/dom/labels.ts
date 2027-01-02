@@ -1,3 +1,4 @@
+import { isHtmlInputElement, isHtmlLabelElement } from "./node-guards";
 import { pristine } from "./pristine";
 
 /* WHY: clicking anywhere in a label activates its control, so hint detection
@@ -14,7 +15,7 @@ export function labelsOf(element: Element): HTMLLabelElement[] {
 }
 
 export function isLabelOf(element: Element, control: Element): boolean {
-  return element instanceof HTMLLabelElement && element.control === control;
+  return isHtmlLabelElement(element) && element.control === control;
 }
 
 /**
@@ -30,7 +31,7 @@ export function labelsForHiddenControl(element: Element): HTMLLabelElement[] {
 
 export function isCheckboxOrRadio(element: Element): boolean {
   return (
-    element instanceof HTMLInputElement &&
+    isHtmlInputElement(element) &&
     (element.type === "checkbox" || element.type === "radio")
   );
 }

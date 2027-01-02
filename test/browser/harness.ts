@@ -11,6 +11,8 @@ import type * as RectDetectorModule from "../../src/content-all/rect-detector";
 import type * as ViewportsModule from "../../src/content-root/viewports";
 import type * as ContainmentModule from "../../src/dom/containment";
 import type * as ElementsModule from "../../src/dom/elements";
+import type * as LabelsModule from "../../src/dom/labels";
+import type * as ShadowRootsModule from "../../src/dom/shadow-roots";
 import { itemAt } from "../../src/lib/arrays";
 import type * as CacheModule from "../../src/lib/cache";
 
@@ -25,6 +27,8 @@ interface Modules {
   "content-root/viewports": typeof ViewportsModule;
   "dom/containment": typeof ContainmentModule;
   "dom/elements": typeof ElementsModule;
+  "dom/labels": typeof LabelsModule;
+  "dom/shadow-roots": typeof ShadowRootsModule;
   "lib/cache": typeof CacheModule;
 }
 

@@ -11,7 +11,7 @@ import {
 } from "../dom/elements";
 import { pristine } from "../dom/pristine";
 import { boundRects, intersection, resize } from "../dom/rects";
-import { isHtmlElement } from "../dom/shadow-roots";
+import { isHtmlElement } from "../dom/node-guards";
 import { Cache, CachedFetcher } from "../lib/cache";
 
 const VISUAL_BOXES = ["content-box", "padding-box", "border-box"] as const;

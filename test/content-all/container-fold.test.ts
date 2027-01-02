@@ -24,11 +24,11 @@ class FakeShadowRoot extends FakeNode {
   }
 }
 class FakeLabel extends FakeNode {
+  readonly [Symbol.toStringTag] = "HTMLLabelElement";
   control: FakeNode | null = null;
 }
-// WHY: the code reads `document` and checks `instanceof HTMLLabelElement`, which Node.js lacks.
+// WHY: shadowRootOf() compares element.ownerDocument against `document`, which Node.js lacks.
 (globalThis as Record<string, unknown>).document = {};
-(globalThis as Record<string, unknown>).HTMLLabelElement = FakeLabel;
 
 const { foldTargets } = await import("../../src/content-all/container-fold.js");
 

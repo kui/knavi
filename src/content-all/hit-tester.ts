@@ -1,5 +1,6 @@
 import { computedValue, containsComposed } from "../dom/elements";
 import { labelsOf } from "../dom/labels";
+import { isHtmlAreaElement, isSvgElement } from "../dom/node-guards";
 import { pristine } from "../dom/pristine";
 import { shadowRootOf } from "../dom/shadow-roots";
 import { Cache, type CachedFetcher } from "../lib/cache";
@@ -67,7 +68,7 @@ export class HitTester {
   ): boolean {
     for (const e of this.pointerCrawler.crawl(rect)) {
       // WHY: any area of the image counts, because the sampled points of a thin polygon's bounding box may all hit its neighbours.
-      const hits = e instanceof HTMLAreaElement ? imagesOfArea(e) : [e];
+      const hits = e && isHtmlAreaElement(e) ? imagesOfArea(e) : [e];
       if (hits.includes(img)) return true;
     }
     return false;
@@ -99,7 +100,7 @@ export class HitTester {
   // WHY: script cannot read the style of `::scroll-marker-group` and `::column::scroll-marker`, so ignoresPointer() rules out the elements that can have them.
   private mayScroll(element: Element): boolean {
     return (
-      !(element instanceof SVGElement) &&
+      !isSvgElement(element) &&
       computedValue(this.styleFetcher.get(element), "overflow-x") !== "visible"
     );
   }

@@ -1,9 +1,9 @@
 import { traverseParent } from "../dom/elements";
-import { isDocumentOrShadowRoot } from "../dom/shadow-roots";
+import { isDocumentOrShadowRoot, isHtmlMapElement } from "../dom/node-guards";
 import { intersection } from "../dom/rects";
 
 export function imagesOfArea(element: HTMLAreaElement): Element[] {
-  const map = traverseParent(element).find((e) => e instanceof HTMLMapElement);
+  const map = traverseParent(element).find(isHtmlMapElement);
   if (!map) return [];
   const root = map.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return [];
@@ -29,7 +29,7 @@ function findMap(
 ): Element | undefined {
   return [...root.querySelectorAll("map")].find(
     // WHY: an SVG <map> also matches the selector, but has no name property and is not an image map.
-    (map) => map instanceof HTMLMapElement && mapKeys(map).includes(key),
+    (map) => isHtmlMapElement(map) && mapKeys(map).includes(key),
   );
 }
 

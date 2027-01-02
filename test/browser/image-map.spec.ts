@@ -191,3 +191,43 @@ for (const { usemap, name } of [
     expect(await detect(page, "#a")).toEqual([]);
   });
 }
+
+test.describe("an image map moved here from a same-origin iframe", () => {
+  async function moveMapFromIframe(page: Page, html: string): Promise<void> {
+    await setBody(page, "<iframe></iframe>");
+    await page.evaluate((srcdoc) => {
+      const d = document.querySelector("iframe")?.contentDocument;
+      if (!d) throw new Error("No iframe document");
+      d.body.setHTMLUnsafe(`<div id="wrap">${srcdoc}</div>`);
+      const wrap = d.getElementById("wrap");
+      if (!wrap) throw new Error("No #wrap");
+      const tree = [wrap, ...wrap.querySelectorAll("*")];
+      // WHY: a node that nothing refers to can get this frame's classes later.
+      Object.assign(window, { movedTree: tree });
+      document.body.prepend(wrap);
+      if (tree.some((n) => n instanceof Node))
+        throw new Error("The moved tree belongs to this frame's realm");
+    }, html);
+    await page.locator("img").evaluate((e: HTMLImageElement) => e.decode());
+  }
+
+  test("finds the area rect on its image (#339)", async ({ page }) => {
+    await moveMapFromIframe(
+      page,
+      `${img("#m")}<map name="m">${area("a")}</map>`,
+    );
+
+    expect(await detect(page, "#a")).toEqual([rectAt(0)]);
+  });
+
+  test("ignores a moved <svg><map> before the HTML <map> (#339)", async ({
+    page,
+  }) => {
+    await moveMapFromIframe(
+      page,
+      `${img("#m")}<svg style="display: block" height="0"><map name="m" id="m"></map></svg><map name="m">${area("a")}</map>`,
+    );
+
+    expect(await detect(page, "#a")).toEqual([rectAt(0)]);
+  });
+});
