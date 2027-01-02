@@ -1,4 +1,4 @@
-import { Cache, CachedFetcher } from "../lib/cache";
+import { Cache, type CachedFetcher } from "../lib/cache";
 import {
   computedValue,
   getBoundingClientRect,
@@ -63,25 +63,18 @@ export class RectDetector {
     this.boxCache.clear();
     this.clientRectsFetcher.clear();
 
-    const cache: CachedFetcher<
-      Element,
-      RectJSON<"element-border", "actual-viewport">[]
-    > = new CachedFetcher((e) =>
-      this.detect(e, bounds, (label) => cache.get(label)),
-    );
-    return elements.map((e) => cache.get(e));
+    return elements.map((e) => this.detect(e, bounds));
   }
 
   private detect(
     e: Element,
     bounds: VisibleBounds,
-    detectLabel: (
-      label: Element,
-    ) => RectJSON<"element-border", "actual-viewport">[],
   ): RectJSON<"element-border", "actual-viewport">[] {
     const rects = this.detectInBoxes(this.boxesInViewport(e), bounds);
     if (rects.length > 0) return rects;
-    const labelRects = labelsForHiddenControl(e).flatMap(detectLabel);
+    const labelRects = labelsForHiddenControl(e).flatMap((label) =>
+      this.detect(label, bounds),
+    );
     if (labelRects.length > 0) return labelRects;
     return this.detectInBoxes(this.transparentBoxesInViewport(e), bounds);
   }
@@ -91,11 +84,7 @@ export class RectDetector {
    * that need no hit test. True does not mean that it finds something.
    */
   mayDetect(e: Element): boolean {
-    return (
-      this.boxesInViewport(e).length > 0 ||
-      labelsForHiddenControl(e).some((label) => this.mayDetect(label)) ||
-      this.transparentBoxesInViewport(e).length > 0
-    );
+    return this.boxesOf(e).length > 0;
   }
 
   /** Every box that the rects of `e` may come from. */
